@@ -1,0 +1,16 @@
+# PostgreSQL de desarrollo (opcional). La aplicación crea por su cuenta la base de control
+# y una base por empresa, por eso el usuario necesita el permiso CREATEDB (el superusuario lo tiene).
+services:
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: gestion
+      POSTGRES_PASSWORD: ${BD_CLAVE:?Defina BD_CLAVE antes de levantar el contenedor}
+      POSTGRES_DB: plataforma_control
+    ports:
+      - "${BD_PUERTO:-5432}:5432"
+    volumes:
+      - datos-postgres:/var/lib/postgresql/data
+
+volumes:
+  datos-postgres:
