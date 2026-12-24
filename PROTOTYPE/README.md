@@ -21,6 +21,7 @@ Referencias para el diseño del frontend, separadas por plataforma y módulo. Ca
 - [Reportes](diseno/10-reportes/DISENO.md): ventas, ganancia, comparación de sedes y reportes que arma cada empresa, en escritorio y celular.
 - [Facturación](diseno/11-facturacion/DISENO.md): comprobantes, envío a SUNAT, bajas, registro del mes, cuenta y series, en escritorio y celular.
 - [Ajustes](diseno/12-ajustes/DISENO.md): personas, roles, sedes, reglas, historial, plan y datos, en escritorio y celular.
+- [Tienda web](diseno/13-tienda-web/DISENO.md): pedidos, vitrina, entregas y configuración, y la tienda que ve el cliente, en escritorio y celular.
 
 ## Referencias
 

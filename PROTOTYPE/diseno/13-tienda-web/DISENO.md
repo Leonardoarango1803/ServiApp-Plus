@@ -1,0 +1,81 @@
+# Tienda web
+
+Prototipo navegable: abrir [index.html](index.html) en el navegador, o entrar desde [Inicio y menú](../01-inicio-y-menu/index.html) con Vender > Tienda web. El botón "Prototipo" no es parte del producto: cambia entre la tienda y el cliente, el rol, una tienda abierta o recién creada y la hora, y muestra la vista de celular. Los datos son de ejemplo y vuelven al inicio al recargar la página.
+
+## Idea
+
+El cliente llena una bolsa de papel y la tienda la despacha. Es la misma bolsa en los dos lados: los productos caen en ella al comprar, llega a la repisa de pedidos con su número, y se cierra cuando está lista.
+
+La tienda del cliente es un puesto de mercado, con un toldo del color que elige la empresa. No usa el paisaje ni el menú del sistema, porque es la cara del negocio y no la de ServiApp Plus.
+
+Las dos caras comparten los datos: un pedido hecho como cliente aparece en la bandeja, y lo que hace la tienda se ve en el seguimiento.
+
+## Pantallas de la tienda
+
+| Pantalla | Qué se hace |
+|---|---|
+| Pedidos | Ver tres repisas, por confirmar, preparando y listos, y buscar los terminados |
+| Un pedido | Confirmarlo, ajustarlo, marcar lo que ya está en la bolsa, entregarlo y cobrarlo, o cancelarlo |
+| Vitrina | Encender lo que se muestra, producto por producto o por categoría, describirlo y ponerlo en portada |
+| Entregas | Habilitar el recojo por sede y las zonas de envío con su costo y mínimo |
+| Tienda | Abrirla o cerrarla, y cambiar sus datos, canales, medios de pago, aspecto, stock y límites, viendo cómo queda |
+
+Una tienda recién creada muestra qué falta para abrirla.
+
+## Pantallas del cliente
+
+| Pantalla | Qué se hace |
+|---|---|
+| Portada | Buscar, elegir una categoría y poner productos en la bolsa |
+| Producto | Ver el precio, la oferta y si quedan pocos |
+| Tu bolsa | Cambiar cantidades, elegir la entrega, dejar los datos, usar un cupón y pedir |
+| Mi pedido | Ver en qué va, cancelarlo si aún no se confirma, o encontrarlo con su número y código |
+
+## Contraste con lo ya decidido
+
+| Decidido antes | En el diseño |
+|---|---|
+| Hay dos canales, WhatsApp y la página | Dos botones al final de la bolsa. Si solo hay uno, sale uno |
+| El stock se aparta al confirmar, al pedir o nunca | Se elige en Tienda. Si no alcanza, la bolsa dice "Falta stock" y se ofrece ajustar |
+| Una reserva vence y el pedido sigue confirmado | La bolsa lo avisa y se puede volver a apartar |
+| Un pedido solo se ajusta hacia abajo y con motivo | El motivo se muestra al cliente |
+| La entrega registra la venta, baja el stock y suma a la caja | Se dice antes de entregar, y se elige cómo pagó y el comprobante |
+| El cliente cancela solo mientras está por confirmar | Después el botón desaparece |
+| Los precios del pedido no cambian | El pedido guarda los suyos |
+| El seguimiento pide número y código | Un dato equivocado no dice cuál falló |
+| Un teléfono bloqueado no puede pedir | El mensaje no le dice que está bloqueado |
+| La tienda cerrada no se ve, pero un pedido hecho sí | Igual en el prototipo |
+
+## Quién ve qué
+
+| Permiso | Rol de ejemplo | Qué puede hacer |
+|---|---|---|
+| `TIENDA_WEB:PEDIDOS` | Cajero | Atender los pedidos de su sede y bloquear teléfonos |
+| `TIENDA_WEB:PEDIDOS` y `VENTAS:CREAR` | Cajero | Además, entregar |
+| `TIENDA_WEB:CONFIGURAR` | Administrador | Vitrina, entregas y tienda |
+
+## Reglas
+
+- Los pedidos salen del más antiguo al más reciente. Sin respuesta, vencen a las 24 horas.
+- Para abrir hacen falta dirección y nombre, un canal, un medio de pago, una forma de entrega y un producto. Mientras está abierta no se puede quitar el último de cada uno.
+- La dirección tiene de 3 a 40 letras, números o guiones. Al cambiarla, la anterior deja de funcionar.
+- Cada forma de entrega usa el stock de una sede. Al cambiarla, la bolsa avisa si algo ya no alcanza.
+- El mínimo de la zona se compara con los productos después de descuentos, sin contar el envío.
+- El texto sobre el color del toldo es blanco u oscuro, el que se lea mejor.
+- Sin animación, si la persona pidió menos movimiento.
+
+## Falta en el backend
+
+- **Lo que ya está en la bolsa:** las marcas al preparar un pedido no se guardan. Si se recarga la página, se pierden.
+
+## Sin diseñar
+
+- El pago en línea, con sus estados: esperando pago, pagado, expirado, pagado sin stock y reembolsado. Va con el módulo Pagos en línea.
+- Los productos con tallas y colores, y excluir una variante.
+- Las campañas, las ofertas con hora de fin o cupo, y los precios distintos por canal.
+- El orden manual de los productos y la fecha de los anuncios que todavía no empiezan.
+- Elegir el almacén cuando una sede tiene varios. El prototipo usa uno por sede.
+- El aviso "los precios cambiaron" al confirmar la compra, y la verificación contra robots.
+- La conversación del chat: el botón solo envía el primer mensaje, que se responde en [Mesa de ayuda](../07-clientes-y-mesa-de-ayuda/DISENO.md).
+- El resumen de intentos rechazados por abuso.
+- La dirección final de las tiendas. `serviapp.example` es un ejemplo.

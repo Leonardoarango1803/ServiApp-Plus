@@ -66,6 +66,8 @@ El prototipo muestra dos casos: quien administra ve todo y la encargada de una s
 
 ## Falta en el backend
 
+Proteger a la última persona administradora, borrar un rol, elegirlo sin poder editarlos y pedir al menos uno ya están propuestos en [proteger-usuarios-y-roles](../../../openspec/changes/proteger-usuarios-y-roles/proposal.md). Falta aprobarlos.
+
 - **Proteger a la última persona administradora:** hoy nada impide quitarle el rol o el acceso, y la empresa quedaría sin nadie que administre. Es lo más importante de esta lista.
 - **Borrar un rol:** no existe. Por eso el prototipo no lo ofrece.
 - **Elegir un rol sin poder editarlos:** ver los roles pide `CONFIGURACION:ROLES`. Quien solo invita personas no puede ver la lista para elegir uno.
@@ -78,4 +80,3 @@ El prototipo muestra dos casos: quien administra ve todo y la encargada de una s
 - Quién configura el inicio de cada rol, que sigue por definir en [Inicio y menú](../01-inicio-y-menu/DISENO.md).
 - La página donde la persona invitada crea su contraseña.
 - El historial de cambios de una sola regla.
-- Los límites internos de la tienda web, que irán con su diseño.
