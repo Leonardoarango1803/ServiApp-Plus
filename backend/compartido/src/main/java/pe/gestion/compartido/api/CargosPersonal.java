@@ -1,0 +1,22 @@
+package pe.gestion.compartido.api;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.util.UUID;
+
+/** Empleados y cargos al personal (adelantos y consumos) para la caja y las ventas. Lo implementa el módulo de personal. */
+public interface CargosPersonal {
+
+    String ADELANTO = "ADELANTO";
+    String CONSUMO = "CONSUMO";
+
+    /** Lanza un error de validación si el empleado no existe y EMPLEADO_CESADO si no está activo. */
+    void verificarActivo(UUID empleadoId, String campo);
+
+    /** Registra un cargo pendiente de descontar en planilla, ligado a su origen (movimiento de caja, venta o consumo). */
+    UUID registrarCargo(String tipo, UUID empleadoId, LocalDate fecha, BigDecimal monto, String descripcion,
+                        String origen, UUID referenciaId);
+
+    /** Anula un cargo sin descuentos; si alguna planilla ya lo descontó, lanza CONSUMO_DESCONTADO. */
+    void anularCargo(UUID cargoId);
+}
