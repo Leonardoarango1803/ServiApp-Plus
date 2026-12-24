@@ -31,6 +31,14 @@ public interface MovimientosCuentas {
     void revertir(String origen, UUID referenciaId, String origenReversion, String motivo);
 
     /**
+     * Como {@link #revertir(String, UUID, String, String)}, pero revierte por cada medio de pago como mucho el tope
+     * indicado, en el orden en que se registraron los movimientos. Un movimiento cuyo medio no está en {@code topes},
+     * o cuyo tope ya se consumió, no se revierte. Lo usa la anulación de una venta con devoluciones en efectivo.
+     */
+    void revertir(String origen, UUID referenciaId, String origenReversion, String motivo,
+                  Map<String, BigDecimal> topes);
+
+    /**
      * Deja el aporte del reporte diario a cada cuenta igual a sus montos vigentes por medio, registrando solo la
      * diferencia con lo ya aportado.
      */

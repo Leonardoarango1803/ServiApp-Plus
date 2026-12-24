@@ -108,6 +108,22 @@ class CuentasAutomaticasServicio implements MovimientosCuentas {
 
     @Override
     @Transactional
+    public void revertir(String origen, UUID referenciaId, String origenReversion, String motivo,
+                         Map<String, BigDecimal> topes) {
+        Map<String, BigDecimal> restante = new java.util.HashMap<>(topes);
+        for (CuentaMovimiento m : movimientos.vigentes(origen, referenciaId)) {
+            BigDecimal tope = restante.getOrDefault(m.getMedioPago(), BigDecimal.ZERO);
+            BigDecimal monto = m.getMonto().min(tope);
+            if (monto.signum() <= 0) {
+                continue;
+            }
+            restante.put(m.getMedioPago(), tope.subtract(monto));
+            libro.revertir(m, monto, origenReversion, motivo);
+        }
+    }
+
+    @Override
+    @Transactional
     public void sincronizarReporte(UUID reporteId, UUID sedeId, LocalDate fecha, Map<String, BigDecimal> montos) {
         if (!disponible()) {
             return;

@@ -570,12 +570,18 @@ public class VentasServicio {
         pagos.findByVentaId(v.getId()).forEach(p -> pagados.merge(p.getMedioPago(), p.getMonto(), BigDecimal::add));
         BigDecimal yaReembolsado = devueltas.stream().map(pe.gestion.ventas.datos.VentaDevolucion::getEfectivo)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
+        Map<String, BigDecimal> resto = menosReembolsado(pagados, yaReembolsado);
         registrarEnCaja(v.getSedeId(), cajaId, RegistroCaja.EGRESO, "ANULACION_VENTA", v.getId(),
-                "Anulación de la venta " + v.getNumero() + ": " + motivo, menosReembolsado(pagados, yaReembolsado));
+                "Anulación de la venta " + v.getNumero() + ": " + motivo, resto);
         MovimientosCuentas finanzas = cuentasDinero.getIfAvailable();
         if (finanzas != null) {
-            finanzas.revertir("VENTA", v.getId(), "ANULACION_VENTA",
-                    "Anulación de la venta " + v.getNumero() + ": " + motivo);
+            String texto = "Anulación de la venta " + v.getNumero() + ": " + motivo;
+            if (yaReembolsado.signum() > 0) {
+                // Lo reembolsado en efectivo ya salió de la caja: cada cuenta revierte solo lo que queda de su medio.
+                finanzas.revertir("VENTA", v.getId(), "ANULACION_VENTA", texto, resto);
+            } else {
+                finanzas.revertir("VENTA", v.getId(), "ANULACION_VENTA", texto);
+            }
         }
         PromocionesVenta promociones = promocionesVenta.getIfAvailable();
         if (promociones != null) {

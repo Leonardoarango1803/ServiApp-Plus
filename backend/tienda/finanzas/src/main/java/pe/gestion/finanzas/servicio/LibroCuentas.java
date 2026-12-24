@@ -107,6 +107,14 @@ class LibroCuentas {
 
     /** Revierte un movimiento en su misma cuenta, con la naturaleza y categoría del original. */
     CuentaMovimiento revertir(CuentaMovimiento o, String origen, String motivo) {
+        return revertir(o, o.getMonto(), origen, motivo);
+    }
+
+    /**
+     * Revierte {@code monto} de un movimiento, que puede ser menor que el original (anulación de una venta con
+     * devoluciones en efectivo). El original queda marcado como revertido en cualquier caso.
+     */
+    CuentaMovimiento revertir(CuentaMovimiento o, BigDecimal monto, String origen, String motivo) {
         CuentaDinero c = bloquear(o.getCuentaId(), "cuentaId");
         boolean ingreso = !o.ingreso();
         LocalDate hoy = Fechas.hoy();
@@ -116,17 +124,17 @@ class LibroCuentas {
             if (!grupo.pendiente()) {
                 grupo = grupoPendiente(c.getId(), hoy);
             }
-            BigDecimal neto = ingreso ? o.getMonto() : o.getMonto().negate();
+            BigDecimal neto = ingreso ? monto : monto.negate();
             grupo.sumar(neto);
             c.sumarPorLiquidar(neto);
             r = movimientos.save(new CuentaMovimiento(c.getId(), hoy, ingreso ? CuentaMovimiento.INGRESO
-                    : CuentaMovimiento.EGRESO, o.getMonto(), o.getNaturaleza(), o.getCategoria(), origen,
+                    : CuentaMovimiento.EGRESO, monto, o.getNaturaleza(), o.getCategoria(), origen,
                     o.getReferenciaId(), motivo, usuario()));
             r.setLiquidacionId(grupo.getId());
         } else {
-            c.sumarSaldo(ingreso ? o.getMonto() : o.getMonto().negate());
+            c.sumarSaldo(ingreso ? monto : monto.negate());
             r = movimientos.save(new CuentaMovimiento(c.getId(), hoy, ingreso ? CuentaMovimiento.INGRESO
-                    : CuentaMovimiento.EGRESO, o.getMonto(), o.getNaturaleza(), o.getCategoria(), origen,
+                    : CuentaMovimiento.EGRESO, monto, o.getNaturaleza(), o.getCategoria(), origen,
                     o.getReferenciaId(), motivo, usuario()));
         }
         r.setMedioPago(o.getMedioPago());
