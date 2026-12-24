@@ -15,6 +15,13 @@ public final class RepositoriosEmpresa {
     public interface ModuloEmpresaRepositorio extends JpaRepository<ModuloEmpresa, String> {
     }
 
+    public interface MarcaEmpresaRepositorio extends JpaRepository<MarcaEmpresa, Short> {
+        /** La única fila, bloqueada hasta el fin de la transacción: dos cambios a la vez van uno tras otro. */
+        @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
+        @Query("select m from MarcaEmpresa m")
+        MarcaEmpresa paraCambiar();
+    }
+
     public interface SedeRepositorio extends JpaRepository<Sede, UUID> {
         Optional<Sede> findByPrincipalTrue();
 

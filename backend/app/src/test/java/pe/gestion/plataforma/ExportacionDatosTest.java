@@ -123,6 +123,20 @@ class ExportacionDatosTest extends PruebaBackoffice {
     }
 
     @Test
+    void laMarcaVaEnLaExportacion() throws Exception {
+        EmpresaPrueba e = empresaConPlan("BASICO");
+        cambiarNombreComercial(e.id(), "Bodega Exportada");
+        exigirLogo(subirLogo(e.id(), tokenOperador(), png(100, 100)));
+        String id = post_(URL, e.token(), null).texto("id");
+        exportaciones.ejecutarPendientes();
+
+        Map<String, byte[]> zip = entradas(descargar(id, e.token()).getContentAsByteArray());
+        assertThat(String.join("\n", lineas(zip.get("marca_empresa.csv")))).contains("Bodega Exportada");
+        assertThat(zip.keySet().stream().filter(n -> n.startsWith("archivos/marca/"))).singleElement()
+                .satisfies(n -> assertThat(zip.get(n)).isEqualTo(png(100, 100)));
+    }
+
+    @Test
     void sinPermisoYEmpresaVencida() {
         EmpresaPrueba e = nuevaEmpresa();
         String correo = "sinpermiso" + e.ruc() + "@empresa.test";

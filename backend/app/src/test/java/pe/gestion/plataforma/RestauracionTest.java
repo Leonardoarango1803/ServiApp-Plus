@@ -160,6 +160,29 @@ class RestauracionTest extends PruebaBackoffice {
     }
 
     @Test
+    void devuelveLaMarcaQueHabiaEnElRespaldo() {
+        EmpresaPrueba e = empresaConPlan("BASICO");
+        cambiarNombreComercial(e.id(), "Nombre anterior");
+        String logoAnterior = exigirLogo(subirLogo(e.id(), tokenOperador(), png(100, 100)));
+        String respaldo = respaldar(e.id());
+        cambiarNombreComercial(e.id(), "Nombre nuevo");
+        assertThat(exigirLogo(subirLogo(e.id(), tokenOperador(), png(200, 100)))).isNotEqualTo(logoAnterior);
+
+        String id = restaurar(e.id(), respaldo, e.ruc(), tokenOperador()).texto("id");
+        // Con la restauración en curso no se acepta un logo nuevo ni se guarda su archivo.
+        List<String> antes = archivos.listar(e.id());
+        assertThat(subirLogo(e.id(), tokenOperador(), png(90, 90)).codigo()).isEqualTo("EMPRESA_EN_MANTENIMIENTO");
+        assertThat(archivos.listar(e.id())).isEqualTo(antes);
+        restauraciones.ejecutarPendientes();
+        assertThat(restauracion(e.id(), id).path("estado").asText()).isEqualTo("COMPLETADA");
+
+        Respuesta marca = get_("/api/v1/marca", e.token());
+        assertThat(marca.texto("nombre")).isEqualTo("Nombre anterior");
+        assertThat(marca.texto("logo")).isEqualTo(logoAnterior);
+        assertThat(descargarLogo("/api/v1/marca/logo", e.token()).getContentAsByteArray()).isEqualTo(png(100, 100));
+    }
+
+    @Test
     void respaldoDeUnaVersionAnteriorQuedaEnLaVersionActual() {
         EmpresaPrueba e = nuevaEmpresa();
         String original = baseDe(e.id());

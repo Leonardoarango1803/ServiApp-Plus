@@ -33,11 +33,15 @@ Cada ruta de la API de plataforma SHALL exigir uno de los roles de operador y re
 - **THEN** el sistema responde 403
 
 ### Requirement: Alcance del rol VENTAS
-El rol `VENTAS` SHALL poder listar y ver empresas, registrarlas, asignarles plan, registrar pagos, extender pruebas, suspender y reactivar, registrar notas, gestionar la implementación y asignar su responsable.
+El rol `VENTAS` SHALL poder listar y ver empresas, registrarlas, asignarles plan, registrar pagos, extender pruebas, suspender y reactivar, registrar notas, gestionar la implementación, asignar su responsable y configurar la marca de la empresa.
 
 #### Scenario: Ventas suspende una empresa
 - **WHEN** un operador VENTAS suspende una empresa ACTIVA con motivo
 - **THEN** la empresa queda SUSPENDIDA
+
+#### Scenario: Ventas configura la marca
+- **WHEN** un operador VENTAS sube el logo de una empresa con plan pagado
+- **THEN** el logo queda guardado
 
 ### Requirement: Alcance del rol SOPORTE
 El rol `SOPORTE` SHALL poder listar y ver empresas con su historial, registrar notas, gestionar la implementación, abrir accesos de soporte, reintentar aprovisionamientos, ver inconsistencias de módulos, recalcular saldos, ver respaldos, restauraciones y respaldos fallidos, y pedir respaldos manuales. Restaurar respaldos, eliminarlos, dar de baja empresas y revertir bajas MUST quedar reservados al rol `ADMIN`.
