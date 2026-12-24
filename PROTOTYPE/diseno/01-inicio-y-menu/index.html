@@ -1,0 +1,468 @@
+<!DOCTYPE html>
+<html lang="es" data-m="tarde">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Inicio de ServiApp Plus</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600&display=swap">
+<style>
+/* Cada momento del día trae su cielo y su suelo. El atardecer usa los colores del mediodía: solo baja el sol */
+@property --s1{syntax:"<color>";inherits:true;initial-value:#fff}@property --s2{syntax:"<color>";inherits:true;initial-value:#fff}@property --s3{syntax:"<color>";inherits:true;initial-value:#fff}
+@property --h1{syntax:"<color>";inherits:true;initial-value:#fff}@property --h2{syntax:"<color>";inherits:true;initial-value:#fff}@property --h3{syntax:"<color>";inherits:true;initial-value:#fff}
+@property --ground{syntax:"<color>";inherits:true;initial-value:#fff}@property --pool{syntax:"<color>";inherits:true;initial-value:#fff}@property --sun{syntax:"<color>";inherits:true;initial-value:#fff}
+[data-m]{color-scheme:light;--glass:rgba(255,255,255,.56);--edge:rgba(255,255,255,.85);--on:#fff;--hot:#a83512}
+[data-m=manana]{--ink:#12271f;--mute:#465950;--pri:#1f6847;--s1:#a9d5ee;--s2:#d9ecec;--s3:#fdeccf;--h1:#b4d5bd;--h2:#8bbb9c;--h3:#5f9b7c;--sun:#ffe08a;--ground:#e4f0e4;--pool:#cfe6d3;--off:#4d8569;--off2:#3f745a;--solid:rgba(250,253,250,.95);--soft:rgba(20,50,38,.08);--sh:0 1px 1px rgba(20,50,38,.04),0 18px 44px rgba(20,50,38,.13)}
+[data-m=tarde],[data-m=atardecer]{--ink:#10243b;--mute:#44576d;--pri:#1d4f9a;--s1:#7fc0ec;--s2:#bfe2f6;--s3:#eef8fc;--h1:#aed3e8;--h2:#7fb1d3;--h3:#4f8ab6;--sun:#fff3bd;--ground:#e6f0f7;--pool:#cbe1f0;--off:#3f77a2;--off2:#33658c;--solid:rgba(250,252,254,.95);--soft:rgba(16,36,59,.08);--sh:0 1px 1px rgba(16,36,59,.04),0 18px 44px rgba(16,36,59,.14)}
+[data-m=atardecer]{--sun:#ffdf94}
+[data-m=noche]{color-scheme:dark;--ink:#fff;--mute:#bcc6ea;--pri:#b7c4ff;--on:#111a45;--hot:#ffb09a;--glass:rgba(255,255,255,.1);--edge:rgba(255,255,255,.2);--soft:rgba(255,255,255,.12);--s1:#080d2b;--s2:#1a2560;--s3:#3c4b9a;--h1:#2b3878;--h2:#1f2a61;--h3:#151e4a;--sun:#f3f0dc;--ground:#0c1230;--pool:#1e2a62;--off:#1f2a5c;--off2:#18224e;--solid:rgba(26,35,80,.97);--sh:0 1px 1px rgba(0,0,0,.1),0 20px 50px rgba(5,5,25,.36)}
+@property --r{syntax:"<length>";inherits:false;initial-value:0px}
+[data-m]{--c1:#1d5a40;--c2:#0a2419}[data-m=tarde],[data-m=atardecer]{--c1:#1f56a3;--c2:#0a2149}[data-m=noche]{--c1:#27357f;--c2:#070b26}
+:root{transition:--s1 1.2s,--s2 1.2s,--s3 1.2s,--h1 1.2s,--h2 1.2s,--h3 1.2s,--ground 1.2s,--pool 1.2s,--sun 1.2s}
+
+*{box-sizing:border-box;min-width:0}
+body{margin:0;min-height:100vh;background:var(--ground);color:var(--ink);font:400 16px/1.5 Figtree,"Segoe UI",system-ui,sans-serif;overflow-x:clip}
+h1,h2,p{margin:0}h2{font-size:17px;font-weight:600}
+button,select,input{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none;text-align:start;padding:0}
+:focus-visible{outline:3px solid var(--pri);outline-offset:2px}
+.i{width:22px;height:22px;flex:none;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.mute{color:var(--mute)}.sm{font-size:14px}.hot{color:var(--hot)}.num{font-variant-numeric:tabular-nums}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.glass{background:var(--glass);backdrop-filter:blur(26px) saturate(1.5);-webkit-backdrop-filter:blur(26px) saturate(1.5);border:1px solid var(--edge);box-shadow:var(--sh)}
+
+/* Escena */
+.scene{position:absolute;inset:0 0 auto;height:590px;overflow:hidden;background:linear-gradient(var(--s1),var(--s2) 55%,var(--s3))}
+.scene>svg{position:absolute;left:-2%;width:104%;bottom:0;transition:transform .5s ease-out}
+.far{height:62%;transform:translate(calc(var(--x,0)*6px),calc(var(--y,0)*3px))}
+.near{height:52%;transform:translateX(calc(var(--x,0)*13px))}
+.scene>.street{left:auto;right:4.5vw;width:min(46vw,720px);bottom:178px;transform:translateX(calc(var(--x,0)*22px))}
+.scene::after{content:"";position:absolute;inset:auto 0 0;height:90px;background:linear-gradient(transparent,var(--ground))}
+.pool{position:absolute;inset:560px 0 0;background:radial-gradient(circle at 22% 30%,var(--pool),transparent 42%),radial-gradient(circle at 82% 62%,var(--pool),transparent 40%);pointer-events:none}
+.stars{opacity:0;transition:opacity 1.2s}:root[data-m=noche] .stars{opacity:1}
+/* El sol recorre el cielo: sube, llega arriba y baja detrás de los locales */
+.sun{position:absolute;left:0;top:0;width:58px;height:58px;border-radius:50%;background:var(--sun);transform:translate(56vw,236px);transition:transform 1.8s cubic-bezier(.4,0,.2,1)}
+:root[data-m=tarde] .sun{transform:translate(74vw,104px)}:root[data-m=atardecer] .sun{transform:translate(80vw,262px) scale(1.7)}:root[data-m=noche] .sun{transform:translate(88vw,112px)}
+.shop *{transition:fill .5s,opacity .5s}
+
+/* Menú flotante */
+.dock{position:fixed;z-index:4;left:20px;top:50%;translate:0 -50%;width:92px;border-radius:34px;padding:9px;display:grid;gap:3px}
+.dock button{display:grid;justify-items:center;align-content:center;gap:3px;min-height:62px;border-radius:26px;font-size:13px;font-weight:500;width:100%;position:relative}
+.dock button:hover,.pill button:hover,.fly button:hover{background:var(--soft)}
+.dock [aria-current],.dock [aria-current]:hover{background:var(--pri);color:var(--on)}
+.dock [aria-expanded=true]{background:var(--soft)}
+.dot{position:absolute;top:9px;right:23px;width:8px;height:8px;border-radius:50%;background:var(--hot)}
+.fly{position:fixed;z-index:6;left:124px;width:252px;border-radius:28px;padding:10px;background:var(--solid)}
+.fly button{display:flex;gap:13px;align-items:center;width:100%;min-height:50px;padding:0 14px;border-radius:19px;font-weight:500}
+.fly b{margin-inline-start:auto;font-size:14px;color:var(--hot);font-weight:600}
+
+.app{position:relative;padding:20px 5vw 96px 140px;max-width:1640px;margin:auto}
+.top{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.pill{display:flex;align-items:center;border-radius:99px;padding:4px}
+.pill button{display:grid;place-items:center;width:44px;height:44px;border-radius:50%;position:relative}
+.pill .av{background:var(--pri);color:var(--on);font-weight:600;font-size:15px}
+.pill select{border:0;background:transparent;min-height:44px;padding:0 12px 0 14px;border-radius:99px;font-weight:500}
+.pill option{color:#10243b;background:#fff}.pill .dot{top:10px;right:11px}
+.top{display:grid;grid-template-columns:1fr minmax(0,auto) 1fr}.top>:last-child{justify-self:end}.top>:first-child{justify-self:start}
+/* Nombre de la empresa. En el plan de prueba dice ServiApp Plus */
+.marca{font-size:21px;font-weight:600;letter-spacing:-.015em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center;line-height:1.4}
+.pie{display:flex;justify-content:flex-end;align-items:center;gap:7px;margin-top:34px;font-size:15px;color:var(--mute)}
+.pie svg{width:24px;height:24px}.pie b{color:var(--ink);font-weight:600}
+
+/* Carga inicial: logo, nombre y apertura en círculo */
+.carga{position:fixed;inset:0;z-index:20;overflow:hidden;cursor:pointer}
+.velo{position:absolute;inset:0;background:radial-gradient(circle at 50% 46%,var(--c1),var(--c2) 62%);--r:-2px;-webkit-mask:radial-gradient(circle at 50% var(--cy,48px),transparent var(--r),#000 calc(var(--r) + 1px));mask:radial-gradient(circle at 50% var(--cy,48px),transparent var(--r),#000 calc(var(--r) + 1px));transition:--r .95s cubic-bezier(.6,0,.25,1)}
+.cg{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:22px;padding:0 24px}
+.lg{display:grid;place-items:center;opacity:0}.lg:empty{display:none}.lg svg,.lg img{width:128px;height:128px;object-fit:contain;display:block}
+.nm{font-size:36px;font-weight:600;letter-spacing:-.015em;line-height:1.4;color:#fff;white-space:nowrap;opacity:0;transform-origin:0 0;max-width:calc(100vw - 48px);overflow:hidden;text-overflow:ellipsis}
+
+.hi{padding-top:34px;min-height:340px;max-width:540px}
+.hi h1{font-size:clamp(36px,4.6vw,64px);font-weight:500;line-height:1.03;letter-spacing:-.035em}
+.hi p{margin-top:14px;font-size:17px;max-width:34ch}
+
+/* Barra del momento */
+.bar{display:flex;align-items:center;gap:10px;border-radius:40px;padding:8px 10px}
+.acc{display:flex;flex-wrap:wrap;gap:6px;flex:1;overflow-x:auto;scrollbar-width:none;padding:3px;margin-inline-start:12px}
+.ring{width:46px;height:46px;flex:none;transform:rotate(-90deg)}.ring circle{fill:none;stroke-width:4}
+.ring circle+circle{stroke:var(--pri);stroke-linecap:round;transition:stroke-dashoffset .5s}
+.chips [aria-pressed=true]{background:var(--pri);color:var(--on)}
+.qa{display:inline-flex;align-items:center;gap:9px;min-height:50px;padding:0 18px;border-radius:99px;font-weight:500;white-space:nowrap;flex:none}
+.qa:hover{background:var(--soft)}.qa:first-child:not(.ed){background:var(--pri);color:var(--on);font-weight:600}
+.qa.ed{background:var(--soft);padding:0 4px 0 16px;gap:2px}.qa.ed b{font-weight:500;margin-inline-end:6px}
+.ln{display:inline-flex;align-items:center;gap:9px;min-height:50px;padding:0 18px;border-radius:99px;font-weight:600;white-space:nowrap;flex:none;box-shadow:inset 0 0 0 1.5px var(--soft)}.ln:hover{background:var(--soft)}
+.go{display:inline-flex;align-items:center;gap:9px;min-height:50px;padding:0 22px;border-radius:99px;background:var(--pri);color:var(--on);font-weight:600;white-space:nowrap}
+
+.panes{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));grid-auto-flow:row dense;gap:18px;margin-top:18px}
+.panes>*{grid-column:span var(--w);position:relative}
+.pane{border-radius:34px;padding:24px}
+.big{display:block;width:100%;border-radius:20px}
+.big strong{display:block;font-size:clamp(32px,2.9vw,44px);font-weight:500;letter-spacing:-.035em;line-height:1.15;white-space:nowrap}
+.rows{margin-top:16px}
+.rows button{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;min-height:50px;border-top:1px solid var(--soft)}
+.rows b{font-weight:600;white-space:nowrap}
+.rows button:hover span,.big:hover span:first-child{text-decoration:underline;text-underline-offset:4px}
+.hd{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:14px;min-height:44px}
+.chips{display:flex;gap:4px}.chips button{min-height:44px;padding:0 15px;border-radius:99px;font-size:15px;font-weight:500}
+.tasks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.task{display:flex;gap:13px;align-items:center;min-height:76px;border-radius:22px;background:var(--soft);padding:10px 15px;line-height:1.3;transition:transform .15s}
+.task:hover{transform:translateY(-2px)}
+.ck{width:30px;height:30px;border-radius:50%;box-shadow:inset 0 0 0 1.7px var(--mute);display:grid;place-items:center;flex:none}
+.ck svg{width:18px;height:18px;opacity:0;stroke-width:2.4}
+[aria-checked=true] .ck{background:var(--pri);color:var(--on);box-shadow:none}[aria-checked=true] .ck svg{opacity:1}
+[aria-checked=true] b{color:var(--mute)}.task b{font-weight:500}
+.wk{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:2px;margin-bottom:8px}
+.wk button{display:grid;justify-items:center;align-content:center;min-height:60px;border-radius:20px;font-weight:600;position:relative}
+.wk button:hover{background:var(--soft)}.wk [aria-pressed=true],.wk [aria-pressed=true]:hover{background:var(--pri);color:var(--on)}
+.wk [aria-pressed=true] .mute{color:inherit}.wk span{font-weight:400;font-size:13px}
+.wk u{position:absolute;bottom:5px;width:5px;height:5px;border-radius:50%;background:currentColor}
+.ev{display:flex;align-items:center;gap:13px;min-height:62px;border-top:1px solid var(--soft)}
+.ev b{font-weight:500}.ev>span:last-child{margin-inline-start:auto;white-space:nowrap}
+.none{padding:22px 0;color:var(--mute)}
+.stub{margin-top:60px;max-width:560px;border-radius:34px;padding:34px;display:grid;gap:12px;justify-items:start}
+.stub h1{font-size:40px;font-weight:500;letter-spacing:-.03em;line-height:1.1}
+
+.bars{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));height:190px;gap:4px}
+.bars div{display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:6px;font-size:14px;border-radius:12px;position:relative}
+.bars s{display:block;width:62%;max-width:30px;border-radius:5px 5px 0 0;background:var(--pri);opacity:.38}.bars div:last-child s,.bars div:hover s{opacity:1}
+.bars em{font-style:normal;font-weight:600;font-size:13px;opacity:0;white-space:nowrap}.bars div:last-child em,.bars div:hover em,.bars div:focus-visible em{opacity:1}
+.bars:hover div:last-child:not(:hover) em{opacity:0}
+.med{display:grid;gap:15px}.med p{display:flex;justify-content:space-between;gap:8px}.med s{display:block;height:8px;border-radius:9px;background:var(--soft);margin-top:5px}.med u{display:block;height:100%;border-radius:9px;background:var(--pri)}
+.dots{display:grid;gap:6px;justify-items:center;padding:34px 20px;border-radius:34px;text-align:center}
+
+/* Personalizar */
+.tray{border-radius:34px;padding:22px 24px;margin-top:18px;display:grid;gap:18px;background:var(--solid)}
+.tray h2{margin-bottom:8px}.tray .add{display:flex;flex-wrap:wrap;gap:8px}
+.tray .add button{display:inline-flex;align-items:center;gap:9px;min-height:46px;padding:0 16px;border-radius:99px;background:var(--soft);font-weight:500}
+.tray .add button:hover{box-shadow:inset 0 0 0 1.6px var(--pri)}
+.tray .fin{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end}
+.edit .pane{background:var(--solid);backdrop-filter:none;-webkit-backdrop-filter:none;padding-top:76px;user-select:none}
+.edit .pane>:not(.tools):not(.size){pointer-events:none;opacity:.75}
+.tools{position:absolute;inset:12px 14px auto;display:flex;align-items:center;gap:2px}
+.tools .x,.qa .x{width:44px;height:44px;flex:none}.tools button:disabled{opacity:.3;cursor:default}
+.grip{display:flex;align-items:center;gap:8px;min-height:44px;padding:0 12px 0 6px;border-radius:16px;cursor:grab;touch-action:none;font-weight:600;flex:1;white-space:nowrap;overflow:hidden}.grip:hover{background:var(--soft)}
+.size{position:absolute;right:0;bottom:0;width:44px;height:44px;cursor:ew-resize;touch-action:none}
+.size::after{content:"";position:absolute;right:12px;bottom:12px;width:15px;height:15px;border:solid var(--mute);border-width:0 3px 3px 0;border-radius:0 0 12px 0}
+.edit .hd h2{visibility:hidden}
+.held{z-index:7;pointer-events:none;box-shadow:0 34px 80px rgba(5,10,35,.4)!important;outline:2px solid var(--pri)}
+
+/* Ajustes */
+.aj{padding-top:34px;display:grid;gap:18px;max-width:900px}.aj h1{font-size:clamp(34px,4vw,52px);font-weight:500;letter-spacing:-.035em;line-height:1.05}
+.opt{display:flex;align-items:center;justify-content:space-between;gap:18px;flex-wrap:wrap}.opt>div{flex:1 1 280px}
+.sw{width:64px;height:44px;flex:none;position:relative}.sw::before{content:"";position:absolute;inset:5px 0;border-radius:99px;background:var(--mute);opacity:.55;transition:.2s}
+.sw::after{content:"";position:absolute;top:9px;left:4px;width:26px;height:26px;border-radius:50%;background:#fff;transition:translate .2s}
+.sw[aria-checked=true]::before{background:var(--pri);opacity:1}.sw[aria-checked=true]::after{translate:30px 0;background:var(--on)}
+.temas{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-top:20px}
+.temas button{border-radius:24px;padding:6px 6px 12px;text-align:center;font-weight:500}.temas button:hover{background:var(--soft)}
+.temas [aria-checked=true]{box-shadow:inset 0 0 0 2.5px var(--pri)}
+.mini{display:block;height:104px;border-radius:19px;overflow:hidden;position:relative;margin-bottom:9px;background:linear-gradient(var(--s1),var(--s2) 60%,var(--s3))}
+.mini i{position:absolute;width:20px;height:20px;border-radius:50%;background:var(--sun);left:var(--l);top:var(--p)}
+.mini u{position:absolute;inset:auto -10% -34px;height:74px;border-radius:50%;background:var(--h2)}.mini b{position:absolute;bottom:20px;left:50%;width:19px;height:26px;border-radius:3px;background:var(--off);box-shadow:-22px 5px 0 var(--off2),22px 3px 0 var(--off2)}
+
+dialog{border:1px solid var(--edge);color:var(--ink);background:var(--solid);border-radius:34px;padding:24px;width:min(680px,calc(100vw - 32px));max-height:86vh;overflow:auto;box-shadow:var(--sh)}
+dialog::backdrop{background:rgba(8,13,35,.34)}
+#avisos{margin:84px 5vw auto auto;width:min(390px,calc(100vw - 32px))}
+.x{width:44px;height:44px;border-radius:50%;display:grid;place-items:center}.x:hover{background:var(--soft)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(138px,1fr));gap:8px}
+.tile{display:grid;align-content:space-between;min-height:92px;padding:14px;border-radius:22px;background:var(--soft);font-weight:500}
+.tile:hover{box-shadow:inset 0 0 0 1.6px var(--pri)}
+.q{width:100%;min-height:52px;border:0;border-radius:99px;background:var(--soft);padding:0 20px;margin-bottom:12px}
+.toast{position:fixed;left:50%;bottom:30px;translate:-50% 0;background:var(--ink);color:var(--ground);border-radius:99px;padding:12px 22px;opacity:0;pointer-events:none;transition:opacity .2s;z-index:9;width:max-content;max-width:calc(100vw - 32px)}.toast.on{opacity:1}
+.bot{display:none}
+
+/* Controles del prototipo: no son parte del producto */
+.demo{position:fixed;z-index:8;left:50%;bottom:10px;translate:-50% 0;font-size:14px}
+.demo summary{list-style:none;cursor:pointer;min-height:36px;padding:6px 16px;border-radius:99px;background:var(--ink);color:var(--ground);font-weight:600;width:max-content;margin:auto}.demo summary::-webkit-details-marker{display:none}
+.demo form{position:absolute;bottom:46px;left:50%;translate:-50% 0;width:330px;border-radius:26px;padding:16px;background:var(--solid);display:grid;gap:10px;margin:0}
+.demo label{display:grid;grid-template-columns:92px 1fr;align-items:center;gap:8px}
+.demo select,.demo input,.demo form button{min-height:44px;width:100%;border:0;border-radius:14px;background:var(--soft);padding:0 12px;font-weight:500}
+.demo input[type=file]{padding:9px 10px;font-size:13px}.demo form button{text-align:center;font-weight:600}
+.demo option{color:#10243b;background:#fff}
+
+@media(max-width:1240px){.panes>*{grid-column:span var(--t)}.edit .size,.edit .an{display:none}}
+@media(max-width:860px){
+.dock{display:none}.app{padding:10px 16px 132px}.pie{justify-content:center;margin-top:26px}
+.scene{height:520px}.scene>.street{right:3%;width:94%;max-width:560px;bottom:108px}
+.far{height:56%}.near{height:42%}.pool{inset:500px 0 0}
+.sun{transform:translate(58vw,206px)}:root[data-m=tarde] .sun{transform:translate(80vw,130px)}:root[data-m=atardecer] .sun{transform:translate(70vw,268px) scale(1.5)}:root[data-m=noche] .sun{transform:translate(80vw,140px)}
+.top{grid-template-columns:1fr auto;row-gap:2px}.top .marca{grid-column:1/-1;order:-1;font-size:17px}.hi{padding-top:20px;min-height:322px}.hi h1{font-size:40px}.hi p{font-size:16px;margin-top:10px}
+.bar{flex-wrap:wrap;border-radius:32px;gap:8px}.acc{order:3;flex:1 0 100%;margin:0;flex-wrap:nowrap;-webkit-mask:linear-gradient(90deg,#000 88%,transparent);mask:linear-gradient(90deg,#000 88%,transparent);padding-inline-end:44px}.bar .ln{margin-inline-start:auto}
+.panes>*{grid-column:1/-1}.tray{padding:18px;border-radius:30px}.temas{grid-template-columns:repeat(2,minmax(0,1fr))}.panes{gap:14px;margin-top:14px}.pane{border-radius:30px;padding:20px}.edit .pane{padding-top:70px}
+.bot{display:grid;grid-template-columns:1fr 1fr auto 1fr 1fr;align-items:center;position:fixed;z-index:5;left:12px;right:12px;bottom:max(12px,env(safe-area-inset-bottom,0px));border-radius:36px;padding:7px;background:var(--solid)}
+.bot button{display:grid;justify-items:center;align-content:center;min-height:54px;font-size:13px;font-weight:500;border-radius:26px}
+.bot [aria-current]{color:var(--pri);font-weight:600}.bot .add{display:grid;padding:0;flex-wrap:nowrap;width:58px;height:58px;border-radius:50%;background:var(--pri);color:var(--on);margin-inline:6px}
+.fly{left:12px;right:12px;width:auto;top:auto!important;bottom:100px}
+.toast{bottom:104px}#modulos,#buscar{margin:auto auto 0;width:100%;max-width:none;border-radius:34px 34px 0 0}
+.grid{grid-template-columns:repeat(3,minmax(0,1fr))}.tile{font-size:13px;padding:12px 10px}
+.demo{position:relative;left:auto;bottom:auto;translate:none;padding:0 16px 118px}.demo form{position:static;translate:none;width:auto;margin-top:10px}
+body:not(.in) .app{padding-bottom:26px}
+}
+@media(max-width:480px){.tasks{gap:8px}.task{padding:10px 11px;gap:10px;min-height:84px;font-size:15px}.chips button{padding:0 12px}}
+
+.phone{display:grid;place-items:center;min-height:100vh;padding:84px 16px 20px;background:linear-gradient(var(--s1),var(--s3))}
+.phone div{width:min(414px,100%);height:min(868px,calc(100vh - 104px));background:#0a0d18;border-radius:54px;padding:11px;box-shadow:0 40px 90px rgba(5,8,30,.4)}
+.phone iframe{width:100%;height:100%;border:0;border-radius:43px;display:block}
+.in{scrollbar-width:none}[hidden]{display:none!important}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+@media(prefers-reduced-transparency:reduce){.glass{background:var(--solid);backdrop-filter:none}}
+</style>
+</head>
+<body>
+<div class="carga" id="carga" role="status" aria-label="Cargando"><div class="velo"></div><div class="cg"><span class="lg" id="lg"></span><span class="nm" id="nm"></span></div></div>
+<div class="phone" id="phone" hidden><div></div></div>
+<div id="all">
+  <div class="scene" aria-hidden="true">
+    <svg class="far" viewBox="0 0 1440 340" preserveAspectRatio="none"><g class="stars" fill="#fff" id="stars"></g><path d="M0 150C170 70 300 90 450 150S760 40 960 110s330 30 480-20v250H0z" fill="var(--h1)"/></svg>
+    <svg class="near" viewBox="0 0 1440 260" preserveAspectRatio="none"><path d="M0 90C220 10 420 40 640 100s500-70 800-20v180H0z" fill="var(--h2)"/><path d="M0 170c300-70 560-50 820-20s420 0 620-40v150H0z" fill="var(--h3)"/></svg>
+    <div class="sun"></div><svg class="street" viewBox="0 0 640 250" id="street"></svg>
+  </div>
+  <div class="pool"></div>
+  <nav class="dock glass" id="dock" aria-label="Menú principal"></nav>
+  <div class="app">
+    <header class="top">
+      <div class="pill glass"><label class="sr" for="sede">Sede</label><select id="sede"></select></div>
+      <div class="marca" id="marca"></div>
+      <div class="pill glass"><button id="b-buscar" aria-label="Buscar"></button><button id="b-avisos" aria-label="Avisos"></button><button class="av" id="perfil" aria-label="Tu perfil"></button></div>
+    </header>
+    <main id="main" tabindex="-1" style="outline:0"></main>
+    <footer class="pie" id="pie"></footer>
+  </div>
+  <nav class="bot glass" id="bot" aria-label="Accesos principales"></nav>
+</div>
+<div class="fly glass" id="fly" hidden></div>
+<details class="demo" id="demo"><summary>Prototipo</summary><form class="glass" onsubmit="return false">
+<label for="rol">Rol<select id="rol"><option value="admin">Administrador</option><option value="caja">Cajero</option><option value="alma">Almacenero</option></select></label>
+<label for="plan">Plan<select id="plan"><option value="pago">Pagado, con logo</option><option value="sinlogo">Pagado, sin logo</option><option value="prueba">De prueba</option></select></label>
+<label for="emp">Empresa<input id="emp" maxlength="40" autocomplete="off"></label>
+<label for="logo">Logo<input id="logo" type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml"></label>
+<button type="button" id="repite">Ver la carga inicial</button><button type="button" id="marco">Ver en celular</button></form></details>
+
+<dialog id="modulos" aria-labelledby="t-mod"><div class="hd"><h2 id="t-mod">Todos tus módulos</h2><button class="x" data-close aria-label="Cerrar"></button></div><div id="mods"></div></dialog>
+<dialog id="buscar" aria-labelledby="t-bus"><div class="hd"><h2 id="t-bus">Buscar</h2><button class="x" data-close aria-label="Cerrar"></button></div><label class="sr" for="q">Módulo o acción</label><input class="q" id="q" placeholder="Por ejemplo, caja o nueva venta" autocomplete="off"><div class="grid" id="res"></div></dialog>
+<dialog id="avisos" aria-labelledby="t-avi"><div class="hd"><h2 id="t-avi">Avisos</h2><button class="x" data-close aria-label="Cerrar"></button></div><div id="lista"></div></dialog>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+{
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)],root=document.documentElement;
+const P={home:'M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z',cart:'M3 4h2l2.500 11h10l2-8H6.200M9 19.500h.01M16 19.500h.01',till:'M5 10h14v9H5zM8 10V5h8v5M9 14h6',web:'M4 9l1.500-5h13L20 9M5 9v11h14V9M4 9h16M10 20v-6h4v6',bill:'M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6',box:'M4 8l8-4 8 4v8l-8 4-8-4zM4 8l8 4 8-4M12 12v8',ware:'M3 20V9l9-5 9 5v11M7 20v-8h10v8M7 16h10',truck:'M3 6h11v10H3zM14 10h4l3 3v3h-7M7 18.500h.01M17 18.500h.01',tagp:'M4 4h8l8 8-8 8-8-8zM8.500 8.500h.01',chat:'M4 5h16v11H10l-5 4v-4H4zM8 10h8',coin:'M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16M14.500 9.500c-1-1.200-5-1-5 .8 0 2 5 1.200 5 3.400 0 1.800-4 2-5 .6M12 7.500v9',team:'M9 11a3.500 3.500 0 1 0 0-7 3.500 3.500 0 0 0 0 7M2.500 20c.3-4 3-6 6.500-6s6.200 2 6.500 6M16 4.500a3.500 3.500 0 0 1 0 6M18 14.500c2 .8 3.200 2.700 3.500 5.500',pay:'M5 4h14v16H5zM9 9h6M9 13h3M15 16h.01',chart:'M4 20h16M7 16v-5M12 16V6M17 16v-8',gear:'M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6M12 3v3M12 18v3M3 12h3M18 12h3M5.600 5.600l2.200 2.200M16.200 16.200l2.200 2.200M18.400 5.600l-2.200 2.200M7.800 16.200l-2.200 2.200',grid:'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z',bell:'M6 16V11a6 6 0 0 1 12 0v5l1.500 2h-15zM10 21h4',find:'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14M16 16l4.500 4.500',grip:'M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01',prev:'M14 6l-6 6 6 6',next:'M10 6l6 6-6 6',menos:'M5 12h14',play:'M8 5l11 7-11 7z',look:'M4 8h10M18 8h2M4 16h2M10 16h10M16 5.500a2.500 2.500 0 1 0 0 5 2.500 2.500 0 0 0 0-5M8 13.500a2.500 2.500 0 1 0 0 5 2.500 2.500 0 0 0 0-5',x:'M6 6l12 12M18 6L6 18',ok:'M5 12.500l4.500 4.500L19 7.500',plus:'M12 5v14M5 12h14'};
+const I=n=>`<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="${P[n]}"/></svg>`;
+const S=n=>'S/\u00a0'+n.toLocaleString('es-PE',{minimumFractionDigits:2,maximumFractionDigits:2});
+const PED='P\u20110042';
+
+/* Áreas y módulos, con los códigos del backend. El texto final son los roles de ejemplo que los ven */
+const A=[['Vender','cart',[['VENTAS','Ventas','cart','admin caja'],['CAJA','Caja','till','admin caja'],['TIENDA_WEB','Tienda web','web','admin caja',3],['FACTURACION','Facturación','bill','admin caja']]],
+['Productos','box',[['INVENTARIO','Inventario','box','admin alma',8],['ALMACENES','Almacenes','ware','admin alma'],['COMPRAS','Compras','truck','admin alma'],['PRECIOS','Precios','tagp','admin']]],
+['Clientes','chat',[['MESA_AYUDA','Mesa de ayuda','chat','admin caja',4]]],
+['Dinero','coin',[['FINANZAS','Finanzas','coin','admin'],['PERSONAL','Personal','team','admin caja'],['PLANILLA','Planilla','pay','admin']]],
+['Reportes','chart',[['REPORTES','Reportes','chart','admin']]]];
+const areas=()=>A.map(([n,i,m])=>[n,i,m.filter(x=>x[3].includes(st.rol))]).filter(a=>a[2].length).map(a=>a[0]=='Dinero'&&a[2].length==1?['Personal','team',a[2]]:a);
+const mods=()=>areas().flatMap(a=>a[2]);
+
+const SEDES={todas:['Todas las sedes',1842.5,1730,12480,3260,2,8],centro:['Sede Centro',1150,1075,540,2140,1,5],norte:['Sede Norte',692.5,655,402.5,1120,1,3]};
+const ROL={
+admin:{nom:'Rosa',ini:'RQ',t:[['Abrir las cajas','Caja',1],['Confirmar la asistencia','Personal',1],['Revisar los pedidos web','Tienda web',1],['Recibir el pedido '+PED,'Compras',0],['Pagar el recibo de luz','Finanzas',0],['Cerrar las cajas','Caja',0]]},
+caja:{nom:'Luis',ini:'LM',t:[['Contar el fondo inicial','Caja',1],['Abrir la caja','Caja',1],['Atender los pedidos web','Tienda web',0],['Responder los mensajes','Mesa de ayuda',0],['Cobrar a Bodega Sol','Ventas',0],['Cerrar la caja','Caja',0]]},
+alma:{nom:'Carla',ini:'CV',t:[['Revisar los faltantes','Inventario',1],['Ordenar el pasillo A','Almacenes',1],['Recibir el pedido '+PED,'Compras',0],['Despachar a Sede Norte','Inventario',0],['Anotar la lista de compra','Compras',0],['Contar las bebidas','Inventario',0]]}};
+const DIAS=[['L',21,'lunes 21'],['M',22,'martes 22'],['M',23,'miércoles 23'],['J',24,'jueves 24'],['V',25,'viernes 25'],['S',26,'sábado 26'],['D',27,'domingo 27']];
+const EV=[['admin',0,'Pago de alquiler','Finanzas','coin',1800],['admin',3,'Recibo de luz','Vence hoy','coin',214.6],['admin alma',3,'Pedido '+PED,'Llega a las 11:00','truck'],['admin caja',3,'Bodega Sol','Por cobrar','cart',380],['admin',5,'Cuota del préstamo','Finanzas','coin',650],['admin caja',5,'Turno corto','Cierre a las 14:00','team'],['alma',4,'Conteo de bebidas','Pasillo B','box'],['admin alma',1,'Traslado a Sede Norte','Entregado','ware']];
+const MO={manana:['Mañana','Buenos días'],tarde:['Mediodía','Buenas tardes'],atardecer:['Atardecer','Buenas tardes'],noche:['Noche','Buenas noches']};
+/* Accesos rápidos: id, nombre, ícono, módulo que lo habilita */
+const Q=[['venta','Nueva venta','cart','VENTAS'],['cobro','Registrar cobro','coin','VENTAS'],['cierre','Cerrar caja','till','CAJA'],['comprobante','Emitir comprobante','bill','FACTURACION'],['recibir','Recibir pedido','truck','COMPRAS'],['traslado','Nuevo traslado','ware','ALMACENES'],['producto','Agregar producto','box','INVENTARIO'],['precio','Cambiar precio','tagp','PRECIOS'],['mensajes','Responder mensajes','chat','MESA_AYUDA'],['gasto','Registrar gasto','pay','FINANZAS'],['asistencia','Marcar asistencia','team','PERSONAL']];
+const MAXQ=6;
+const BASE={admin:{q:['venta','recibir','gasto'],c:[['cifras',3],['tareas',5],['agenda',4]]},caja:{q:['venta','cobro','cierre'],c:[['cifras',3],['tareas',5],['agenda',4]]},alma:{q:['recibir','traslado','producto'],c:[['cifras',3],['tareas',5],['agenda',4]]}};
+const DIA7={centro:[1210,1530,1370,860,940,1075],norte:[750,950,845,525,570,655]};DIA7.todas=DIA7.centro.map((n,i)=>n+DIA7.norte[i]);
+const MED={centro:[440,420,230,60],norte:[302.5,270,80,40]};MED.todas=MED.centro.map((n,i)=>n+MED.norte[i]);
+const BAJO=[['Aceite 1 L',2,'centro'],['Arroz 5 kg',3,'centro'],['Azúcar 1 kg',4,'centro'],['Leche en tarro',6,'centro'],['Detergente',0,'centro'],['Detergente',1,'norte'],['Atún',2,'norte'],['Fideos',5,'norte']];
+const COB=[['Restaurante El Faro',1760,'Venció hace 5 días','centro'],['Minimarket Luna',1120,'Venció ayer','norte'],['Bodega Sol',380,'Vence hoy','centro']];
+const WEB=[['WEB\u2011000118','Recojo en tienda',86.5],['WEB\u2011000117','Entrega a domicilio',142],['WEB\u2011000116','Entrega a domicilio',58.9]];
+const porHora=h=>h>=5&&h<12?'manana':h>=12&&h<17?'tarde':h>=17&&h<19?'atardecer':'noche';
+
+const qs=new URLSearchParams(location.search),dentro=qs.has('dentro');
+const st={rol:ROL[qs.get('rol')]?qs.get('rol'):'admin',sede:'todas',dia:3,ver:'INICIO',f:0,m:'tarde',plan:'pago',emp:(qs.get('emp')||'').slice(0,60),fly:null,edit:null};
+/* Se guarda en este navegador. En el producto irá en la cuenta de la persona o de la empresa */
+let G={};try{G=JSON.parse(localStorage.getItem('serviapp-inicio')||'{}')||{}}catch(e){}
+const guarda=()=>{try{localStorage.setItem('serviapp-inicio',JSON.stringify(G))}catch(e){}};
+const copia=o=>JSON.parse(JSON.stringify(o));
+const cfg=()=>{if(st.edit)return st.edit;const g=G[st.rol];return g&&Array.isArray(g.q)&&Array.isArray(g.c)?g:BASE[st.rol]};
+if(['prueba','sinlogo'].includes(qs.get('plan')||G.plan))st.plan=qs.get('plan')||G.plan;
+const momento=()=>MO[qs.get('m')]&&!st.tocado?qs.get('m'):MO[G.tema]?G.tema:porHora(new Date().getHours());
+const toast=t=>{const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(toast.k);toast.k=setTimeout(()=>e.classList.remove('on'),2600)};
+
+/* Seis locales: cada tarea hecha abre uno y enciende sus luces */
+const L=[[8,92,'#e8684a'],[112,122,'#f2b544'],[216,80,'#4fa883'],[320,136,'#5b8fe0'],[424,98,'#e27c98'],[528,116,'#9a83dc']];
+const calle=t=>{const h=t.filter(x=>x[2]).length;
+$('#street').innerHTML=''+L.map(([x,a,c],i)=>{const on=i<h,y=234-a,f=on?'#fff6e8':'var(--off)',g=on?'#ffd978':'var(--off2)';
+return `<g class="shop"><rect x="${x}" y="${y}" width="98" height="${a}" rx="5" fill="${f}"/><path d="M${x+80} ${y}h13a5 5 0 0 1 5 5v${a-5}h-18z" fill="${on?'#ecd9c0':'var(--off2)'}"/><rect x="${x-3}" y="${y-5}" width="104" height="9" rx="4" fill="${on?c:'var(--off2)'}"/>`
++(a>95?`<rect x="${x+14}" y="${y+16}" width="22" height="${a-86}" rx="3" fill="${g}"/><rect x="${x+48}" y="${y+16}" width="22" height="${a-86}" rx="3" fill="${g}"/>`:'')
++`<rect x="${x+10}" y="192" width="40" height="26" rx="3" fill="${g}"/><rect x="${x+58}" y="190" width="20" height="44" rx="3" fill="${on?c:'var(--off2)'}"/>`
++(on?[0,1,2,3,4,5].map(k=>`<path d="M${x-2+k*17} 172h17v11a8.500 8.500 0 0 1-17 0z" fill="${k%2?'#fff':c}"/>`).join('')+`<path d="M${x+10} 234l-8 9h56l-8-9z" fill="#ffd978" opacity=".35"/>`:`<rect x="${x}" y="172" width="98" height="5" fill="var(--off2)"/>`)+'</g>'}).join('')+`<rect y="234" width="640" height="3" rx="1.500" fill="var(--off2)"/>`};
+
+function cifras(){const s=SEDES[st.sede],todas=st.sede=='todas';
+const V={admin:[['VENTAS','Ventas de hoy',S(s[1]),S(s[1]-s[2])+' más que ayer'],[todas?'FINANZAS':'CAJA',todas?'Disponible':'Efectivo en caja',S(s[3])],['VENTAS','Por cobrar',S(s[4]),1],['INVENTARIO','Bajo mínimo',s[6]+' productos',1]],
+caja:[['CAJA','Efectivo en mi caja',S(540),'Incluye S/ 100.00 de fondo'],['VENTAS','Mis ventas de hoy',S(1150)],['TIENDA_WEB','Pedidos web','3 por atender',1],['MESA_AYUDA','Mensajes','4 sin responder',1]],
+alma:[['INVENTARIO','Bajo mínimo','5 productos','Conviene reponer hoy'],['COMPRAS','Por recibir','1 pedido'],['ALMACENES','Traslados','1 por despachar'],['COMPRAS','Lista de compra','7 productos']]}[st.rol];
+const dv=v=>({'Ventas de hoy':' data-v="ventas"','Mis ventas de hoy':' data-v="ventas"','Por cobrar':' data-v="cobrar"','Bajo mínimo':' data-v="5productos?ver=rep"',Traslados:' data-v="5traslados"','Por recibir':' data-v="6recepcion"'}[v[1]]||'');
+return `<button class="big" data-go="${V[0][0]}"${dv(V[0])}><span class="mute">${V[0][1]}</span><strong class="num">${V[0][2]}</strong><span class="sm">${V[0][3]}</span></button><div class="rows">${V.slice(1).map(v=>`<button data-go="${v[0]}"${dv(v)}><span class="mute">${v[1]}</span><b class="num ${v[3]?'hot':''}">${v[2]}</b></button>`).join('')}</div>`}
+
+const evs=d=>EV.filter(e=>e[0].includes(st.rol)&&e[1]==d);
+const fila=(e,x='')=>`<div class="ev">${I(e[4])}<span><b>${e[2]}</b><br><span class="sm mute">${x}${e[3]}</span></span><span class="num">${e[5]?S(e[5]):''}</span></div>`;
+const hd=(n,x='')=>`<div class="hd"><h2>${n}</h2>${x}</div>`;
+const ver=(m,n,v)=>`<button class="ln" style="min-height:44px" data-go="${m}"${v?` data-v="${v}"`:''}>${n}</button>`;
+const deSede=(l,k)=>l.filter(x=>st.sede=='todas'||x[k]==st.sede);
+/* Catálogo de tarjetas: nombre, ícono, módulo que la habilita, ancho inicial, ancho mínimo, contenido */
+const C={
+cifras:['Resumen','coin',null,3,3,cifras],
+tareas:['Tareas de hoy','ok',null,5,4,()=>{const T=ROL[st.rol].t,v=T.map((t,i)=>[t,i]).filter(([t])=>!st.f||(st.f==1?!t[2]:t[2]));
+return hd('Tareas de hoy',`<div class="chips">${['Todas','Por hacer','Hechas'].map((n,i)=>`<button data-f="${i}" aria-pressed="${i==st.f}">${n}</button>`).join('')}</div>`)+(v.length?`<div class="tasks">${v.map(([t,i])=>`<button class="task" role="checkbox" aria-checked="${!!t[2]}" data-t="${i}"><span class="ck">${I('ok')}</span><span><b>${t[0]}</b><br><span class="sm mute">${t[1]}</span></span></button>`).join('')}</div>`:`<p class="none">${st.f==1?'No queda nada por hacer.':'Todavía no hay tareas hechas.'}</p>`)}],
+agenda:['Agenda','bell',null,4,3,()=>hd(st.dia==3?'Hoy':DIAS[st.dia][2][0].toUpperCase()+DIAS[st.dia][2].slice(1))+`<div class="wk" role="group" aria-label="Semana">${DIAS.map((d,i)=>`<button data-dia="${i}" aria-pressed="${i==st.dia}" aria-label="${d[2]}, ${evs(i).length} pendientes"><span class="mute">${d[0]}</span>${d[1]}${evs(i).length?'<u></u>':''}</button>`).join('')}</div>${evs(st.dia).map(e=>fila(e)).join('')||'<p class="none">Nada programado.</p>'}`],
+semana:['Ventas de la semana','chart','REPORTES',6,4,()=>{const v=[...DIA7[st.sede],SEDES[st.sede][1]],mx=Math.max(...v),n=['Vie','Sáb','Dom','Lun','Mar','Mié','Hoy'];return hd('Ventas de la semana',ver('REPORTES','Ver reporte'))+`<div class="bars">${v.map((x,i)=>`<div tabindex="0" role="img" aria-label="${n[i]}, ${S(x)}"><em class="num">${S(x)}</em><s style="height:${x/mx*70}%"></s><span class="mute">${n[i]}</span></div>`).join('')}</div>`}],
+medios:['Cómo te pagaron','pay','REPORTES',4,3,()=>{const v=MED[st.sede],s=v.reduce((a,b)=>a+b);return hd('Cómo te pagaron hoy')+`<div class="med">${['Efectivo','Yape','Tarjeta','A cuenta'].map((n,i)=>`<div><p><span class="mute">${n}</span><b class="num">${S(v[i])}</b></p><s><u style="width:${v[i]/s*100}%"></u></s></div>`).join('')}</div>`}],
+cobrar:['Cuentas por cobrar','bill','VENTAS',4,3,()=>hd('Por cobrar',ver('VENTAS','Ver todas','cobrar'))+deSede(COB,3).map(x=>fila(['','',x[0],x[2],'bill',x[1]])).join('')],
+bajo:['Productos por reponer','box','INVENTARIO',4,3,()=>{const v=deSede(BAJO,2);return hd('Por reponer',ver('INVENTARIO','Ver los '+v.length,'5productos?ver=rep'))+v.slice(0,4).map(x=>`<div class="ev">${I('box')}<b>${x[0]}</b><span class="num hot">Quedan ${x[1]}</span></div>`).join('')}],
+web:['Pedidos web','web','TIENDA_WEB',4,3,()=>hd('Pedidos web',ver('TIENDA_WEB','Atender'))+WEB.map(x=>fila(['','',x[0],x[1],'web',x[2]])).join('')]};
+const hay=m=>!m||mods().some(x=>x[0]==m);
+const qs_=()=>cfg().q.map(k=>Q.find(x=>x[0]==k)).filter(x=>x&&hay(x[3])),cs_=()=>cfg().c.filter(x=>C[x[0]]&&hay(C[x[0]][2]));
+const tarjeta=([k,w],i,l)=>{const c=C[k],e=st.edit;w=Math.max(c[4],Math.min(12,w));
+return `<section class="pane glass" data-c="${k}" style="--w:${w};--t:${w<5?6:12}" aria-label="${c[0]}">${e?`<div class="tools"><button class="grip" data-grip aria-label="Mover ${c[0]}, posición ${i+1} de ${l.length}. Usa las flechas">${I('grip')}${c[0]}</button><button class="x an" data-w="-1" aria-label="Hacer más angosta" ${w<=c[4]?'disabled':''}>${I('menos')}</button><button class="x an" data-w="1" aria-label="Hacer más ancha" ${w>=12?'disabled':''}>${I('plus')}</button><button class="x" data-quita aria-label="Quitar ${c[0]}">${I('x')}</button></div><span class="size" data-size></span>`:''}<div ${e?'inert':''}>${c[5]()}</div></section>`};
+const bandeja=()=>{const e=cfg(),c=Object.keys(C).filter(k=>hay(C[k][2])&&!e.c.some(x=>x[0]==k)),q=Q.filter(x=>hay(x[3])&&!e.q.includes(x[0]));
+return `<section class="tray glass" aria-label="Personalizar el inicio"><div><h2>Agregar tarjetas</h2><div class="add">${c.map(k=>`<button data-pon="${k}">${I('plus')}${C[k][0]}</button>`).join('')||'<span class="mute">Ya tienes todas las tarjetas de tus módulos.</span>'}</div></div>
+<div><h2>Agregar accesos rápidos</h2><div class="add">${e.q.length>=MAXQ?`<span class="mute">Llegaste a ${MAXQ} accesos. Quita uno para cambiarlo.</span>`:q.map(x=>`<button data-ponq="${x[0]}">${I('plus')}${x[1]}</button>`).join('')||'<span class="mute">Ya tienes todos los accesos de tus módulos.</span>'}</div></div>
+<div class="fin"><button class="ln" data-ed="base">Restablecer</button><button class="ln" data-ed="no">Cancelar</button><button class="go" data-ed="si">Guardar</button></div></section>`};
+function inicio(){const R=ROL[st.rol],T=R.t,h=T.filter(t=>t[2]).length,sig=T.find(t=>!t[2]),c=2*Math.PI*19,e=st.edit,q=qs_(),k=cs_();
+return `<section class="hi"><h1>${MO[st.m][1]},<br>${R.nom}</h1><p>${e?(innerWidth>1240?'Arrastra las tarjetas para ordenarlas y estira su esquina para cambiar el ancho.':'Arrastra las tarjetas desde su nombre para ordenarlas.'):sig?`Sigue: ${sig[0][0].toLowerCase()+sig[0].slice(1)}.`:'Terminaste el día. Todos los locales están abiertos.'}</p></section>
+<div class="bar glass"><svg class="ring" viewBox="0 0 46 46" aria-hidden="true"><circle cx="23" cy="23" r="19" stroke="var(--soft)"/><circle cx="23" cy="23" r="19" stroke-dasharray="${c}" stroke-dashoffset="${c*(1-h/6)}" ${h?'':'opacity="0"'}/></svg>
+<span style="line-height:1.25"><b class="num" style="font-weight:600">${h} de 6</b><br><span class="sm mute">tareas</span></span>
+<div class="acc" role="group" aria-label="Accesos rápidos">${q.map((x,i)=>e?`<span class="qa ed"><b>${x[1]}</b><button class="x" data-antes="${x[0]}" aria-label="Mover ${x[1]} antes" ${i?'':'disabled style="opacity:.3"'}>${I('prev')}</button><button class="x" data-quitaq="${x[0]}" aria-label="Quitar ${x[1]}">${I('x')}</button></span>`:`<button class="qa" data-go="${x[3]}"${{cobro:' data-v="cobrar"',cierre:' data-v="cierre"',recibir:' data-v="6recepcion"',traslado:' data-v="5traslados?abre=despacho"',producto:' data-v="5productos?abre=nuevo"',precio:' data-v="5precios?abre=lote"'}[x[0]]||''}>${I(x[2])}${x[1]}</button>`).join('')}</div>
+${e?'':`<button class="ln" data-ed="abre">${I('look')}Personalizar</button>`}</div>
+${e?bandeja():''}<div class="panes ${e?'edit':''}">${k.map(tarjeta).join('')||`<div class="dots glass" style="--w:12;--t:12"><h2>Tu inicio está vacío</h2><p class="mute">Agrega las tarjetas que más uses.</p></div>`}</div>`}
+
+const POS={manana:['26%','46px'],tarde:['64%','14px'],atardecer:['66%','50px'],noche:['72%','14px']};
+const ajustes=()=>`<div class="aj"><h1>Ajustes</h1><section class="pane glass"><div class="opt"><div><h2 id="l-auto">Cambiar el paisaje con la hora</h2><p class="mute">El sol se mueve durante el día y el tema pasa a oscuro de noche.</p></div><button class="sw" role="switch" id="auto" aria-checked="${!MO[G.tema]}" aria-labelledby="l-auto"></button></div>
+<div class="temas" role="radiogroup" aria-label="Tema fijo">${Object.keys(MO).map(k=>`<button role="radio" data-tema="${k}" aria-checked="${G.tema==k}"><span class="mini" data-m="${k}" style="--l:${POS[k][0]};--p:${POS[k][1]}"><i></i><u></u><b></b></span>${MO[k][0]}</button>`).join('')}</div>
+<div class="opt" style="margin-top:16px"><p class="mute">${MO[G.tema]?`Tema fijo: ${MO[G.tema][0].toLowerCase()}. No cambia con la hora.`:`Ahora se ve: ${MO[st.m][0].toLowerCase()}. Elige un tema para dejarlo fijo.`}</p><button class="ln" id="dia">${I('play')}Ver un día completo</button></div></section>
+<section class="pane glass opt"><div><h2>Tarjetas y accesos del inicio</h2><p class="mute">Elige qué ves al entrar, en qué orden y de qué tamaño.</p></div><button class="go" data-ed="abre">${I('look')}Personalizar</button></section>
+${st.rol=='admin'?'<section class="pane glass opt"><div><h2>Tu plan</h2><p class="mute">Puedes sumar pagos en línea, que hoy no incluye.</p></div><button class="ln" data-toast="Aquí se abriría la comparación de planes">Comparar planes</button></section>':''}</div>`;
+
+/* Marca. La empresa que paga muestra la suya; la de prueba, la del producto */
+const SA=(f='#1d4f9a',b='#fff')=>`<svg viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="12" fill="${f}"/><path d="M14 17l4-8M26 17l-4-8" stroke="#ff7d57" stroke-width="3" stroke-linecap="round"/><path d="M9 17h22l-2.400 13.200a2 2 0 0 1-2 1.800H13.400a2 2 0 0 1-2-1.800z" fill="${b}"/><path d="M20 20.500v8M16 24.500h8" stroke="${f}" stroke-width="2.600" stroke-linecap="round"/></svg>`;
+const EJ='<svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="58" fill="#fff3df"/><path d="M28 50h64l-7 41a7 7 0 0 1-7 6H42a7 7 0 0 1-7-6z" fill="#e8684a"/><path d="M77 50h15l-7 41a7 7 0 0 1-7 6H67z" fill="#c94f35"/><circle cx="45" cy="42" r="12" fill="#f2b544"/><circle cx="74" cy="42" r="12" fill="#f2b544"/><circle cx="60" cy="36" r="14" fill="#f7c968"/><path d="M60 24c0-9 7-14 16-14 0 9-7 14-16 14z" fill="#3f9a6e"/><path d="M42 64h36" stroke="#fff3df" stroke-width="5" stroke-linecap="round"/></svg>';
+const marca=()=>{if(st.plan=='prueba')return{n:'ServiApp Plus',l:SA('#fff','#1d4f9a')};const n=st.emp||G.nombre||'Mercado Don Julio';if(st.plan=='sinlogo')return{n,l:''};
+if(!G.logo)return{n,l:EJ};const i=new Image;i.src=G.logo;i.alt='';return{n,l:i}};
+const pon=(e,l)=>typeof l=='string'?e.innerHTML=l:e.replaceChildren(l);
+const pintaMarca=()=>{const m=marca();$('#marca').textContent=m.n;document.title=m.n;$('#pie').innerHTML=st.plan=='prueba'?`Hecho para usted por ${SA()}<b>ServiApp Plus</b>`:''};
+
+/* Entrada de una vista: todo llega en cascada, los números suben y las barras crecen */
+const quieto=matchMedia('(prefers-reduced-motion:reduce)').matches,EA='cubic-bezier(.2,.8,.2,1)';
+const cuenta=()=>$$('.big strong,.rows b').forEach(e=>{const fin=e.textContent,m=fin.match(/[\d,]+(\.\d+)?/);if(!m)return;const n=+m[0].replace(/,/g,''),d=m[1]?2:0,t0=performance.now()+260;
+const paso=t=>{if(!e.isConnected)return;const p=Math.max(0,Math.min(1,(t-t0)/850)),v=n*(1-(1-p)**3);e.textContent=p<1?fin.replace(m[0],v.toLocaleString('es-PE',{minimumFractionDigits:d,maximumFractionDigits:d})):fin;if(p<1)requestAnimationFrame(paso)};paso(0);setTimeout(()=>e.textContent=fin,1500)});
+const entra=todo=>{if(quieto)return;const a=(l,y,p,d0=0)=>l.forEach((x,i)=>x.animate([{opacity:0,transform:`translateY(${y}px)`},{opacity:1,transform:'none'}],{duration:520,delay:d0+i*p,easing:EA,fill:'backwards'}));
+if(todo){a([...$$('.dock>*'),...$$('.bot>*')].filter(x=>x.offsetParent),12,45);a($$('.top>.pill'),-14,60);a($$('.shop'),46,70,120)}
+a($$('.hi,.aj>h1,.stub'),16,0);a($$('.bar,.panes>*,.aj>section'),26,70,todo?180:40);
+$$('.bars s,.med u').forEach((s,i)=>{const v=s.tagName=='S';s.animate([{transform:v?'scaleY(0)':'scaleX(0)'},{transform:'none'}],{duration:700,delay:380+i*50,easing:EA,fill:'backwards'});s.style.transformOrigin=v?'bottom':'left'});cuenta()};
+
+/* Carga inicial. Se salta con un clic o una tecla */
+const carga=async()=>{const c=$('#carga'),v=c.querySelector('.velo'),l=$('#lg'),n=$('#nm'),h=$('#marca'),m=marca(),yo=carga.id=(carga.id||0)+1;let salta;const s=new Promise(r=>salta=r),e=ms=>Promise.race([new Promise(r=>setTimeout(r,ms)),s]);
+[l,n].forEach(x=>x.getAnimations().forEach(y=>y.cancel()));v.style.transition='none';v.style.setProperty('--r','-2px');v.offsetWidth;v.style.transition='';
+pon(l,m.l);n.textContent=m.n;c.hidden=false;h.style.visibility='hidden';$('#all').inert=true;c.onpointerdown=salta;addEventListener('keydown',salta,{once:true});
+const fin=()=>{if(yo!=carga.id)return;c.hidden=true;h.style.visibility='';$('#all').inert=false;removeEventListener('keydown',salta)};
+await Promise.race([document.fonts.ready,e(900)]);
+if(quieto){l.style.opacity=n.style.opacity=1;await e(700);l.style.opacity=n.style.opacity='';return fin()}
+l.animate([{opacity:0,transform:'scale(.72)'},{opacity:1,transform:'none'}],{duration:620,easing:'cubic-bezier(.2,1.3,.4,1)',fill:'forwards'});
+n.animate([{opacity:0,transform:'translateY(14px)'},{opacity:1,transform:'none'}],{duration:480,delay:m.l?260:0,easing:EA,fill:'both'});
+await e(1350);if(yo!=carga.id)return;
+/* El logo se va y el nombre viaja a su lugar en la cabecera */
+n.getAnimations().forEach(x=>x.finish());const a=n.getBoundingClientRect(),b=h.getBoundingClientRect(),k=parseFloat(getComputedStyle(h).fontSize)/parseFloat(getComputedStyle(n).fontSize),x=b.left+(b.width-a.width*k)/2-a.left,y=b.top+(b.height-a.height*k)/2-a.top;
+l.animate([{opacity:1,transform:'none'},{opacity:0,transform:'translateY(-26px) scale(.86)'}],{duration:340,easing:'ease-in',fill:'forwards'});
+n.animate([{opacity:1,transform:'none',color:'#fff'},{color:'#fff',offset:.55},{opacity:1,transform:`translate(${x}px,${y}px) scale(${k})`,color:getComputedStyle(h).color}],{duration:680,easing:'cubic-bezier(.6,0,.2,1)',fill:'forwards'});
+v.style.setProperty('--cy',b.top+b.height/2+'px');await e(330);if(yo!=carga.id)return;
+v.style.setProperty('--r',Math.hypot(innerWidth/2,innerHeight)+40+'px');entra(true);await e(1000);fin()};
+
+const tile=m=>`<button class="tile" data-go="${m[0]}">${I(m[2])}<span>${m[1]}</span></button>`;
+function pinta(foco){const R=ROL[st.rol],ar=areas(),lista=mods();pintaMarca();st.m=st.demo||momento();root.dataset.m=st.m;cierra();if(st.ver!='INICIO')st.edit=null;const q1=qs_()[0];
+const b=(a,n,i,on,p)=>`<button ${a} ${on?'aria-current="page"':''}>${I(i)}<span>${n}</span>${p?'<i class="dot"></i>':''}</button>`;
+const ba=([n,i,m],p)=>b(m.length>1?`data-area="${n}" aria-expanded="false"`:`data-go="${m[0][0]}"`,n,i,m.some(x=>x[0]==st.ver),p&&m.some(x=>x[4]));
+const ini=b('data-go="INICIO"','Inicio','home',st.ver=='INICIO');
+$('#dock').innerHTML=ini+ar.map(a=>ba(a,1)).join('')+b('data-go="CONFIGURACION"','Ajustes','gear',st.ver=='CONFIGURACION');
+$('#bot').innerHTML=ini+ba(ar[0])+`<button class="add" ${q1?`data-go="${q1[3]}" aria-label="${q1[1]}"`:'data-open="modulos" aria-label="Ver módulos"'}>${I('plus')}</button>`+(ar[1]?ba(ar[1]):b('data-open="avisos"','Avisos','bell'))+b('data-open="modulos"','Más','grid');
+const z=lista.find(x=>x[0]==st.ver);
+$('#main').innerHTML=st.ver=='CONFIGURACION'?ajustes():z?`<section class="stub glass">${I(z[2])}<h1>${z[1]}</h1><p class="mute">Esta pantalla todavía no está diseñada.</p><button class="go" data-go="INICIO">Volver al inicio</button></section>`:inicio();
+$('#mods').innerHTML=`<div class="grid">${lista.map(tile).join('')}${tile(['CONFIGURACION','Ajustes','gear'])}</div>`;
+$('#lista').innerHTML=[3,4,5].flatMap(d=>evs(d).map(e=>fila(e,(d==3?'Hoy':DIAS[d][2])+' · '))).join('');
+$('#perfil').textContent=R.ini;calle(R.t);if(foco)$(foco)?.focus({preventScroll:true})}
+
+const cierra=()=>{$('#fly').hidden=true;st.fly=null;$$('[data-area]').forEach(b=>b.setAttribute('aria-expanded','false'))};
+const abre=b=>{const n=b.dataset.area,era=st.fly==n;cierra();if(era)return;st.fly=n;b.setAttribute('aria-expanded','true');const f=$('#fly'),m=areas().find(a=>a[0]==n)[2];
+f.innerHTML=m.map(x=>`<button data-go="${x[0]}">${I(x[2])}${x[1]}${x[4]?`<b aria-label="${x[4]} pendientes">${x[4]}</b>`:''}</button>`).join('');f.hidden=false;const r=b.getBoundingClientRect();f.style.top=Math.max(16,Math.min(r.top-6,innerHeight-f.offsetHeight-16))+'px';f.querySelector('button').focus()};
+const norm=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+const busca=()=>{const t=norm($('#q').value.trim());$('#res').innerHTML=[...Q.filter(x=>hay(x[3])).map(x=>[x[3],x[1],x[2]]),...mods(),['CONFIGURACION','Ajustes','gear']].filter(x=>norm(x[1]).includes(t)).map(tile).join('')||'<p class="mute">Sin resultados.</p>'};
+const marco=()=>{if($('#phone').hidden)return;const f=document.createElement('iframe');f.title='Vista de celular';f.src=location.pathname+`?dentro=1&rol=${st.rol}&plan=${st.plan}${st.tocado||!qs.get('m')?'':'&m='+st.m}`;$('#phone div').replaceChildren(f)};
+
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(e.target.tagName=='DIALOG')return e.target.close();
+if(!b){if(!e.target.closest('#fly'))cierra();return}const d=b.dataset;
+if(d.area)return abre(b);
+if('close' in d)b.closest('dialog').close();
+if(d.toast){b.closest('dialog')?.close();toast(d.toast)}
+if(d.open){cierra();$('#'+d.open).showModal()}
+const VP=d.go&&(/^[5-9]/.test(d.v||'')?d.v:{INVENTARIO:'5productos',ALMACENES:'5almacen',PRECIOS:'5precios',COMPRAS:'6pedidos',MESA_AYUDA:'7mensajes',FINANZAS:'8dinero',PERSONAL:'9asistencia',PLANILLA:'9pagos',REPORTES:'0ventas'}[d.go]);if(VP){const[h,x='']=VP.slice(1).split('?');return location.href=`../${{5:'05-productos-y-almacen',6:'06-compras',7:'07-clientes-y-mesa-de-ayuda',8:'08-finanzas',9:'09-personal-y-planilla',0:'10-reportes'}[VP[0]]}/index.html?rol=${st.rol}${st.emp?'&emp='+encodeURIComponent(st.emp):''}${st.tocado||qs.get('m')?'&m='+st.m:''}${dentro?'&dentro=1':''}${x&&'&'+x}#${h}`}
+const VA=d.go&&(d.v||{VENTAS:'vender',CAJA:'caja'}[d.go]);if(VA)return location.href=`../04-ventas-y-caja/index.html?rol=${st.rol=='admin'?'admin':'caja'}${st.emp?'&emp='+encodeURIComponent(st.emp):''}${st.tocado||qs.get('m')?'&m='+st.m:''}${dentro?'&dentro=1':''}#${VA}`;
+if(d.go){$$('dialog[open]').forEach(x=>x.close());st.ver=d.go;pinta();entra();scrollTo(0,0);$('#main').focus({preventScroll:true})}
+if(d.tema){st.tocado=1;G.tema=d.tema;guarda();pinta(`[data-tema="${d.tema}"]`)}
+if(b.id=='auto'){st.tocado=1;if(MO[G.tema])delete G.tema;else G.tema=st.m;guarda();pinta('#auto')}
+if(b.id=='dia')recorre();
+if(d.ed)edita(d.ed);
+if(st.edit){const E=st.edit,k=b.closest('[data-c]')?.dataset.c,c=E.c.find(x=>x[0]==k);
+if(d.pon){E.c.push([d.pon,C[d.pon][3]]);pinta();$(`[data-c="${d.pon}"]`).scrollIntoView({block:'nearest',behavior:'smooth'});toast(C[d.pon][0]+' agregada')}
+if(d.ponq){E.q.push(d.ponq);pinta('[data-ponq]')}
+if(d.quitaq){E.q=E.q.filter(x=>x!=d.quitaq);pinta('[data-quitaq]')}
+if(d.antes){const l=qs_().map(x=>x[0]),i=l.indexOf(d.antes);[l[i-1],l[i]]=[l[i],l[i-1]];E.q=l;pinta(`[data-antes="${d.antes}"]`)}
+if('quita' in d){E.c=E.c.filter(x=>x[0]!=k);pinta('[data-pon]')}
+if(d.w){c[1]=Math.max(C[k][4],Math.min(12,c[1]+ +d.w));pinta(`[data-c="${k}"] [data-w="${d.w}"]`)}}
+if(d.f){st.f=+d.f;pinta(`[data-f="${d.f}"]`)}
+if(d.dia){st.dia=+d.dia;pinta(`[data-dia="${d.dia}"]`)}
+if(d.t){const t=ROL[st.rol].t[d.t];t[2]=t[2]?0:1;pinta(`[data-t="${d.t}"]`)}});
+document.addEventListener('keydown',e=>{if(e.key=='Escape'&&st.fly){const n=st.fly;cierra();$$(`[data-area="${n}"]`).find(b=>b.offsetParent)?.focus()}});
+if(matchMedia('(hover:hover) and (prefers-reduced-motion:no-preference)').matches)addEventListener('pointermove',e=>{const s=$('.scene').style;s.setProperty('--x',(.5-e.clientX/innerWidth).toFixed(2));s.setProperty('--y',(.5-e.clientY/innerHeight).toFixed(2))},{passive:true});
+$('#b-buscar').onclick=()=>{$('#q').value='';busca();$('#buscar').showModal();$('#q').focus()};$('#q').oninput=busca;
+$('#b-avisos').onclick=()=>$('#avisos').showModal();$('#perfil').dataset.go='CONFIGURACION';
+const edita=a=>{if(a=='abre'){st.ver='INICIO';st.edit=copia(cfg());pinta('.tray button');scrollTo({top:0});return}
+if(a=='base'){st.edit=copia(BASE[st.rol]);return pinta('[data-ed=base]')}
+if(a=='si'){G[st.rol]=st.edit;guarda();toast('Tu inicio quedó guardado')}st.edit=null;pinta('[data-ed=abre]')};
+/* Muestra los cuatro momentos seguidos y vuelve al tema elegido */
+const recorre=()=>{clearInterval(recorre.k);const l=Object.keys(MO);let i=0;const paso=()=>{st.demo=l[i++];if(!st.demo)clearInterval(recorre.k);if(st.ver!='CONFIGURACION'){clearInterval(recorre.k);st.demo=null}pinta('#dia')};paso();recorre.k=setInterval(paso,2300)};
+setInterval(()=>{if(!st.edit&&!st.demo&&momento()!=st.m)pinta()},60000);
+
+/* Arrastrar y estirar. Las vecinas se acomodan solas */
+const calma=matchMedia('(prefers-reduced-motion:reduce)').matches;
+const orden=()=>{const p=$$('.panes>[data-c]').map(x=>x.dataset.c);st.edit.c.sort((a,b)=>p.indexOf(a[0])-p.indexOf(b[0]))};
+const acomoda=(fn,menos)=>{const l=$$('.panes>[data-c]').filter(x=>x!=menos),a=l.map(x=>x.getBoundingClientRect());fn();if(calma)return;l.forEach((x,i)=>{const b=x.getBoundingClientRect(),dx=a[i].left-b.left,dy=a[i].top-b.top;if(dx||dy)x.animate([{transform:`translate(${dx}px,${dy}px)`},{transform:'none'}],{duration:260,easing:'cubic-bezier(.2,.8,.2,1)'})})};
+document.addEventListener('pointerdown',e=>{if(!st.edit||e.button)return;const g=e.target.closest('[data-grip]'),z=e.target.closest('[data-size]');if(!g&&!z)return;e.preventDefault();
+const el=e.target.closest('[data-c]'),k=el.dataset.c,c=st.edit.c.find(x=>x[0]==k),r0=el.getBoundingClientRect(),ox=e.clientX-r0.left,oy=e.clientY-r0.top;let ult=null,x=e.clientX,y=e.clientY,vivo=1;
+const sigue=()=>{el.style.transform='none';const b=el.getBoundingClientRect();el.style.transform=`translate(${x-ox-b.left}px,${y-oy-b.top}px)`};
+const mueve=v=>{x=v.clientX;y=v.clientY;
+if(z){const p=el.parentNode.getBoundingClientRect(),col=(p.width+18)/12,w=Math.max(C[k][4],Math.min(12,Math.round((x-r0.left+18)/col)));if(w!=c[1])acomoda(()=>{c[1]=w;el.style.setProperty('--w',w)},el);return}
+const o=document.elementFromPoint(x,y)?.closest('.panes>[data-c]');
+if(o&&o!=el&&o!=ult)acomoda(()=>{const l=[...el.parentNode.children];l.indexOf(el)<l.indexOf(o)?o.after(el):o.before(el)},el);ult=o;sigue()};
+const rueda=()=>{if(!vivo||z)return;const v=y<70?-9:y>innerHeight-120?9:0;if(v){scrollBy(0,v);sigue()}requestAnimationFrame(rueda)};
+const fin=()=>{vivo=0;removeEventListener('pointermove',mueve);removeEventListener('pointerup',fin);removeEventListener('pointercancel',fin);if(g)orden();pinta(`[data-c="${k}"] [data-grip]`)};
+if(g){el.classList.add('held');requestAnimationFrame(rueda)}
+addEventListener('pointermove',mueve);addEventListener('pointerup',fin);addEventListener('pointercancel',fin)});
+document.addEventListener('keydown',e=>{const g=e.target.closest?.('[data-grip]'),p={ArrowLeft:-1,ArrowUp:-1,ArrowRight:1,ArrowDown:1}[e.key];if(!g||!p||!st.edit)return;e.preventDefault();
+const k=g.closest('[data-c]').dataset.c,l=cs_(),i=l.findIndex(x=>x[0]==k),j=i+p;if(j<0||j>=l.length)return;[l[i],l[j]]=[l[j],l[i]];st.edit.c=l;pinta(`[data-c="${k}"] [data-grip]`);toast(`${C[k][0]}, posición ${j+1} de ${l.length}`)});
+$('#sede').innerHTML=Object.entries(SEDES).map(([k,s])=>`<option value="${k}">${s[0]}</option>`).join('');$('#sede').onchange=e=>{st.sede=e.target.value;pinta()};
+const ponRol=()=>{const t=st.rol!='admin';st.sede=t?'centro':'todas';$('#sede').value=st.sede;$('#sede').disabled=t};
+$('#rol').onchange=e=>{st.rol=e.target.value;Object.assign(st,{ver:'INICIO',dia:3,f:0,edit:null});ponRol();pinta();marco()};
+$('#plan').value=st.plan;$('#emp').value=st.emp||G.nombre||'Mercado Don Julio';
+$('#plan').onchange=e=>{G.plan=st.plan=e.target.value;guarda();pinta();$('#phone').hidden?carga():marco()};
+$('#emp').onchange=e=>{st.emp='';G.nombre=e.target.value.trim();guarda();pinta();marco()};
+$('#logo').onchange=e=>{const a=e.target.files[0];if(!a)return;if(a.size>5e5)return toast('El logo debe pesar menos de 500 KB');const l=new FileReader;l.onload=()=>{G.logo=l.result;G.plan=st.plan=$('#plan').value='pago';guarda();pinta();$('#phone').hidden?carga():marco()};l.readAsDataURL(a)};
+$('#repite').onclick=()=>{$('#demo').open=false;$('#phone').hidden?(st.ver='INICIO',st.edit=null,pinta(),scrollTo(0,0),carga()):marco()};
+$('#marco').onclick=()=>{$('#demo').open=false;const v=$('#phone').hidden;cierra();$('#phone').hidden=!v;$('#all').hidden=v;$('#marco').textContent=v?'Ver en escritorio':'Ver en celular';v?marco():$('#phone div').replaceChildren()};
+$('#demo').hidden=dentro;root.classList.toggle('in',dentro);document.body.classList.toggle('in',dentro);$('#rol').value=st.rol;
+$('#b-buscar').innerHTML=I('find');$('#b-avisos').innerHTML=I('bell')+'<i class="dot"></i>';$$('[data-close]').forEach(b=>b.innerHTML=I('x'));
+$('#stars').innerHTML=[[90,30],[210,80],[330,22],[470,64],[600,18],[720,52],[860,26],[980,70],[1120,20],[1240,58],[1370,30],[150,120],[1060,48]].map(([x,y],i)=>`<circle cx="${x}" cy="${y}" r="${i%3?1.6:2.4}" opacity="${i%2?.6:.95}"/>`).join('');
+{const v=qs.get('ir');if(v&&(v=='CONFIGURACION'||A.some(a=>a[2].some(x=>x[0]==v&&x[3].includes(st.rol)))))st.ver=v}
+ponRol();pinta();qs.has('sincarga')?$('#carga').hidden=true:carga();
+}
+</script>
+</body>
+</html>

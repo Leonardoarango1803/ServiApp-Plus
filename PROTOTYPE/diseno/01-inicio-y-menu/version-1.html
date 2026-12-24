@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Inicio de ServiApp Plus</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&display=swap">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#f1f2ef,#0e1320);--card:light-dark(#fff,#182033);--soft:light-dark(#e9ebe6,#222c43);
+--ink:light-dark(#141b2b,#eef1f7);--mute:light-dark(#59616f,#a7b0c2);--line:light-dark(#dcdfd8,#2b3650);
+--pri:light-dark(#1d4596,#8fb1ff);--on-pri:light-dark(#fff,#0e1a36);--hero:light-dark(#1a3c84,#1b3570);
+--hot:light-dark(#c93a14,#ff9372);--hot-bg:light-dark(#fde6de,#46241b);--ok:light-dark(#1c7048,#7fd6a8);--ok-bg:light-dark(#dcf1e5,#173a2a);
+--glass:light-dark(rgba(255,255,255,.72),rgba(24,32,51,.74));
+--sh:0 1px 2px rgba(20,27,43,.05),0 8px 24px rgba(20,27,43,.06);--r:22px}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 16px/1.5 Figtree,"Segoe UI",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,p,ul{margin:0;padding:0}ul{list-style:none}
+h2{font-size:19px;line-height:1.3;font-weight:600}
+button,select{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none;text-align:start}
+:focus-visible{outline:3px solid var(--pri);outline-offset:2px}
+svg.i{width:22px;height:22px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.num{font-variant-numeric:tabular-nums}.mute{color:var(--mute)}.sm{font-size:14px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+
+/* Barra del prototipo: no es parte del producto */
+.demo{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;padding:8px 20px;background:var(--ink);color:var(--bg);font-size:14px}
+.demo label{display:flex;gap:8px;align-items:center}
+.demo select,.demo button{min-height:36px;border-radius:10px;border:1px solid currentColor;background:transparent;padding:0 12px;color:inherit}
+.demo option{color:#141b2b;background:#fff}.demo span{margin-inline-end:auto}
+
+.app{display:grid;grid-template-columns:272px minmax(0,1fr);max-width:1560px;margin:auto;gap:8px;padding:16px;transition:grid-template-columns .22s}
+.app.rail{grid-template-columns:84px minmax(0,1fr)}
+
+/* Menú lateral */
+.side{position:sticky;top:16px;height:calc(100vh - 86px);display:flex;flex-direction:column;background:var(--glass);backdrop-filter:blur(18px);border:1px solid var(--line);border-radius:26px;box-shadow:var(--sh);padding:14px}
+.brand{display:flex;align-items:center;gap:10px;font-weight:700;font-size:18px;padding:2px 4px 12px}
+.brand svg{width:38px;height:38px;flex:none}.brand button{margin-inline-start:auto}
+.side nav{overflow-y:auto;overflow-x:hidden;flex:1;scrollbar-width:thin;scrollbar-color:var(--line) transparent}.rail .side nav{scrollbar-width:none}
+.side h3{font-size:13px;font-weight:500;color:var(--mute);padding:10px 12px 2px}
+.lnk{display:flex;align-items:center;gap:12px;width:100%;min-height:40px;padding:0 12px;border-radius:14px;font-weight:500;color:var(--mute)}
+.lnk:hover{background:var(--soft);color:var(--ink)}
+.lnk[aria-current]{background:var(--pri);color:var(--on-pri);font-weight:600}
+.lnk b{margin-inline-start:auto;font-size:13px;font-weight:600;background:var(--hot-bg);color:var(--hot);border-radius:99px;padding:1px 9px}
+.foot{border-top:1px solid var(--line);margin-top:8px;padding-top:8px}
+.rail .side span,.rail .side h3,.rail .side .lnk b{display:none}
+.rail .side h3+*{border-top:0}.rail .brand{flex-direction:column}.rail .brand button{margin:0}
+.rail .lnk{justify-content:center;padding:0}.rail .grp{border-top:1px solid var(--line);margin-top:8px;padding-top:8px}
+.ib{display:grid;place-items:center;width:44px;height:44px;border-radius:14px;flex:none;position:relative}
+.ib:hover{background:var(--soft)}
+.ib i{position:absolute;top:9px;right:9px;width:10px;height:10px;border-radius:50%;background:var(--hot);border:2px solid var(--card)}
+
+/* Barra superior */
+.top{display:flex;align-items:center;gap:8px;padding:4px 8px 12px 16px}
+.sede{display:flex;align-items:center;gap:8px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding-inline-start:12px}
+.sede select{border:0;background:transparent;min-height:44px;padding-inline-end:10px;font-weight:600;border-radius:14px}
+.sede option{color:#141b2b;background:#fff}
+.find{display:flex;align-items:center;gap:10px;min-height:46px;padding:0 14px;border:1px solid var(--line);border-radius:14px;background:var(--card);color:var(--mute);margin-inline-start:auto;width:min(300px,100%)}
+.av{width:44px;height:44px;border-radius:50%;background:var(--pri);color:var(--on-pri);font-weight:600;display:grid;place-items:center;flex:none}
+.mlogo{display:none}
+
+main{padding:0 8px 32px 16px;display:grid;gap:16px}
+.card{background:var(--card);border-radius:var(--r);box-shadow:var(--sh);padding:22px}
+.head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:9px;min-height:46px;padding:0 20px;border-radius:99px;font-weight:600;background:var(--pri);color:var(--on-pri)}
+.btn.ln{background:transparent;color:var(--ink);box-shadow:inset 0 0 0 1.5px var(--line)}
+.btn:hover{filter:brightness(1.07)}
+.txt{white-space:nowrap;flex:none;color:var(--pri);font-weight:600;min-height:44px;padding:0 4px}
+
+/* Saludo con la pila de cajas */
+.hero{background:var(--hero);color:#fff;border-radius:28px;display:grid;grid-template-columns:minmax(0,1.15fr) minmax(260px,.85fr);overflow:hidden;min-height:292px}
+.hero>div{padding:32px;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:8px}
+.hero h1{font-size:clamp(30px,3.6vw,46px);line-height:1.06;font-weight:700;letter-spacing:-.02em;text-wrap:balance}
+.hero p{color:#d5e0f8;max-width:44ch}.hero .acts{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
+.hero .btn{background:#fff;color:#173574}.hero .btn.ln{background:transparent;color:#fff;box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.5)}
+.hero :focus-visible{outline-color:#fff}
+.pile{align-self:end;width:100%;height:100%;max-height:310px;display:block}
+.crate{transition:opacity .3s}
+
+.week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px}
+.day{background:var(--card);border-radius:18px;box-shadow:var(--sh);min-height:80px;text-align:center;padding:10px 4px;display:grid;gap:2px;justify-items:center;align-content:center}
+.day strong{font-size:21px;line-height:1.2}.day em{height:7px;display:flex;gap:3px}
+.day em u{width:7px;height:7px;border-radius:50%;background:var(--hot)}
+.day[aria-pressed=true]{background:var(--ink);color:var(--bg)}.day[aria-pressed=true] .mute{color:inherit}
+
+.kp{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
+.kp .card{display:flex;flex-direction:column;gap:4px;width:100%;transition:transform .15s}
+.kp .card:hover{transform:translateY(-2px)}
+.kp .t{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;font-weight:500;min-height:44px}
+.kp .t svg{color:var(--pri)}
+.kp strong{white-space:nowrap;font-size:clamp(24px,2.1vw,31px);line-height:1.15;letter-spacing:-.02em}
+.warn{color:var(--hot);font-weight:600}.good{color:var(--ok);font-weight:600}
+
+.two{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:16px;align-items:stretch}
+.task{display:flex;align-items:center;gap:14px;width:100%;min-height:58px;padding:6px 8px;border-radius:14px}
+.task:hover{background:var(--soft)}
+.ck{width:26px;height:26px;border-radius:9px;box-shadow:inset 0 0 0 2px var(--mute);display:grid;place-items:center;flex:none;color:transparent}
+.ck svg{width:17px;height:17px;stroke-width:3}
+[aria-checked=true] .ck{background:var(--ok);box-shadow:none;color:var(--card)}
+[aria-checked=true] .n{text-decoration:line-through;color:var(--mute)}
+.tag{flex:none;margin-inline-start:auto;font-size:13px;font-weight:600;border-radius:99px;padding:3px 11px;background:var(--soft);white-space:nowrap}
+.ev{display:flex;gap:14px;align-items:center;padding:11px 0;border-top:1px solid var(--line)}.ev:first-child{border:0}
+.ev svg{color:var(--pri)}.ev>span:last-child{margin-inline-start:auto;font-weight:600;white-space:nowrap}
+.empty{padding:26px 8px;text-align:center;color:var(--mute)}
+
+.bars{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:10px;height:210px;align-items:end}
+.bars div{display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:6px;height:100%;font-size:13px}
+.bars s{width:100%;max-width:58px;border-radius:12px;background:var(--soft);display:block}
+.bars div:last-child s{background:var(--pri)}.bars div:last-child{font-weight:600}
+.pay{display:grid;gap:14px}.pay p{display:flex;justify-content:space-between}
+.pay s{display:block;height:10px;border-radius:9px;background:var(--soft);overflow:hidden}.pay s u{display:block;height:100%;border-radius:9px;background:var(--pri)}
+
+/* Módulo elegido y hoja de módulos */
+.stub{min-height:420px;display:grid;place-content:center;justify-items:center;text-align:center;gap:12px}
+.stub>svg{width:52px;height:52px;color:var(--pri)}.stub h1{font-size:34px;line-height:1.1}
+dialog{border:0;color:var(--ink);background:var(--card);border-radius:28px;padding:24px;width:min(760px,calc(100vw - 32px));max-height:86vh;overflow:auto;box-shadow:0 30px 80px rgba(0,0,0,.35)}
+dialog::backdrop{background:rgba(10,16,30,.5)}
+#avisos{margin:16px 16px auto auto;width:min(400px,calc(100vw - 32px))}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.tile{display:grid;gap:10px;align-content:space-between;min-height:104px;padding:14px;border-radius:18px;background:var(--soft);font-weight:600}
+.tile svg{color:var(--pri)}.tile:hover{box-shadow:inset 0 0 0 2px var(--pri)}
+.plan{margin-top:18px;border-radius:22px;background:var(--hero);color:#fff;padding:22px;display:flex;flex-wrap:wrap;gap:16px;align-items:center;justify-content:space-between}
+.plan div{flex:1 1 280px}.plan p{color:#d5e0f8}.plan .btn{background:#fff;color:#173574}
+.input{width:100%;min-height:50px;border-radius:14px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);font:inherit;padding:0 16px;margin-bottom:14px}
+
+.bot{display:none}
+.toast{position:fixed;left:50%;bottom:28px;translate:-50% 0;background:var(--ink);color:var(--bg);border-radius:99px;padding:12px 22px;font-weight:500;opacity:0;pointer-events:none;transition:opacity .2s;z-index:9;max-width:calc(100vw - 32px)}
+.toast.on{opacity:1}
+
+@media(max-width:1240px){.kp{grid-template-columns:repeat(2,minmax(0,1fr))}.kp .t{min-height:0}}
+@media(max-width:1080px){.two{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:860px){
+.app,.app.rail{display:block;padding:0}.side{display:none}
+.top{padding:12px 16px;gap:4px}.mlogo{display:block;width:40px;height:40px;flex:none;margin-inline-end:4px}
+.sede{margin-inline-end:auto}.find{width:44px;min-height:44px;padding:0;justify-content:center;border:0;background:none;color:inherit;margin:0;flex:none}.find span{display:none}
+main{padding:0 16px 124px;gap:14px}
+.hero{grid-template-columns:minmax(0,1fr)}.hero>div{padding:24px 22px 4px}.hero .acts{width:100%}.hero .btn{flex:1 1 auto;padding:0 14px;font-size:15px;white-space:nowrap}
+.pile{height:150px}
+.week{display:flex;overflow-x:auto;margin-inline:-16px;padding:2px 16px 8px;scrollbar-width:none}.day{flex:0 0 62px}
+.kp{gap:10px}.kp .card{padding:14px}.kp strong{font-size:clamp(19px,5.6vw,24px)}.kp .t{font-size:15px;min-height:46px;line-height:1.3}.card{padding:18px}
+.bars{gap:6px;height:180px}.bars div{font-size:13px}
+.bot{display:grid;grid-template-columns:1fr 1fr auto 1fr 1fr;align-items:center;position:fixed;z-index:5;left:12px;right:12px;bottom:max(12px,env(safe-area-inset-bottom,0px));background:var(--glass);backdrop-filter:blur(18px);border:1px solid var(--line);border-radius:28px;box-shadow:0 12px 34px rgba(10,16,30,.22);padding:7px}
+.bot button{display:grid;justify-items:center;gap:1px;min-height:52px;align-content:center;font-size:13px;font-weight:500;color:var(--mute);border-radius:20px}
+.bot [aria-current]{color:var(--pri);font-weight:700}
+.bot .go{width:60px;height:60px;background:var(--pri);color:var(--on-pri);border-radius:22px;margin-inline:6px}
+.toast{bottom:108px;width:max-content}
+#modulos,#buscar{margin:auto auto 0;width:100%;max-width:none;border-radius:28px 28px 0 0;padding-bottom:32px}
+.grid{grid-template-columns:repeat(auto-fill,minmax(102px,1fr))}.tile{min-height:92px;font-size:14px;padding:12px 10px}
+@supports(-webkit-touch-callout:none){.input{font-size:16px}}
+}
+@media(max-width:480px){.sede{padding-inline-start:8px;gap:4px}.sede select{font-size:14px;padding-inline-end:2px}.mlogo{width:34px;height:34px}.top{gap:0}}
+@media(max-width:400px){.tile{font-size:13px}#modulos{padding-inline:16px}.hero h1{font-size:29px}.bars div>span:first-child{font-size:0}}
+
+/* Marco de celular del prototipo */
+.phone{display:grid;place-items:center;padding:28px 16px}
+.phone div{width:min(414px,100%);height:min(868px,calc(100vh - 110px));background:#0a0f1b;border-radius:52px;padding:12px;box-shadow:0 30px 70px rgba(10,16,30,.35)}
+.phone iframe{width:100%;height:100%;border:0;border-radius:41px;background:var(--bg);display:block}
+[hidden]{display:none!important}
+.dentro{scrollbar-width:none}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="demo" id="demo">
+  <span>Prototipo con datos de ejemplo</span>
+  <label for="rol">Ver como <select id="rol"><option value="admin">Administrador</option><option value="caja">Cajero</option><option value="alma">Almacenero</option></select></label>
+  <button id="tema">Modo oscuro</button><button id="marco">Ver en celular</button>
+</div>
+<div class="phone" id="phone" hidden><div></div></div>
+
+<div class="app" id="app">
+  <aside class="side" aria-label="Menú principal">
+    <div class="brand"><svg viewBox="0 0 40 40" aria-hidden="true"><use href="#logo"/></svg><span>ServiApp Plus</span>
+      <button class="ib" id="plegar" aria-expanded="true" aria-label="Contraer menú"></button></div>
+    <nav id="menu"></nav>
+    <div class="foot" id="pie"></div>
+  </aside>
+  <div>
+    <header class="top">
+      <svg class="mlogo" viewBox="0 0 40 40" role="img" aria-label="ServiApp Plus"><use href="#logo"/></svg>
+      <div class="sede"><span id="ico-sede"></span><label class="sr" for="sede">Sede</label><select id="sede"></select></div>
+      <button class="find" id="b-buscar" aria-label="Buscar módulo o acción"></button>
+      <button class="ib" id="b-avisos" aria-label="Avisos"></button>
+      <button class="av" id="perfil" aria-label="Tu perfil"></button>
+    </header>
+    <main id="main" tabindex="-1"></main>
+  </div>
+</div>
+<nav class="bot" id="bot" aria-label="Accesos principales"></nav>
+
+<dialog id="modulos" aria-labelledby="t-mod"><div class="head"><h2 id="t-mod">Todos tus módulos</h2><button class="ib" data-close aria-label="Cerrar"></button></div><div id="mods"></div></dialog>
+<dialog id="buscar" aria-labelledby="t-bus"><div class="head"><h2 id="t-bus">Buscar</h2><button class="ib" data-close aria-label="Cerrar"></button></div><label class="sr" for="q">Módulo o acción</label><input class="input" id="q" placeholder="Por ejemplo, caja o nueva venta" autocomplete="off"><div class="grid" id="res"></div></dialog>
+<dialog id="avisos" aria-labelledby="t-avi"><div class="head"><h2 id="t-avi">Avisos</h2><button class="ib" data-close aria-label="Cerrar"></button></div><div id="lista-avisos"></div></dialog>
+<div class="toast" id="toast" role="status"></div>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<symbol id="logo" viewBox="0 0 40 40"><rect width="40" height="40" rx="12" fill="#1d4596"/><path d="M9 17h22l-2.4 13.2a2 2 0 0 1-2 1.8H13.4a2 2 0 0 1-2-1.8z" fill="#fff"/><path d="M14 17l4-8M26 17l-4-8" stroke="#ff7d57" stroke-width="3" stroke-linecap="round"/><path d="M20 20.500v8M16 24.500h8" stroke="#1d4596" stroke-width="2.600" stroke-linecap="round"/></symbol>
+</defs></svg>
+
+<script>
+{
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const P={home:'M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z',cart:'M3 4h2l2.500 11h10l2-8H6.200M9 19.500h.01M16 19.500h.01',till:'M5 10h14v9H5zM8 10V5h8v5M9 14h6',web:'M4 9l1.500-5h13L20 9M5 9v11h14V9M4 9h16M10 20v-6h4v6',bill:'M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6',card:'M3 6h18v12H3zM3 10h18M7 15h3',box:'M4 8l8-4 8 4v8l-8 4-8-4zM4 8l8 4 8-4M12 12v8',ware:'M3 20V9l9-5 9 5v11M7 20v-8h10v8M7 16h10',truck:'M3 6h11v10H3zM14 10h4l3 3v3h-7M7 18.500h.01M17 18.500h.01',tagp:'M4 4h8l8 8-8 8-8-8zM8.500 8.500h.01',chat:'M4 5h16v11H10l-5 4v-4H4zM8 10h8',coin:'M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16M14.500 9.500c-1-1.200-5-1-5 .8 0 2 5 1.200 5 3.400 0 1.800-4 2-5 .6M12 7.500v9',team:'M9 11a3.500 3.500 0 1 0 0-7 3.500 3.500 0 0 0 0 7M2.500 20c.3-4 3-6 6.500-6s6.200 2 6.500 6M16 4.500a3.500 3.500 0 0 1 0 6M18 14.500c2 .8 3.200 2.700 3.500 5.500',pay:'M5 4h14v16H5zM9 9h6M9 13h3M15 16h.01',chart:'M4 20h16M7 16v-5M12 16V6M17 16v-8',flask:'M9 3h6M10 3v6l-5 9a2 2 0 0 0 2 3h10a2 2 0 0 0 2-3l-5-9V3M8 15h8',gear:'M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6M12 3v3M12 18v3M3 12h3M18 12h3M5.600 5.600l2.200 2.200M16.200 16.200l2.200 2.200M18.400 5.600l-2.200 2.200M7.800 16.200l-2.200 2.200',grid:'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z',bell:'M6 16V11a6 6 0 0 1 12 0v5l1.500 2h-15zM10 21h4',find:'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14M16 16l4.500 4.500',pin:'M12 21s7-6 7-11a7 7 0 0 0-14 0c0 5 7 11 7 11M12 8a2 2 0 1 0 0 4 2 2 0 0 0 0-4',left:'M14 6l-6 6 6 6',right:'M10 6l6 6-6 6',x:'M6 6l12 12M18 6L6 18',ok:'M5 12.500l4.500 4.500L19 7.500',plus:'M12 5v14M5 12h14'};
+const I=n=>`<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="${P[n]}"/></svg>`;
+const S=n=>'S/ '+n.toLocaleString('es-PE',{minimumFractionDigits:2,maximumFractionDigits:2});
+
+/* Módulos con los códigos del backend. r: roles de ejemplo que los ven */
+const M=[
+['Vender',[['VENTAS','Ventas','cart','admin caja'],['CAJA','Caja','till','admin caja'],['TIENDA_WEB','Tienda web','web','admin caja',3],['FACTURACION','Facturación','bill','admin caja']]],
+['Productos',[['INVENTARIO','Inventario','box','admin alma',7],['ALMACENES','Almacenes','ware','admin alma'],['COMPRAS','Compras','truck','admin alma'],['PRECIOS','Precios','tagp','admin']]],
+['Clientes',[['MESA_AYUDA','Mesa de ayuda','chat','admin caja',2]]],
+['Dinero y equipo',[['FINANZAS','Finanzas','coin','admin'],['PERSONAL','Personal','team','admin'],['PLANILLA','Planilla','pay','admin']]],
+['Decidir',[['REPORTES','Reportes','chart','admin']]]];
+const all=()=>M.flatMap(g=>g[1]).filter(m=>m[3].includes(st.rol));
+
+const SEDES={todas:{n:'Todas las sedes',m:[742.5,690,310,100],w:[1960,2480,2215,1385,1510,1730],caja:942.5,cobrar:3260,venc:4,bajo:7},
+centro:{n:'Sede Centro',m:[440,420,230,60],w:[1210,1530,1370,860,940,1075],caja:540,cobrar:2140,venc:3,bajo:4},
+norte:{n:'Sede Norte',m:[302.5,270,80,40],w:[750,950,845,525,570,655],caja:402.5,cobrar:1120,venc:1,bajo:3}};
+const MED=['Efectivo','Yape','Tarjeta','A cuenta'];
+
+const ROL={
+admin:{nom:'Rosa',ini:'RQ',sub:'Te faltan tres tareas para cerrar el día. La más próxima es recibir el pedido P‑0042.',go:['VENTAS','Nueva venta','cart'],alt:['REPORTES','Ver reportes'],bot:['VENTAS','CAJA'],
+ t:[['Abrir las cajas','Caja',1],['Confirmar la asistencia','Personal',1],['Revisar los pedidos web','Tienda web',1],['Recibir el pedido P‑0042','Compras',0],['Pagar el recibo de luz','Finanzas',0],['Cuadrar y cerrar las cajas','Caja',0]]},
+caja:{nom:'Luis',ini:'LM',sub:'Tu caja está abierta desde las 8:05. Hay tres pedidos web por atender.',go:['VENTAS','Nueva venta','cart'],alt:['CAJA','Ver mi caja'],bot:['VENTAS','CAJA'],
+ t:[['Contar el fondo inicial','Caja',1],['Abrir la caja','Caja',1],['Atender los pedidos web','Tienda web',0],['Responder dos mensajes','Mesa de ayuda',0],['Cobrar la cuenta de Bodega Sol','Ventas',0],['Cuadrar y cerrar la caja','Caja',0]]},
+alma:{nom:'Carla',ini:'CV',sub:'Llega un pedido a las 11:00 y hay productos por reponer.',go:['COMPRAS','Recibir pedido','truck'],alt:['INVENTARIO','Ver existencias'],bot:['INVENTARIO','COMPRAS'],
+ t:[['Revisar productos bajo mínimo','Inventario',1],['Ordenar el pasillo A','Almacenes',1],['Recibir el pedido P‑0042','Compras',0],['Despachar traslado a Sede Norte','Inventario',0],['Anotar faltantes','Compras',0],['Contar las bebidas','Inventario',0]]}};
+
+const DIAS=[['Lun',21],['Mar',22],['Mié',23],['Jue',24],['Vie',25],['Sáb',26],['Dom',27]];
+const LARGO=['lunes 21','martes 22','miércoles 23','hoy, jueves 24','viernes 25','sábado 26','domingo 27'];
+const EV=[['admin',0,'Pago de alquiler','Finanzas','coin',1800],['admin',3,'Recibo de luz','Vence hoy','coin',214.6],['admin alma',3,'Pedido P‑0042','Llega a las 11:00','truck'],['admin caja',3,'Cuenta de Bodega Sol','Por cobrar','cart',380],['admin',5,'Cuota 4 del préstamo','Finanzas','coin',650],['admin caja',5,'Turno corto','Cierre a las 14:00','team'],['alma',4,'Conteo de bebidas','Pasillo B','box'],['admin alma',1,'Traslado a Sede Norte','Entregado','ware']];
+
+let guard={};try{guard=JSON.parse(localStorage.getItem('serviapp-proto')||'{}')}catch(e){}
+const q=new URLSearchParams(location.search),dentro=q.has('dentro');
+const st={rol:ROL[q.get('rol')]?q.get('rol'):'admin',sede:'todas',dia:3,ver:'INICIO',rail:!!guard.rail};
+const save=()=>{try{localStorage.setItem('serviapp-proto',JSON.stringify({rail:st.rail}))}catch(e){}};
+const toast=t=>{const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(toast.k);toast.k=setTimeout(()=>e.classList.remove('on'),2600)};
+
+/* Seis cajas: cada tarea hecha llena una */
+const COL=[['#ff7d57','#d9532d'],['#ffc65c','#dd9a24'],['#79cfa0','#45a274'],['#8ec5ff','#5795dc'],['#ffa9b8','#de7488'],['#c9b6ff','#9a82e0']];
+const pila=t=>{const h=t.filter(x=>x[2]).length,pos=[[40,196],[150,196],[260,196],[95,120],[205,120],[150,44]];
+return `<svg class="pile" viewBox="0 0 400 290" preserveAspectRatio="xMidYMax meet" role="img" aria-label="${h} de 6 tareas hechas">
+<ellipse cx="200" cy="274" rx="185" ry="12" fill="#0c2355" opacity=".55"/>`+pos.map(([x,y],i)=>{const on=i<h,[a,b]=COL[i];
+return `<g class="crate" transform="translate(${x} ${y})">`+(on?`<circle cx="25" cy="8" r="13" fill="${b}"/><circle cx="51" cy="4" r="15" fill="${a}"/><circle cx="77" cy="8" r="13" fill="${b}"/><circle cx="46" cy="-1" r="4" fill="#fff" opacity=".55"/>
+<rect y="10" width="102" height="66" rx="7" fill="${b}"/><rect y="10" width="102" height="19" rx="6" fill="${a}"/><rect y="33" width="102" height="19" rx="4" fill="${a}"/><rect y="56" width="102" height="20" rx="6" fill="${a}"/><path d="M84 10h11a7 7 0 0 1 7 7v52a7 7 0 0 1-7 7H84z" fill="${b}" opacity=".6"/><rect x="34" y="37" width="34" height="11" rx="5.500" fill="#fff" opacity=".85"/>`
+:`<rect x="1" y="11" width="100" height="64" rx="7" fill="#fff" fill-opacity=".07" stroke="#fff" stroke-opacity=".45" stroke-width="2" stroke-dasharray="6 6"/>`)+`</g>`}).join('')+`</svg>`};
+
+function kpis(){const s=SEDES[st.sede],v=s.m.reduce((a,b)=>a+b),d=v-s.w[5],u=st.sede=='todas';
+const c={ventas:['VENTAS','Ventas de hoy','cart',S(v),`<span class="good">${S(d)} más que ayer</span>`],
+dinero:u?['FINANZAS','Dinero disponible','coin',S(12480),'Cajas, banco y Yape']:['CAJA','Efectivo en caja','till',S(s.caja),'Incluye S/ 100.00 de fondo'],
+cobrar:['VENTAS','Por cobrar','bill',S(s.cobrar),`<span class="warn">${s.venc} ${s.venc>1?'cuentas vencidas':'cuenta vencida'}</span>`],
+bajo:['INVENTARIO','Bajo mínimo','box',s.bajo+' productos','<span class="warn">Conviene reponer hoy</span>'],
+caja:['CAJA','Efectivo en mi caja','till',S(540),'Incluye S/ 100.00 de fondo'],mias:['VENTAS','Mis ventas de hoy','cart',S(1150),'23 ventas en tu turno'],
+web:['TIENDA_WEB','Pedidos web','web','3 pedidos','<span class="warn">Por atender</span>'],tk:['MESA_AYUDA','Mensajes','chat','2 mensajes','Sin responder'],
+rec:['COMPRAS','Por recibir','truck','1 pedido','Llega a las 11:00'],tras:['ALMACENES','Traslados','ware','1 traslado','Por despachar'],falt:['COMPRAS','Lista de compra','bill','12 productos','Anotados esta semana']};
+return {admin:['ventas','dinero','cobrar','bajo'],caja:['mias','caja','web','tk'],alma:['bajo','rec','tras','falt']}[st.rol].map(k=>c[k])
+.map(([m,t,i,n,x])=>`<button class="card" data-go="${m}"><span class="t">${t}${I(i)}</span><strong class="num">${n}</strong><span class="sm mute">${x}</span></button>`).join('')}
+
+function agenda(){const e=EV.filter(x=>x[0].includes(st.rol)&&x[1]==st.dia);
+return e.length?e.map(x=>`<div class="ev">${I(x[4])}<span><b>${x[2]}</b><br><span class="sm mute">${x[3]}</span></span><span class="num">${x[5]?S(x[5]):''}</span></div>`).join(''):'<p class="empty">No hay nada programado para este día.</p>'}
+
+function inicio(){const R=ROL[st.rol],h=R.t.filter(x=>x[2]).length,s=SEDES[st.sede],v=s.m.reduce((a,b)=>a+b),w=[...s.w,v],mx=Math.max(...w);
+const dn=['Vie','Sáb','Dom','Lun','Mar','Mié','Hoy'];
+return `<section class="hero"><div><h1>Buenos días, ${R.nom}</h1><p>${h==6?'Terminaste todas las tareas del día. La pila está completa.':R.sub0||R.sub}</p>
+<div class="acts"><button class="btn" data-go="${R.go[0]}">${I(R.go[2])}${R.go[1]}</button><button class="btn ln" data-go="${R.alt[0]}">${R.alt[1]}</button></div></div>${pila(R.t)}</section>
+<div class="week" role="group" aria-label="Semana del 21 al 27 de diciembre">${DIAS.map((d,i)=>{const n=EV.filter(x=>x[0].includes(st.rol)&&x[1]==i).length;return `<button class="day" data-dia="${i}" aria-pressed="${i==st.dia}" aria-label="${LARGO[i]}, ${n} pendientes"><span class="sm mute">${i==3?'Hoy':d[0]}</span><strong>${d[1]}</strong><em>${'<u></u>'.repeat(n)}</em></button>`}).join('')}</div>
+<section class="kp" aria-label="Resumen">${kpis()}</section>
+<div class="two"><section class="card"><div class="head"><h2>Tareas de hoy</h2><span class="num mute">${h} de 6</span></div><div>${R.t.map((t,i)=>`<button class="task" role="checkbox" aria-checked="${!!t[2]}" data-t="${i}"><span class="ck">${I('ok')}</span><span class="n">${t[0]}</span><span class="tag">${t[1]}</span></button>`).join('')}</div></section>
+<section class="card"><div class="head"><h2>Agenda ${st.dia==3?'de':'del'} ${LARGO[st.dia]}</h2></div>${agenda()}</section></div>
+${st.rol=='admin'?`<div class="two"><section class="card"><div class="head"><h2>Ventas de los últimos siete días</h2><button class="txt" data-go="REPORTES">Ver reporte</button></div><div class="bars">${w.map((n,i)=>`<div><span class="num">${Math.round(n).toLocaleString('es-PE')}</span><s style="height:${n/mx*76}%"></s><span>${dn[i]}</span></div>`).join('')}</div></section>
+<section class="card"><div class="head"><h2>Cómo te pagaron hoy</h2></div><div class="pay">${s.m.map((n,i)=>`<div><p><span>${MED[i]}</span><b class="num">${S(n)}</b></p><s><u style="width:${n/v*100}%"></u></s></div>`).join('')}</div></section></div>`:''}`}
+
+function pinta(foco){const lista=all(),m=lista.find(x=>x[0]==st.ver);
+const l=(id,n,i,b)=>`<button class="lnk" data-go="${id}" title="${n}" aria-label="${n}${b?', '+b+' pendientes':''}" ${st.ver==id?'aria-current="page"':''}>${I(i)}<span>${n}</span>${b?`<b>${b}</b>`:''}</button>`;
+$('#app').classList.toggle('rail',st.rail);
+$('#menu').innerHTML=l('INICIO','Inicio','home')+M.map(([g,x])=>{const v=x.filter(y=>y[3].includes(st.rol));return v.length?`<div class="grp"><h3>${g}</h3>${v.map(y=>l(y[0],y[1],y[2],y[4])).join('')}</div>`:''}).join('');
+$('#pie').innerHTML=(st.rol=='admin'?`<button class="lnk" data-open="modulos" title="Ver módulos" aria-label="Ver módulos">${I('grid')}<span>Ver módulos</span></button>`+l('CONFIGURACION','Configuración','gear'):`<button class="lnk" data-open="avisos" title="Avisos" aria-label="Avisos">${I('bell')}<span>Avisos</span></button>`);
+const p=$('#plegar');p.innerHTML=I(st.rail?'right':'left');p.setAttribute('aria-expanded',!st.rail);p.setAttribute('aria-label',st.rail?'Expandir menú':'Contraer menú');
+const conf=st.ver=='CONFIGURACION'&&['','Configuración','gear'],z=m||conf;
+$('#main').innerHTML=z?`<section class="card stub">${I(z[2])}<h1>${z[1]}</h1><p class="mute">Esta pantalla todavía no está diseñada.</p><button class="btn" data-go="INICIO">Volver al inicio</button></section>`:inicio();
+const R=ROL[st.rol],bm=R.bot.map(k=>lista.find(x=>x[0]==k)),bb=(a,n,i,c)=>`<button ${a} ${c?'aria-current="page"':''}>${I(i)}<span>${n}</span></button>`;
+$('#bot').innerHTML=bb('data-go="INICIO"','Inicio','home',st.ver=='INICIO')+bb(`data-go="${bm[0][0]}"`,bm[0][1],bm[0][2],st.ver==bm[0][0])+`<button class="go" data-go="${R.go[0]}" aria-label="${R.go[1]}">${I('plus')}</button>`+bb(`data-go="${bm[1][0]}"`,bm[1][1],bm[1][2],st.ver==bm[1][0])+bb('data-open="modulos"','Más','grid');
+$('#mods').innerHTML=`<div class="grid">${lista.map(tile).join('')}${st.rol=='admin'?tile(['CONFIGURACION','Configuración','gear']):''}</div>`+(st.rol=='admin'?`<div class="plan"><div><h2>Suma simuladores y pagos en línea</h2><p>No están en tu plan. Prueba precios antes de cambiarlos y cobra en tu tienda web.</p></div><button class="btn" data-toast="Aquí se abriría la comparación de planes">Comparar planes</button></div>`:'');
+$('#perfil').textContent=R.ini;
+$('#lista-avisos').innerHTML=EV.filter(x=>x[0].includes(st.rol)&&x[1]>=3).map(x=>`<div class="ev">${I(x[4])}<span><b>${x[2]}</b><br><span class="sm mute">${x[1]==3?'Hoy':LARGO[x[1]]} · ${x[3]}</span></span><span class="num">${x[5]?S(x[5]):''}</span></div>`).join('');
+if(foco)$(foco)?.focus({preventScroll:true})}
+const tile=m=>`<button class="tile" data-go="${m[0]}">${I(m[2])}<span>${m[1]}</span></button>`;
+const busca=()=>{const n=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase(),t=n($('#q').value.trim()),R=ROL[st.rol];
+const r=[[R.go[0],R.go[1],R.go[2]],...all()].filter(x=>n(x[1]).includes(t));$('#res').innerHTML=r.map(tile).join('')||'<p class="mute">No encontramos nada con ese nombre.</p>'};
+
+document.addEventListener('click',e=>{const b=e.target.closest('button');
+if(e.target.tagName=='DIALOG')return e.target.close();if(!b)return;const d=b.dataset;
+if('close' in d)b.closest('dialog').close();
+if(d.toast){b.closest('dialog')?.close();toast(d.toast)}
+if(d.open)$('#'+d.open).showModal();
+if(d.go){$$('dialog[open]').forEach(x=>x.close());st.ver=d.go;pinta();scrollTo(0,0);$('#main').focus({preventScroll:true})}
+if(d.dia){st.dia=+d.dia;pinta(`[data-dia="${d.dia}"]`)}
+if(d.t){const t=ROL[st.rol].t[d.t];t[2]=t[2]?0:1;if(st.rol)ROL[st.rol].sub0=(n=>n?`Te ${n>1?'faltan '+n+' tareas':'falta una tarea'} para cerrar el día.`:'')(ROL[st.rol].t.filter(x=>!x[2]).length);pinta(`[data-t="${d.t}"]`)}});
+$('#plegar').onclick=()=>{st.rail=!st.rail;save();pinta()};
+$('#b-buscar').onclick=()=>{$('#q').value='';busca();$('#buscar').showModal();$('#q').focus()};$('#q').oninput=busca;
+$('#b-avisos').onclick=()=>$('#avisos').showModal();$('#perfil').onclick=()=>toast('Aquí se abriría tu perfil');
+$('#sede').innerHTML=Object.entries(SEDES).map(([k,s])=>`<option value="${k}">${s.n}</option>`).join('');
+$('#sede').onchange=e=>{st.sede=e.target.value;pinta()};
+const ponRol=()=>{const t=st.rol!='admin';if(t)st.sede='centro';$('#sede').value=st.sede;$('#sede').disabled=t};
+const marco=()=>{if($('#phone').hidden)return;const f=document.createElement('iframe');f.title='Vista de celular';f.src=location.pathname+'?dentro=1&rol='+st.rol+'&tema='+(document.documentElement.dataset.theme||'');$('#phone div').replaceChildren(f)};
+$('#rol').onchange=e=>{st.rol=e.target.value;st.ver='INICIO';st.sede='todas';st.dia=3;ponRol();pinta();marco()};
+const oscuro=()=>document.documentElement.dataset.theme?document.documentElement.dataset.theme=='dark':matchMedia('(prefers-color-scheme:dark)').matches;
+const rotulo=()=>$('#tema').textContent=oscuro()?'Modo claro':'Modo oscuro';
+$('#tema').onclick=()=>{document.documentElement.dataset.theme=oscuro()?'light':'dark';rotulo();marco()};
+$('#marco').onclick=()=>{const v=$('#phone').hidden;$('#phone').hidden=!v;$('#app').hidden=v;$('#bot').hidden=v;$('#marco').textContent=v?'Ver en escritorio':'Ver en celular';v?marco():$('#phone div').replaceChildren()};
+if(q.get('tema'))document.documentElement.dataset.theme=q.get('tema')=='dark'?'dark':'light';
+$('#demo').hidden=dentro;document.documentElement.classList.toggle('dentro',dentro);$('#rol').value=st.rol;
+$('#ico-sede').innerHTML=I('pin');$('#b-buscar').innerHTML=I('find')+'<span>Buscar módulo o acción</span>';$('#b-avisos').innerHTML=I('bell')+'<i></i>';
+$$('[data-close]').forEach(b=>b.innerHTML=I('x'));
+matchMedia('(prefers-color-scheme:dark)').addEventListener('change',rotulo);
+ponRol();rotulo();pinta();
+}
+</script>
+</body>
+</html>
