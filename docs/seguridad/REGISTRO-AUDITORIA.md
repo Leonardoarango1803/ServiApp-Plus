@@ -74,8 +74,25 @@ Los cambios están en `openspec/changes/archive/2026-12-22-corregir-hallazgos-*`
 
 Seguimiento en [#8](https://github.com/Leonardoarango1803/ServiApp-Plus/issues/8).
 
-- Correr los pasos que no corrieron, en especial la búsqueda de variantes (18 hallazgos la piden) y la consulta de dependencias.
-- Auditar los módulos que quedaron fuera del alcance: catálogo, almacenes, inventario, ventas, personal, caja, compras, finanzas, notificaciones, precios, simuladores, reportes, mesa de ayuda y facturación.
+- Hecho en la corrida 2: los módulos que quedaron fuera y los pasos de puntos de entrada, historia y variantes.
+- Sigue pendiente la consulta de vulnerabilidades conocidas de dependencias, que necesita la aprobación del dueño.
+
+## Corrida 2 — revisión por unidades de los módulos de tienda (diciembre de 2026)
+
+- **Herramienta:** skill `security-audit`, modo revisión por unidades, con revisores por la CLI de Claude Code (sin consumo de API). Commit revisado: `1ec3174`.
+- **Alcance:** los 14 módulos de `backend/tienda` que quedaron fuera de la corrida 1: almacenes, caja, catálogo, compras, facturación, finanzas, inventario, mesa de ayuda, notificaciones, personal, precios, reportes, simuladores y ventas. 50 unidades de 50 revisadas.
+- **Pasos que corrieron:** revisión por unidades, segunda comprobación de cada hallazgo, paso entre unidades (ronda 1), puntos de entrada, historia de correcciones y búsqueda de variantes (10 de 38 hallazgos que la pedían; el resto comparte causa con los 10). El paso de cadenas no tuvo nada que hacer.
+- **Pasos que no corrieron:** ronda 2 del paso entre unidades, ciclo de vida, alcanzabilidad y parsers de dependencias, y consulta de vulnerabilidades conocidas de dependencias (no aprobada).
+- **Resultado:** 68 hallazgos: 0 críticos, 2 altos, 37 medios y 29 bajos. Además, 6 hechos para que los verifique el dueño y 9 candidatos descartados por la segunda comprobación.
+- **Estado:** todos **Abiertos**, con un issue por grupo de corrección. Los archivos y líneas de cada hallazgo están en el informe privado.
+
+| Grupo | Altos | Medios | Bajos | Estado |
+|---|---|---|---|---|
+| Operaciones por id, listados y sumas que no revisan la sede del usuario (compras, finanzas, personal, caja, almacenes, inventario, ventas, precios, simuladores, mesa de ayuda) | 0 | 33 | 18 | Abierto: [#12](https://github.com/Leonardoarango1803/ServiApp-Plus/issues/12), [#13](https://github.com/Leonardoarango1803/ServiApp-Plus/issues/13), [#14](https://github.com/Leonardoarango1803/ServiApp-Plus/issues/14), [#15](https://github.com/Leonardoarango1803/ServiApp-Plus/issues/15), [#16](https://github.com/Leonardoarango1803/ServiApp-Plus/issues/16) |
+| Límites de recursos: combinaciones de variantes y matriz de stock sin tope previo, rangos de fechas y tamaños sin límite | 2 | 2 | 7 | Abierto: [#11](https://github.com/Leonardoarango1803/ServiApp-Plus/issues/11), [#18](https://github.com/Leonardoarango1803/ServiApp-Plus/issues/18) |
+| Otros: escalada de permisos en personal, token del chat web, reversión de movimientos ajenos, datos del visitante en avisos y topes con carrera | 0 | 2 | 4 | Abierto: [#17](https://github.com/Leonardoarango1803/ServiApp-Plus/issues/17), [#19](https://github.com/Leonardoarango1803/ServiApp-Plus/issues/19) |
+
+Hechos para el dueño: cómo genera la tienda web la clave de idempotencia del chat, si la API de WhatsApp rechaza saltos de línea en las plantillas, y si hay un límite de solicitudes por usuario delante de la API.
 
 ## Revisiones de cambios (modo diff)
 
