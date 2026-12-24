@@ -24,7 +24,7 @@ class FuentesReporteCaja {
     @Bean
     FuenteReporte fuenteCajaMovimientos() {
         return new FuenteReporte.Simple("CAJA_MOVIMIENTOS", "Movimientos de caja", GRUPO, Modulos.CAJA, VER,
-                "rpt_caja_movimientos", "fecha", List.of(
+                "rpt_caja_movimientos", "fecha", "sede_id", List.of(
                 new Campo("fecha", "Fecha", FECHA, "fecha"),
                 new Campo("hora", "Hora", TEXTO, "hora"),
                 new Campo("sede", "Sede", TEXTO, "sede"),
@@ -45,7 +45,7 @@ class FuentesReporteCaja {
     @Bean
     FuenteReporte fuenteCierresCaja() {
         return new FuenteReporte.Simple("CIERRES_CAJA", "Cierres de caja", GRUPO, Modulos.CAJA, VER,
-                "rpt_cierres_caja", "fecha", List.of(
+                "rpt_cierres_caja", "fecha", "sede_id", List.of(
                 new Campo("fecha", "Fecha", FECHA, "fecha"),
                 new Campo("sede", "Sede", TEXTO, "sede"),
                 new Campo("caja", "Caja", TEXTO, "caja"),

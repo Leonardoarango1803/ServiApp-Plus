@@ -112,9 +112,10 @@ public final class RepositoriosPrecios {
         @Query("""
                 select u.promocionId, count(u), coalesce(sum(u.unidades), 0), coalesce(sum(u.descuento), 0)
                   from UsoPromocion u
-                 where u.anulado = false and u.ventaId is not null and u.fecha between ?1 and ?2 and (?3 is null or u.sedeId = ?3)
+                 where u.anulado = false and u.ventaId is not null and u.fecha between ?1 and ?2
+                   and (?3 = true or u.sedeId in ?4)
                  group by u.promocionId""")
-        List<Object[]> resumen(LocalDate desde, LocalDate hasta, UUID sedeId);
+        List<Object[]> resumen(LocalDate desde, LocalDate hasta, boolean todas, Collection<UUID> sedes);
     }
 
     public interface UsoCuponRepositorio extends JpaRepository<UsoCupon, UUID> {
@@ -128,9 +129,10 @@ public final class RepositoriosPrecios {
 
         @Query("""
                 select u.cuponId, count(u), coalesce(sum(u.descuento), 0) from UsoCupon u
-                 where u.anulado = false and u.ventaId is not null and u.fecha between ?1 and ?2 and (?3 is null or u.sedeId = ?3)
+                 where u.anulado = false and u.ventaId is not null and u.fecha between ?1 and ?2
+                   and (?3 = true or u.sedeId in ?4)
                  group by u.cuponId""")
-        List<Object[]> resumen(LocalDate desde, LocalDate hasta, UUID sedeId);
+        List<Object[]> resumen(LocalDate desde, LocalDate hasta, boolean todas, Collection<UUID> sedes);
 
         @Query("select u.cuponId, count(u) from UsoCupon u where u.anulado = false and u.cuponId in ?1 group by u.cuponId")
         List<Object[]> usosVigentes(Collection<UUID> cuponIds);

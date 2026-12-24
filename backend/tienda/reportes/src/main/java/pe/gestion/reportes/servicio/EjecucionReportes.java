@@ -16,6 +16,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import jakarta.persistence.EntityManager;
 import pe.gestion.compartido.api.FuenteReporte;
+import pe.gestion.compartido.api.SedeConsulta;
 import pe.gestion.compartido.api.FuenteReporte.Campo;
 import pe.gestion.compartido.error.ErrorNegocio;
 import pe.gestion.compartido.tiempo.Fechas;
@@ -53,10 +54,12 @@ public class EjecucionReportes {
 
     private final EntityManager em;
     private final LimitesReportes limites;
+    private final SedeConsulta sedes;
 
-    EjecucionReportes(EntityManager em, LimitesReportes limites) {
+    EjecucionReportes(EntityManager em, LimitesReportes limites, SedeConsulta sedes) {
         this.em = em;
         this.limites = limites;
+        this.sedes = sedes;
     }
 
     /** Una página del reporte (sin agrupar) o el reporte completo (agrupado). */
@@ -73,7 +76,9 @@ public class EjecucionReportes {
 
     private Resultado correr(FuenteReporte fuente, Definicion d, List<Filtro> filtros, int pagina, int tamano,
                              boolean todo) {
-        Plan plan = ConstructorConsulta.armar(fuente, d, filtros, Fechas.hoy(), pagina, tamano);
+        // Único paso de la ejecución, la vista previa y la descarga: todas quedan limitadas a las sedes del usuario.
+        Plan plan = ConstructorConsulta.armar(fuente, d, filtros, Fechas.hoy(), pagina, tamano,
+                sedes.accesibles().orElse(null));
         List<ColumnaResultado> columnas = d.columnasSeguras().stream()
                 .map(c -> new ColumnaResultado(c.codigo(), etiqueta(fuente, c), Tipos.resultado(fuente, c))).toList();
         return em.unwrap(Session.class).doReturningWork(con -> {

@@ -229,7 +229,9 @@ public class ReportesDiariosServicio {
 
     @Transactional(readOnly = true)
     public ReporteVista consultar(UUID id) {
-        return vista(reportes.findById(id).orElseThrow(() -> ErrorNegocio.noEncontrado("Reporte no encontrado")));
+        // Un reporte de otra sede responde como si no existiera (cambio completar-filtros-por-sede).
+        return vista(reportes.findById(id).filter(r -> sedes.visible(r.getSedeId()))
+                .orElseThrow(() -> ErrorNegocio.noEncontrado("Reporte no encontrado")));
     }
 
     @Transactional(readOnly = true)

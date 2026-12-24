@@ -25,7 +25,7 @@ class FuentesReporteCompras {
     @Bean
     FuenteReporte fuenteComprasLineas() {
         return new FuenteReporte.Simple("COMPRAS_LINEAS", "Líneas compradas", GRUPO, Modulos.COMPRAS, VER,
-                "rpt_compras_lineas", "fecha", List.of(
+                "rpt_compras_lineas", "fecha", "sede_id", List.of(
                 new Campo("fecha", "Fecha", FECHA, "fecha"),
                 new Campo("sede", "Sede", TEXTO, "sede"),
                 new Campo("proveedor", "Proveedor", TEXTO, "proveedor"),
@@ -45,7 +45,7 @@ class FuentesReporteCompras {
     @Bean
     FuenteReporte fuenteCuentasPagar() {
         return new FuenteReporte.Simple("CUENTAS_POR_PAGAR", "Cuentas por pagar", GRUPO, Modulos.COMPRAS, VER,
-                "rpt_cuentas_pagar", "vencimiento", List.of(
+                "rpt_cuentas_pagar", "vencimiento", "sede_id", List.of(
                 new Campo("proveedor", "Proveedor", TEXTO, "proveedor"),
                 new Campo("proveedorDocumento", "Documento del proveedor", TEXTO, "proveedor_documento"),
                 new Campo("sede", "Sede", TEXTO, "sede"),

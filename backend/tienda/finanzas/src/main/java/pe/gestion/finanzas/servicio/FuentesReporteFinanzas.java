@@ -21,7 +21,7 @@ class FuentesReporteFinanzas {
     @Bean
     FuenteReporte fuenteGastos() {
         return new FuenteReporte.Simple("GASTOS", "Gastos fijos", "Gastos y cobranzas", Modulos.FINANZAS,
-                "FINANZAS:VER", "rpt_gastos", "vencimiento", List.of(
+                "FINANZAS:VER", "rpt_gastos", "vencimiento", "sede_id", List.of(
                 new Campo("gasto", "Gasto", TEXTO, "gasto"),
                 new Campo("categoria", "Categoría", TEXTO, "categoria"),
                 new Campo("sede", "Sede", TEXTO, "sede"),

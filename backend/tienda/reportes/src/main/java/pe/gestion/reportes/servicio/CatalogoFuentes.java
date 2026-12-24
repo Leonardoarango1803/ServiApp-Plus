@@ -48,6 +48,10 @@ public class CatalogoFuentes {
             if (!IDENTIFICADOR.matcher(f.vista()).matches()) {
                 throw new IllegalStateException("Vista no válida en la fuente " + f.codigo() + ": " + f.vista());
             }
+            if (f.columnaSede() != null && !IDENTIFICADOR.matcher(f.columnaSede()).matches()) {
+                throw new IllegalStateException("Columna de sede no válida en la fuente " + f.codigo() + ": "
+                        + f.columnaSede());
+            }
             Set<String> codigos = new HashSet<>();
             for (Campo c : f.campos()) {
                 if (!codigos.add(c.codigo()) || !CODIGO.matcher(c.codigo()).matches()) {

@@ -540,6 +540,9 @@ public class VentasServicio {
             throw ErrorNegocio.validacion("motivo", "El motivo de anulación es obligatorio");
         }
         Venta v = ventas.bloquear(id).orElseThrow(() -> ErrorNegocio.noEncontrado("Venta no encontrada"));
+        // Cambio completar-filtros-por-sede: como la devolución, anular exige acceso a la sede de la venta (403) antes
+        // de revertir nada.
+        sedes.resolverParaEscribir(v.getSedeId());
         if (Venta.ANULADA.equals(v.getEstado())) {
             throw ErrorNegocio.conflicto("La venta ya está anulada");
         }
@@ -668,7 +671,9 @@ public class VentasServicio {
 
     @Transactional(readOnly = true)
     public VentaVista consultar(UUID id) {
-        return vista(ventas.findById(id).orElseThrow(() -> ErrorNegocio.noEncontrado("Venta no encontrada")));
+        // Una venta de otra sede responde como si no existiera (cambio completar-filtros-por-sede).
+        return vista(ventas.findById(id).filter(v -> sedes.visible(v.getSedeId()))
+                .orElseThrow(() -> ErrorNegocio.noEncontrado("Venta no encontrada")));
     }
 
     VentaVista vista(Venta v) {

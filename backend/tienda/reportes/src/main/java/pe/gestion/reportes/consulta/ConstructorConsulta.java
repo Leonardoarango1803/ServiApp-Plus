@@ -9,6 +9,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
 import java.util.stream.Collectors;
 
 import pe.gestion.compartido.api.FuenteReporte;
@@ -52,10 +53,15 @@ public final class ConstructorConsulta {
         return resultado;
     }
 
+    /**
+     * Arma las consultas del reporte. {@code sedes} limita las filas a esas sedes más las de toda la empresa (columna de
+     * sede nula); {@code null} es sin límite (acceso a todas las sedes). La condición va primero en el {@code WHERE},
+     * que comparten las consultas de datos, conteo, totales y subtotales.
+     */
     public static Plan armar(FuenteReporte fuente, Definicion d, List<Filtro> filtros, LocalDate hoy, int pagina,
-                             int tamano) {
+                             int tamano, Set<UUID> sedes) {
         List<Object> params = new ArrayList<>();
-        String where = where(fuente, filtros, hoy, params);
+        String where = where(fuente, filtros, hoy, params, sedes);
         String desde = " FROM " + fuente.vista() + where;
         return d.agruparSeguro().isEmpty()
                 ? sinAgrupar(fuente, d, desde, params, pagina, tamano)
@@ -194,10 +200,18 @@ public final class ConstructorConsulta {
         return "DESC".equals(o.direccion()) ? "DESC" : "ASC";
     }
 
-    private static String where(FuenteReporte fuente, List<Filtro> filtros, LocalDate hoy, List<Object> params) {
-        if (filtros == null || filtros.isEmpty()) return "";
+    private static String where(FuenteReporte fuente, List<Filtro> filtros, LocalDate hoy, List<Object> params,
+                                Set<UUID> sedes) {
         List<String> condiciones = new ArrayList<>();
-        for (Filtro f : filtros) condiciones.add(condicion(fuente.campo(f.campo()), f, hoy, params));
+        String columna = fuente.columnaSede();
+        if (sedes != null && columna != null) {
+            condiciones.add("(" + columna + " IS NULL OR " + columna + " = ANY(?))");
+            params.add(new Lista("uuid", new ArrayList<Object>(sedes)));
+        }
+        if (filtros != null) {
+            for (Filtro f : filtros) condiciones.add(condicion(fuente.campo(f.campo()), f, hoy, params));
+        }
+        if (condiciones.isEmpty()) return "";
         return " WHERE " + String.join(" AND ", condiciones);
     }
 

@@ -8,6 +8,8 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
 
 import org.junit.jupiter.api.Test;
 
@@ -32,7 +34,7 @@ class MotorReportesTest {
     static final LocalDate HOY = LocalDate.of(2027, 7, 20); // martes
 
     static final FuenteReporte LINEAS = new FuenteReporte.Simple("VENTAS_LINEAS", "Líneas", "Ventas", "VENTAS",
-            "VENTAS:VER", "rpt_ventas_lineas", "fecha", List.of(
+            "VENTAS:VER", "rpt_ventas_lineas", "fecha", "sede_id", List.of(
             new Campo("fecha", "Fecha", FuenteReporte.FECHA, "fecha"),
             new Campo("sede", "Sede", FuenteReporte.TEXTO, "sede"),
             new Campo("producto", "Producto", FuenteReporte.TEXTO, "producto"),
@@ -228,7 +230,7 @@ class MotorReportesTest {
                         new Filtro("fecha", "RELATIVO", null, null, "MES_ANTERIOR", null)),
                 null, List.of(new Orden("ventaNeta", "DESC")), null);
         ValidadorDefinicion.validar(LINEAS, d);
-        Plan p = ConstructorConsulta.armar(LINEAS, d, d.filtros(), HOY, 1, 100);
+        Plan p = ConstructorConsulta.armar(LINEAS, d, d.filtros(), HOY, 1, 100, null);
         assertThat(p.agrupado()).isFalse();
         assertThat(p.datos().sql()).isEqualTo("SELECT producto AS c0, venta_neta AS c1, "
                 + "round(((venta_neta)::numeric * 2::numeric), 2) AS c2 FROM rpt_ventas_lineas WHERE "
@@ -251,7 +253,7 @@ class MotorReportesTest {
                 suma("ventaNeta"), suma("margen"), calculada("pct", "margen / ventaNeta * 100")),
                 null, List.of("sede", "fecha"), List.of(new Orden("ventaNeta", "DESC")), null);
         ValidadorDefinicion.validar(LINEAS, d);
-        Plan p = ConstructorConsulta.armar(LINEAS, d, d.filtrosSeguros(), HOY, 0, 100);
+        Plan p = ConstructorConsulta.armar(LINEAS, d, d.filtrosSeguros(), HOY, 0, 100, null);
         assertThat(p.niveles()).isEqualTo(2);
         assertThat(p.datos().sql()).isEqualTo("SELECT * FROM (SELECT sede AS c0, "
                 + "date_trunc('month', fecha)::date AS c1, sum(venta_neta) AS c2, sum(margen) AS c3, "
@@ -266,6 +268,93 @@ class MotorReportesTest {
         assertThat(ConstructorConsulta.etiquetaPeriodo("MES", HOY)).isEqualTo("2027-07");
         assertThat(ConstructorConsulta.etiquetaPeriodo("ANIO", HOY)).isEqualTo("2027");
         assertThat(ConstructorConsulta.etiquetaPeriodo("DIA", HOY)).isEqualTo("2027-07-20");
+    }
+
+    // ---------- Límite de sedes (cambio completar-filtros-por-sede) ----------
+
+    static final UUID NORTE = UUID.fromString("00000000-0000-0000-0000-0000000004f0");
+
+    /** La misma fuente que {@link #LINEAS}, pero declarada de toda la empresa (sin columna de sede). */
+    static final FuenteReporte LINEAS_SIN_SEDE = new FuenteReporte.Simple("VENTAS_LINEAS", "Líneas", "Ventas",
+            "VENTAS", "VENTAS:VER", "rpt_ventas_lineas", "fecha", null, LINEAS.campos());
+
+    static final String SEDES = "(sede_id IS NULL OR sede_id = ANY(?))";
+
+    static Definicion sinAgrupar() {
+        return new Definicion(List.of(col("producto"), new Columna("ventaNeta", null, null, null, null, "SUMA")),
+                List.of(filtro("sede", "IGUAL", "Centro"), filtro("ventaNeta", "MAYOR", 100)), null, null, null);
+    }
+
+    static Definicion agrupadaPorSede() {
+        return new Definicion(List.of(col("sede"), col("categoria"), suma("ventaNeta")),
+                List.of(filtro("categoria", "DISTINTO", "Medias")), List.of("sede", "categoria"), null, null);
+    }
+
+    @Test
+    void conSedesLaCondicionVaPrimeroEnDatosConteoYTotales() {
+        Definicion d = sinAgrupar();
+        ValidadorDefinicion.validar(LINEAS, d);
+        Plan p = ConstructorConsulta.armar(LINEAS, d, d.filtros(), HOY, 0, 100, Set.of(NORTE));
+        String where = " FROM rpt_ventas_lineas WHERE " + SEDES + " AND sede = ? AND venta_neta > ?";
+        ConstructorConsulta.Lista sedes = new ConstructorConsulta.Lista("uuid", List.of(NORTE));
+
+        assertThat(p.agrupado()).isFalse();
+        assertThat(p.datos().sql()).isEqualTo("SELECT producto AS c0, venta_neta AS c1" + where
+                + " ORDER BY c0 ASC NULLS LAST, c0 ASC NULLS LAST, c1 ASC NULLS LAST LIMIT ? OFFSET ?");
+        assertThat(p.datos().parametros()).containsExactly(sedes, "Centro", new java.math.BigDecimal("100"), 100, 0L);
+        assertThat(p.conteo().sql()).isEqualTo("SELECT count(*)" + where);
+        assertThat(p.conteo().parametros()).containsExactly(sedes, "Centro", new java.math.BigDecimal("100"));
+        assertThat(p.totales().sql()).isEqualTo("SELECT sum(venta_neta) AS c1" + where);
+        assertThat(p.totales().parametros()).containsExactly(sedes, "Centro", new java.math.BigDecimal("100"));
+        // El id de la sede nunca va en el SQL.
+        for (String sql : List.of(p.datos().sql(), p.conteo().sql(), p.totales().sql())) {
+            assertThat(sql).doesNotContain(NORTE.toString());
+        }
+    }
+
+    @Test
+    void conSedesLaCondicionVaPrimeroEnElRollupYSuConteo() {
+        Definicion d = agrupadaPorSede();
+        ValidadorDefinicion.validar(LINEAS, d);
+        Plan p = ConstructorConsulta.armar(LINEAS, d, d.filtrosSeguros(), HOY, 0, 100, Set.of(NORTE));
+        String where = " FROM rpt_ventas_lineas WHERE " + SEDES + " AND categoria IS DISTINCT FROM ?";
+        ConstructorConsulta.Lista sedes = new ConstructorConsulta.Lista("uuid", List.of(NORTE));
+
+        assertThat(p.niveles()).isEqualTo(2);
+        assertThat(p.datos().sql()).startsWith("SELECT * FROM (SELECT sede AS c0, categoria AS c1, "
+                + "sum(venta_neta) AS c2, GROUPING(sede) AS n1, GROUPING(categoria) AS n2" + where
+                + " GROUP BY ROLLUP (sede, categoria)) q ORDER BY ");
+        assertThat(p.datos().parametros()).containsExactly(sedes, "Medias");
+        assertThat(p.conteo().sql()).isEqualTo("SELECT count(*) FROM (SELECT 1" + where
+                + " GROUP BY sede, categoria) g");
+        assertThat(p.conteo().parametros()).containsExactly(sedes, "Medias");
+        assertThat(p.totales()).isNull();
+    }
+
+    @Test
+    void conSedesYSinFiltrosLaCondicionEsLaUnica() {
+        Definicion d = new Definicion(List.of(col("producto")), null, null, null, null);
+        Plan p = ConstructorConsulta.armar(LINEAS, d, d.filtrosSeguros(), HOY, 0, 100, Set.of(NORTE));
+        assertThat(p.conteo().sql()).isEqualTo("SELECT count(*) FROM rpt_ventas_lineas WHERE " + SEDES);
+        assertThat(p.conteo().parametros())
+                .containsExactly(new ConstructorConsulta.Lista("uuid", List.of(NORTE)));
+    }
+
+    @Test
+    void sinLimiteDeSedesOFuenteDeTodaLaEmpresaElSqlNoCambia() {
+        for (Definicion d : List.of(sinAgrupar(), agrupadaPorSede())) {
+            Plan sinLimite = ConstructorConsulta.armar(LINEAS, d, d.filtrosSeguros(), HOY, 0, 100, null);
+            for (String sql : List.of(sinLimite.datos().sql(), sinLimite.conteo().sql())) {
+                assertThat(sql).doesNotContain("sede_id").doesNotContain("uuid");
+            }
+            assertThat(sinLimite.conteo().parametros()).noneMatch(v -> v instanceof ConstructorConsulta.Lista);
+            // Una fuente de toda la empresa no se filtra aunque el usuario tenga sedes.
+            assertThat(ConstructorConsulta.armar(LINEAS_SIN_SEDE, d, d.filtrosSeguros(), HOY, 0, 100, Set.of(NORTE)))
+                    .isEqualTo(sinLimite);
+        }
+        Definicion d = sinAgrupar();
+        assertThat(ConstructorConsulta.armar(LINEAS, d, d.filtros(), HOY, 0, 100, null).conteo().sql())
+                .isEqualTo("SELECT count(*) FROM rpt_ventas_lineas WHERE sede = ? AND venta_neta > ?");
     }
 
     @Test

@@ -30,7 +30,7 @@ class FuentesReporteVentas {
     @Bean
     FuenteReporte fuenteVentasLineas() {
         return new FuenteReporte.Simple("VENTAS_LINEAS", "Líneas vendidas", GRUPO, Modulos.VENTAS, VER,
-                "rpt_ventas_lineas", "fecha", List.of(
+                "rpt_ventas_lineas", "fecha", "sede_id", List.of(
                 new Campo("fecha", "Fecha", FECHA, "fecha"),
                 new Campo("hora", "Hora", TEXTO, "hora"),
                 new Campo("sede", "Sede", TEXTO, "sede"),
@@ -61,7 +61,7 @@ class FuentesReporteVentas {
     @Bean
     FuenteReporte fuenteVentasDevoluciones() {
         return new FuenteReporte.Simple("VENTAS_DEVOLUCIONES", "Devoluciones de ventas", GRUPO, Modulos.VENTAS, VER,
-                "rpt_ventas_devoluciones", "fecha", List.of(
+                "rpt_ventas_devoluciones", "fecha", "sede_id", List.of(
                 new Campo("fecha", "Fecha", FECHA, "fecha"),
                 new Campo("hora", "Hora", TEXTO, "hora"),
                 new Campo("sede", "Sede", TEXTO, "sede"),
@@ -82,7 +82,7 @@ class FuentesReporteVentas {
 
     @Bean
     FuenteReporte fuenteVentas() {
-        return new FuenteReporte.Simple("VENTAS", "Ventas", GRUPO, Modulos.VENTAS, VER, "rpt_ventas", "fecha",
+        return new FuenteReporte.Simple("VENTAS", "Ventas", GRUPO, Modulos.VENTAS, VER, "rpt_ventas", "fecha", "sede_id",
                 List.of(new Campo("fecha", "Fecha", FECHA, "fecha"),
                         new Campo("hora", "Hora", TEXTO, "hora"),
                         new Campo("sede", "Sede", TEXTO, "sede"),
@@ -105,7 +105,7 @@ class FuentesReporteVentas {
     @Bean
     FuenteReporte fuenteVentasPagos() {
         return new FuenteReporte.Simple("VENTAS_PAGOS", "Pagos de ventas", GRUPO, Modulos.VENTAS, VER,
-                "rpt_ventas_pagos", "fecha", List.of(
+                "rpt_ventas_pagos", "fecha", "sede_id", List.of(
                 new Campo("fecha", "Fecha", FECHA, "fecha"),
                 new Campo("sede", "Sede", TEXTO, "sede"),
                 new Campo("origen", "Origen", TEXTO, "origen", List.of("DETALLADA", "REPORTE_DIARIO")),
@@ -117,7 +117,7 @@ class FuentesReporteVentas {
     @Bean
     FuenteReporte fuenteCuentasCobrar() {
         return new FuenteReporte.Simple("CUENTAS_POR_COBRAR", "Cuentas por cobrar", GRUPO_COBRANZAS, Modulos.VENTAS,
-                VER, "rpt_cuentas_cobrar", "emision", List.of(
+                VER, "rpt_cuentas_cobrar", "emision", "sede_id", List.of(
                 new Campo("cliente", "Cliente", TEXTO, "cliente"),
                 new Campo("clienteDocumento", "Documento del cliente", TEXTO, "cliente_documento"),
                 new Campo("ventaNumero", "Número de venta", ENTERO, "venta_numero"),
@@ -133,7 +133,7 @@ class FuentesReporteVentas {
     @Bean
     FuenteReporte fuenteCobros() {
         return new FuenteReporte.Simple("COBROS", "Cobros", GRUPO_COBRANZAS, Modulos.VENTAS, VER, "rpt_cobros",
-                "fecha", List.of(
+                "fecha", "sede_id", List.of(
                 new Campo("cliente", "Cliente", TEXTO, "cliente"),
                 new Campo("clienteDocumento", "Documento del cliente", TEXTO, "cliente_documento"),
                 new Campo("fecha", "Fecha", FECHA, "fecha"),

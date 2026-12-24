@@ -8,14 +8,17 @@ public final class EsquemaAnterior {
     /** Deshace V1_22 a V1_24 (precios y promociones). Va antes de SIN_NOTIFICACIONES. */
     /** Deshace V1_25 (simuladores). Va antes de SIN_PRECIOS. */
     /** Última versión de las migraciones de empresa. */
-    public static final String ULTIMA = "1.58";
+    public static final String ULTIMA = "1.63";
 
     /**
-     * Deshace V1_58 (plano de almacenes), V1_55 a V1_57 (facturación electrónica: afectación al IGV, devoluciones y comprobantes), V1_54
+     * Deshace V1_59 a V1_63 (columna sede_id en las vistas de reportes: solo se borra su historial; las vistas que no
+     * caen con las tablas de abajo conservan la columna, y al migrar de nuevo se reemplazan con las mismas columnas),
+     * V1_58 (plano de almacenes), V1_55 a V1_57 (facturación electrónica: afectación al IGV, devoluciones y comprobantes), V1_54
      * (auditoría) y V1_49 a V1_53 (gestión multi-sede: acceso, traslados, precio y avisos; y la limpieza de permisos
      * reservados, que solo borra datos). Va antes de SIN_MESA_AYUDA.
      */
     public static final String SIN_MULTI_SEDE = """
+            DELETE FROM flyway_schema_history WHERE version IN ('1.59', '1.60', '1.61', '1.62', '1.63');
             ALTER TABLE ubicacion DROP COLUMN giro;
             ALTER TABLE almacen DROP COLUMN ancho, DROP COLUMN alto, DROP COLUMN profundidad;
             DELETE FROM flyway_schema_history WHERE version = '1.58';

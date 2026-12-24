@@ -4,6 +4,8 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 import org.springframework.stereotype.Service;
@@ -36,6 +38,7 @@ public class ReportePromocionesServicio {
     private final PromocionRepositorio promociones;
     private final CuponRepositorio cupones;
     private final SedeConsulta sedes;
+    private static final UUID SIN_SEDE = new UUID(0, 0);
 
     ReportePromocionesServicio(UsoPromocionRepositorio usosPromocion, UsoCuponRepositorio usosCupon,
                                PromocionRepositorio promociones, CuponRepositorio cupones, SedeConsulta sedes) {
@@ -53,16 +56,22 @@ public class ReportePromocionesServicio {
         if (d.isAfter(h)) {
             throw ErrorNegocio.validacion("desde", "La fecha de inicio no puede ser posterior a la de fin");
         }
+        // Con sedeId: esa sede, si el usuario tiene acceso (403 si no). Sin sedeId: solo las sedes del usuario
+        // (cambio completar-filtros-por-sede); vacío es acceso a todas.
         if (sedeId != null) {
             sedes.resolver(sedeId);
         }
-        List<PromocionUso> ps = usosPromocion.resumen(d, h, sedeId).stream().map(f -> {
+        Optional<Set<UUID>> visibles = sedeId != null ? Optional.of(Set.of(sedeId)) : sedes.accesibles();
+        boolean todas = visibles.isEmpty();
+        // Un conjunto vacío no es válido en "in": se pasa una sede que no existe.
+        Set<UUID> filtro = visibles.filter(v -> !v.isEmpty()).orElse(Set.of(SIN_SEDE));
+        List<PromocionUso> ps = usosPromocion.resumen(d, h, todas, filtro).stream().map(f -> {
             UUID id = (UUID) f[0];
             Promocion p = promociones.findById(id).orElse(null);
             return new PromocionUso(id, p == null ? null : p.getNombre(), p == null ? null : p.getTipo(),
                     ((Number) f[1]).longValue(), (BigDecimal) f[2], (BigDecimal) f[3]);
         }).sorted(Comparator.comparing(PromocionUso::descuento).reversed()).toList();
-        List<CuponUso> cs = usosCupon.resumen(d, h, sedeId).stream().map(f -> {
+        List<CuponUso> cs = usosCupon.resumen(d, h, todas, filtro).stream().map(f -> {
             UUID id = (UUID) f[0];
             return new CuponUso(id, cupones.findById(id).map(Cupon::getCodigo).orElse(null),
                     ((Number) f[1]).longValue(), (BigDecimal) f[2]);

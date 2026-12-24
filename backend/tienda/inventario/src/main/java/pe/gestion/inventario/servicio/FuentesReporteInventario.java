@@ -24,7 +24,7 @@ class FuentesReporteInventario {
     @Bean
     FuenteReporte fuenteStock() {
         return new FuenteReporte.Simple("STOCK", "Stock valorizado", GRUPO, Modulos.INVENTARIO, VER, "rpt_stock",
-                null, List.of(
+                null, "sede_id", List.of(
                 new Campo("productoCodigo", "Código", TEXTO, "producto_codigo"),
                 new Campo("producto", "Producto", TEXTO, "producto"),
                 new Campo("categoria", "Categoría", TEXTO, "categoria"),
@@ -44,6 +44,7 @@ class FuentesReporteInventario {
     @Bean
     FuenteReporte fuenteKardex() {
         return new FuenteReporte.Simple("KARDEX", "Kárdex", GRUPO, Modulos.INVENTARIO, VER, "rpt_kardex", "fecha",
+                "sede_id",
                 List.of(new Campo("fecha", "Fecha", FECHA, "fecha"),
                         new Campo("tipo", "Tipo", TEXTO, "tipo",
                                 List.of("INGRESO", "SALIDA", "TRANSFERENCIA", "AJUSTE", "REVERSION")),

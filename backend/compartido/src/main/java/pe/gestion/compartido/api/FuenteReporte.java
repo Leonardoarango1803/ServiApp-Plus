@@ -33,7 +33,7 @@ public interface FuenteReporte {
 
     /** Fuente declarada con valores fijos, para que cada módulo publique las suyas como beans. */
     record Simple(String codigo, String nombre, String grupo, String modulo, String permiso, String vista,
-                  String campoFecha, List<Campo> campos) implements FuenteReporte {}
+                  String campoFecha, String columnaSede, List<Campo> campos) implements FuenteReporte {}
 
     String codigo();
 
@@ -53,6 +53,13 @@ public interface FuenteReporte {
 
     /** Código del campo de fecha principal; nulo si la fuente es una foto del momento (stock). */
     String campoFecha();
+
+    /**
+     * Columna de la vista con la sede de cada fila (identificador simple, nunca se expone), o {@code null} si la fuente
+     * es de toda la empresa. Sin valor por defecto a propósito: una fuente nueva no puede quedar sin filtrar por sede por
+     * olvido. Las filas con la columna nula son de toda la empresa y las ve quien pueda usar la fuente.
+     */
+    String columnaSede();
 
     List<Campo> campos();
 
