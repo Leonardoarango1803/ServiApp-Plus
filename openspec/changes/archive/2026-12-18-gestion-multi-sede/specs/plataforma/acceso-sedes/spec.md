@@ -1,0 +1,72 @@
+# Spec Delta
+
+## Purpose
+
+Define en qué sedes puede operar y consultar cada usuario de una empresa, cuál es su sede por defecto y cómo se decide la sede de cada operación y de cada consulta.
+
+## ADDED Requirements
+
+### Requirement: Sedes asignadas a un usuario
+Cada usuario de una empresa SHALL tener una o más sedes activas asignadas y una de ellas como sede por defecto. Un usuario con CONFIGURACION:USUARIOS SHALL consultar y cambiar las sedes de otro usuario con `GET|PUT /api/v1/usuarios/{usuarioId}/sedes`. La sede por defecto MUST estar entre las asignadas; una asignación vacía o con sedes inactivas MUST rechazarse con 400.
+
+#### Scenario: Supervisor de dos sedes
+- **WHEN** el administrador asigna a un supervisor las sedes "CENTRO" y "MIRAFLORES", con "MIRAFLORES" por defecto
+- **THEN** la consulta de sus sedes devuelve ambas y marca "MIRAFLORES" como sede por defecto
+
+#### Scenario: Sede por defecto no asignada
+- **WHEN** se asigna "CENTRO" como única sede y "MIRAFLORES" como sede por defecto
+- **THEN** recibe 400 y la asignación no cambia
+
+### Requirement: Asignación inicial
+Un usuario que se une a una empresa SHALL quedar asignado a la sede principal como sede por defecto hasta que se cambie su asignación. Al instalar este cambio, cada usuario que ya pertenecía a la empresa MUST quedar asignado a todas sus sedes activas, con la principal por defecto, para que nadie pierda acceso.
+
+#### Scenario: Usuario invitado
+- **WHEN** se invita a un usuario a una empresa con dos sedes
+- **THEN** queda asignado solo a la sede principal, que es su sede por defecto
+
+#### Scenario: Usuarios existentes
+- **WHEN** se migra una empresa con tres usuarios y dos sedes activas
+- **THEN** los tres quedan asignados a ambas sedes con la principal por defecto
+
+### Requirement: Acceso a todas las sedes
+Un usuario cuyo rol tiene el permiso CONFIGURACION:TODAS_LAS_SEDES SHALL operar y consultar en todas las sedes activas de la empresa, aunque no las tenga asignadas, y consultar las inactivas. El rol Administrador MUST tener este permiso por defecto. Un acceso de soporte de la plataforma SHALL tener acceso a todas las sedes.
+
+#### Scenario: Dueño de la empresa
+- **WHEN** el administrador, asignado solo a la sede principal, registra una venta en "MIRAFLORES"
+- **THEN** la venta se registra en "MIRAFLORES"
+
+### Requirement: Sede de una operación
+Una operación que registra datos de una sede (venta, sesión de caja, movimiento, compra, recepción, asistencia, parámetro de sede, entre otras) SHALL usar la sede que indique la solicitud o, si no indica ninguna, la sede por defecto del usuario. Si indica una sede a la que el usuario no tiene acceso, MUST rechazarse con 403 `SEDE_NO_PERMITIDA`. Los procesos automáticos de la plataforma no tienen usuario y no se restringen por sede.
+
+#### Scenario: Cajera sin indicar sede
+- **WHEN** una cajera con sede por defecto "MIRAFLORES" registra una venta sin indicar sede
+- **THEN** la venta queda en "MIRAFLORES" y no en la sede principal
+
+#### Scenario: Sede ajena
+- **WHEN** esa cajera registra una venta indicando la sede "CENTRO", que no tiene asignada
+- **THEN** recibe 403 `SEDE_NO_PERMITIDA` y la venta no se registra
+
+### Requirement: Consultas limitadas a las sedes del usuario
+Las consultas de datos que tienen sede SHALL aceptar `sedeId` para filtrar por una sede y, sin él, devolver solo los datos de las sedes a las que el usuario tiene acceso. Indicar una sede sin acceso MUST rechazarse con 403 `SEDE_NO_PERMITIDA`. Los registros de toda la empresa (sin sede) SHALL seguir visibles para quien tenga el permiso de su módulo.
+
+#### Scenario: Ventas de mis sedes
+- **WHEN** un supervisor de "CENTRO" y "MIRAFLORES" lista las ventas del día sin filtrar por sede, en una empresa con tres sedes
+- **THEN** obtiene solo las ventas de "CENTRO" y "MIRAFLORES"
+
+#### Scenario: Cuenta bancaria de la empresa
+- **WHEN** ese supervisor lista las cuentas de dinero
+- **THEN** ve las cuentas de sus sedes y las cuentas de toda la empresa, y no las de la tercera sede
+
+### Requirement: Consultas que filtran por sede
+Las consultas de reportes diarios de ventas, cuentas por cobrar, gastos fijos y sus vencimientos, alquileres, cuentas de dinero, stock bajo mínimo y rentabilidad SHALL aplicar las reglas de consultas limitadas a las sedes del usuario, igual que ventas, cajas, compras, recepciones, personal, asistencia y planilla.
+
+#### Scenario: Cuentas por cobrar por sede
+- **WHEN** un usuario con VENTAS:CUENTAS de la sede "CENTRO" lista las cuentas por cobrar
+- **THEN** solo ve las cuentas por cobrar originadas en "CENTRO"
+
+### Requirement: Mis sedes
+`GET /api/v1/sedes` SHALL devolver las sedes activas a las que el usuario tiene acceso, marcando su sede por defecto. Con `?todas=true`, un usuario con CONFIGURACION:SEDES SHALL obtener todas las sedes de la empresa, activas e inactivas, con sus datos de administración.
+
+#### Scenario: Selector de sede
+- **WHEN** una cajera de "MIRAFLORES" consulta sus sedes
+- **THEN** obtiene solo "MIRAFLORES", marcada como sede por defecto
