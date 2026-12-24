@@ -45,6 +45,10 @@ public class Empresa {
     private boolean rucVerificado = true;
     /** Huella SHA-256 del token con que el registro público consulta su estado; nula en las de la plataforma. */
     private String hashTokenRegistro;
+    /** Huella SHA-256 de la clave de la IP del registro público (IPv4 o red /64); se borra a las 24 horas. */
+    private String huellaIpRegistro;
+    /** Huella SHA-256 del correo del administrador del registro público, normalizado; se borra a las 24 horas. */
+    private String huellaCorreoRegistro;
 
     public static final String ORIGEN_REGISTRO = "REGISTRO";
     public static final String ORIGEN_PLATAFORMA = "PLATAFORMA";
@@ -77,6 +81,12 @@ public class Empresa {
     public void setRucVerificado(boolean rucVerificado) { this.rucVerificado = rucVerificado; }
     public String getHashTokenRegistro() { return hashTokenRegistro; }
     public void setHashTokenRegistro(String hashTokenRegistro) { this.hashTokenRegistro = hashTokenRegistro; }
+    public String getHuellaIpRegistro() { return huellaIpRegistro; }
+    public String getHuellaCorreoRegistro() { return huellaCorreoRegistro; }
+    public void setHuellasRegistro(String huellaIp, String huellaCorreo) {
+        this.huellaIpRegistro = huellaIp;
+        this.huellaCorreoRegistro = huellaCorreo;
+    }
     public String getRazonSocial() { return razonSocial; }
     public String getTipoContribuyente() { return tipoContribuyente; }
     public String getRubro() { return rubro; }

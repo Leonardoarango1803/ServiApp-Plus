@@ -43,6 +43,30 @@ public final class Repositorios {
 
         @Query("select min(e.creadoEn) from Empresa e where e.origen = 'REGISTRO' and e.creadoEn > ?1")
         java.time.OffsetDateTime primerRegistroPublicoDesde(java.time.OffsetDateTime desde);
+
+        @Query("select count(e) from Empresa e where e.origen = 'REGISTRO' and e.huellaIpRegistro = ?1 "
+                + "and e.creadoEn > ?2")
+        long registrosPublicosDeIpDesde(String huellaIp, java.time.OffsetDateTime desde);
+
+        @Query("select min(e.creadoEn) from Empresa e where e.origen = 'REGISTRO' and e.huellaIpRegistro = ?1 "
+                + "and e.creadoEn > ?2")
+        java.time.OffsetDateTime primerRegistroPublicoDeIpDesde(String huellaIp, java.time.OffsetDateTime desde);
+
+        @Query("select count(e) from Empresa e where e.origen = 'REGISTRO' and e.huellaCorreoRegistro = ?1 "
+                + "and e.creadoEn > ?2")
+        long registrosPublicosDeCorreoDesde(String huellaCorreo, java.time.OffsetDateTime desde);
+
+        @Query("select min(e.creadoEn) from Empresa e where e.origen = 'REGISTRO' and e.huellaCorreoRegistro = ?1 "
+                + "and e.creadoEn > ?2")
+        java.time.OffsetDateTime primerRegistroPublicoDeCorreoDesde(String huellaCorreo,
+                                                                    java.time.OffsetDateTime desde);
+
+        /** Borra las huellas de los registros públicos de antes de {@code hasta}: solo sirven para el tope de 24 h. */
+        @Modifying
+        @Query("update Empresa e set e.huellaIpRegistro = null, e.huellaCorreoRegistro = null "
+                + "where e.origen = 'REGISTRO' and e.creadoEn <= ?1 "
+                + "and (e.huellaIpRegistro is not null or e.huellaCorreoRegistro is not null)")
+        int borrarHuellasDeRegistroHasta(java.time.OffsetDateTime hasta);
     }
 
     public interface PlanRepositorio extends JpaRepository<Plan, UUID> {

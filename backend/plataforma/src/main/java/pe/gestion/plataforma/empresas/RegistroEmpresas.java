@@ -8,6 +8,7 @@ import java.time.Duration;
 import java.time.OffsetDateTime;
 import java.util.Base64;
 import java.util.HexFormat;
+import java.util.Locale;
 import java.util.UUID;
 
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -21,6 +22,7 @@ import pe.gestion.compartido.api.Parametros;
 import pe.gestion.compartido.error.ErrorNegocio;
 import pe.gestion.compartido.persistencia.ConfiguracionPersistencia;
 import pe.gestion.compartido.persistencia.TransaccionControl;
+import pe.gestion.compartido.red.DireccionIp;
 import pe.gestion.compartido.tiempo.Fechas;
 import pe.gestion.plataforma.control.Empresa;
 import pe.gestion.plataforma.control.EmpresaModulo;
@@ -39,6 +41,8 @@ public class RegistroEmpresas {
     public static final String PLAN_PRUEBA = "PRUEBA";
     /** Parámetro global: empresas que se pueden registrar por el registro público en 24 horas. */
     public static final String REGISTROS_PUBLICOS_POR_DIA = "REGISTROS_PUBLICOS_POR_DIA";
+    /** Parámetro global: registros públicos en 24 horas desde una misma IP (o red /64) y para un mismo correo. */
+    public static final String REGISTROS_PUBLICOS_POR_FUENTE_DIA = "REGISTROS_PUBLICOS_POR_FUENTE_DIA";
     static final int PRIORIDAD_ALTA = 10;
 
     public record Solicitud(String ruc, String razonSocial, String rubro, String correoContacto, String telefono,
@@ -110,33 +114,63 @@ public class RegistroEmpresas {
 
     /**
      * Registro público con el plan de prueba: el RUC queda sin verificar y la respuesta lleva el token para consultar
-     * el estado. Además respeta el tope global de registros públicos en 24 horas. El tope se cuenta con un bloqueo de
-     * transacción, así que registros en paralelo no lo superan.
+     * el estado. Respeta, en este orden, el tope de 24 horas por IP, el tope por correo del administrador y el tope
+     * global. Los tres se cuentan con un bloqueo de transacción, así que registros en paralelo no los superan.
+     *
+     * @param ip dirección del cliente, ya resuelta a través de los proxies confiables
      */
-    public RegistroAceptado registrarPublico(Solicitud s) {
+    public RegistroAceptado registrarPublico(Solicitud s, String ip) {
         String tipo = tipoContribuyente(s.ruc());
         cuentas.comprobarClaveDeRegistro(s.adminCorreo(), s.adminClave());
         String token = tokenAleatorio();
+        String huellaIp = huellaIp(ip);
+        String huellaCorreo = huellaCorreo(s.adminCorreo());
         Empresa e = tx.execute(estado -> {
-            exigirCupoPublico();
-            return registrarEnTransaccion(s, tipo, PLAN_PRUEBA, false, Empresa.ORIGEN_REGISTRO, false, huella(token));
+            exigirCupoPublico(huellaIp, huellaCorreo);
+            Empresa nueva = registrarEnTransaccion(s, tipo, PLAN_PRUEBA, false, Empresa.ORIGEN_REGISTRO, false,
+                    huella(token));
+            nueva.setHuellasRegistro(huellaIp, huellaCorreo);
+            return nueva;
         });
         return new RegistroAceptado(e.getId(), EN_PROCESO, e.getCreadoEn(), token);
     }
 
-    private void exigirCupoPublico() {
+    /** Huella de la clave de límite de la IP: la IPv4 completa o el prefijo /64 de una IPv6. */
+    static String huellaIp(String ip) {
+        return huella(DireccionIp.clave(ip == null ? "" : ip.strip()));
+    }
+
+    /** Huella del correo sin espacios al inicio ni al final y en minúsculas. */
+    static String huellaCorreo(String correo) {
+        return huella(correo == null ? "" : correo.strip().toLowerCase(Locale.ROOT));
+    }
+
+    private void exigirCupoPublico(String huellaIp, String huellaCorreo) {
         empresas.bloquearRegistrosPublicos();
-        int tope = parametros.entero(REGISTROS_PUBLICOS_POR_DIA, null, 50);
         OffsetDateTime ahora = OffsetDateTime.now();
         OffsetDateTime desde = ahora.minusHours(24);
-        if (empresas.registrosPublicosDesde(desde) >= tope) {
-            OffsetDateTime primero = empresas.primerRegistroPublicoDesde(desde);
-            long segundos = primero == null ? 60
-                    : Math.max(1, java.time.Duration.between(ahora, primero.plusHours(24)).toSeconds() + 1);
-            throw new ErrorNegocio(org.springframework.http.HttpStatus.TOO_MANY_REQUESTS, "DEMASIADOS_REGISTROS",
-                    "Se alcanzó el máximo de registros de empresas por día; intente más tarde")
-                    .con(ErrorNegocio.REINTENTAR_EN, segundos);
+        // Las huellas solo sirven para el tope de 24 horas: se borran apenas dejan de contar.
+        empresas.borrarHuellasDeRegistroHasta(desde);
+        int porFuente = parametros.entero(REGISTROS_PUBLICOS_POR_FUENTE_DIA, null, 3);
+        if (empresas.registrosPublicosDeIpDesde(huellaIp, desde) >= porFuente) {
+            throw demasiados(ahora, empresas.primerRegistroPublicoDeIpDesde(huellaIp, desde));
         }
+        if (empresas.registrosPublicosDeCorreoDesde(huellaCorreo, desde) >= porFuente) {
+            throw demasiados(ahora, empresas.primerRegistroPublicoDeCorreoDesde(huellaCorreo, desde));
+        }
+        int tope = parametros.entero(REGISTROS_PUBLICOS_POR_DIA, null, 50);
+        if (empresas.registrosPublicosDesde(desde) >= tope) {
+            throw demasiados(ahora, empresas.primerRegistroPublicoDesde(desde));
+        }
+    }
+
+    /** El mismo 429 para los tres topes: no revela cuál se alcanzó ni si un correo ya se usó. */
+    private static ErrorNegocio demasiados(OffsetDateTime ahora, OffsetDateTime primero) {
+        long segundos = primero == null ? 60
+                : Math.max(1, Duration.between(ahora, primero.plusHours(24)).toSeconds() + 1);
+        return new ErrorNegocio(HttpStatus.TOO_MANY_REQUESTS, "DEMASIADOS_REGISTROS",
+                "Se alcanzó el máximo de registros de empresas por día; intente más tarde")
+                .con(ErrorNegocio.REINTENTAR_EN, segundos);
     }
 
     private Empresa registrarEnTransaccion(Solicitud s, String tipo, String planCodigo, boolean prioritaria,

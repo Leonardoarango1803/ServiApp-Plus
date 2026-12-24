@@ -77,7 +77,8 @@ class RegistroController {
     public RegistroAceptado registrar(@Valid @RequestBody Registro solicitud, HttpServletRequest req) {
         // El captcha va antes que todo: ni la comprobación de la clave ni el tope se alcanzan sin él.
         verificarCaptcha(solicitud.captchaToken(), req.getRemoteAddr());
-        return registro.registrarPublico(solicitud.aSolicitud());
+        // La dirección ya pasó por FiltroDireccionCliente: X-Forwarded-For solo cuenta desde un proxy confiable.
+        return registro.registrarPublico(solicitud.aSolicitud(), req.getRemoteAddr());
     }
 
     private void verificarCaptcha(String token, String ip) {

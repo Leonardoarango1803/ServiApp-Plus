@@ -111,6 +111,11 @@ public abstract class PruebaIntegracion {
 
     /** Tope de registros públicos para toda la suite: las pruebas registran muchas más empresas que el de producción. */
     protected static final String TOPE_REGISTROS_PRUEBAS = "1000000";
+    /**
+     * Tope por fuente para toda la suite: todas las pruebas registran desde la misma IP. Pasa el máximo del parámetro,
+     * así que se fija por SQL y no por la API.
+     */
+    protected static final String TOPE_REGISTROS_FUENTE_PRUEBAS = "1000000";
     private static final java.util.concurrent.atomic.AtomicBoolean TOPE_AJUSTADO = new java.util.concurrent.atomic.AtomicBoolean();
 
     @org.junit.jupiter.api.BeforeEach
@@ -118,6 +123,7 @@ public abstract class PruebaIntegracion {
         if (TOPE_AJUSTADO.compareAndSet(false, true)) {
             sql(CONTROL, "UPDATE plataforma.parametro_global SET valor = '" + TOPE_REGISTROS_PRUEBAS
                     + "' WHERE codigo = 'REGISTROS_PUBLICOS_POR_DIA'");
+            restaurarTopePorFuente();
         }
     }
 
@@ -264,6 +270,12 @@ public abstract class PruebaIntegracion {
     }
 
     // ---------- SQL directo ----------
+
+    /** Vuelve el tope por fuente del registro público al de la suite (cambio limite-registro-por-fuente). */
+    protected static void restaurarTopePorFuente() {
+        sql(CONTROL, "UPDATE plataforma.parametro_global SET valor = '" + TOPE_REGISTROS_FUENTE_PRUEBAS
+                + "' WHERE codigo = 'REGISTROS_PUBLICOS_POR_FUENTE_DIA'");
+    }
 
     protected static void sql(String baseDatos, String sentencia) {
         try (Connection c = DriverManager.getConnection(
