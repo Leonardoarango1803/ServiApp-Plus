@@ -25,11 +25,15 @@ El despacho de un traslado MUST rechazarse con 409 `STOCK_INSUFICIENTE`, indican
 - **THEN** recibe 409 `STOCK_INSUFICIENTE` con ese producto y no se despacha nada
 
 ### Requirement: Stock en tránsito
-La mercadería de un traslado EN_TRANSITO MUST NOT contarse como disponible en ningún almacén ni en la tienda web. La consulta de disponibilidad de un producto SHALL mostrar aparte las cantidades en tránsito con su sede de destino. El stock total de la empresa SHALL incluir lo que está en tránsito.
+La mercadería de un traslado EN_TRANSITO MUST NOT contarse como disponible en ningún almacén ni en la tienda web. La consulta de disponibilidad de un producto SHALL mostrar aparte las cantidades en tránsito con su sede de destino, solo de los traslados cuya sede de origen o de destino es una de las sedes del usuario, igual que la consulta de traslados. El stock total de la empresa SHALL incluir todo lo que está en tránsito.
 
 #### Scenario: Consulta en tránsito
 - **WHEN** se consulta la disponibilidad de "MART-01" con 20 unidades en tránsito hacia "MIRAFLORES"
 - **THEN** la respuesta muestra 20 en tránsito hacia "MIRAFLORES", que no suman al stock de ningún almacén
+
+#### Scenario: Tránsito entre otras sedes
+- **WHEN** un usuario con acceso solo a "NORTE" consulta la disponibilidad de "MART-01" con 20 unidades en tránsito de "CENTRO" hacia "MIRAFLORES"
+- **THEN** la respuesta no muestra ese traslado y el stock total de la empresa incluye las 20 unidades
 
 ### Requirement: Recepción de un traslado
 Un usuario con INVENTARIO:RECIBIR y acceso a la sede de destino SHALL recibir un traslado EN_TRANSITO indicando el almacén activo de su sede donde ingresa (por defecto su almacén TIENDA) y la cantidad recibida de cada línea. El stock recibido MUST ingresar a ese almacén y el traslado quedar RECIBIDO. Una cantidad recibida MUST NOT superar la despachada.

@@ -22,8 +22,20 @@ public interface InventarioApi {
 
     record LugarStock(UUID almacenId, String almacen, String ubicacion, BigDecimal cantidad) {}
 
-    /** Almacenes y ubicaciones con stock positivo del producto, de mayor a menor cantidad. */
+    /**
+     * Almacenes y ubicaciones con stock positivo del producto, de mayor a menor cantidad, solo de las sedes a las que el
+     * usuario actual tiene acceso.
+     */
     List<LugarStock> lugaresConStock(UUID productoId);
+
+    /** Stock positivo de un producto en una sede, sin detalle de almacén ni ubicación. */
+    record StockSede(UUID sedeId, String sede, BigDecimal cantidad) {}
+
+    /**
+     * Stock positivo del producto en las sedes a las que el usuario actual no tiene acceso, total por sede y de mayor a
+     * menor; vacío si tiene acceso a todas.
+     */
+    List<StockSede> stockEnOtrasSedes(UUID productoId);
 
     /** Línea de un ingreso por compra; sin costo se usa el costo vigente del producto. */
     record LineaIngreso(UUID productoId, BigDecimal cantidad, BigDecimal costoUnitario) {}

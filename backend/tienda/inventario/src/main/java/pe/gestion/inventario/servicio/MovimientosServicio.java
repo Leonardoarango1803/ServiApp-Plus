@@ -572,6 +572,11 @@ public class MovimientosServicio implements InventarioApi {
     }
 
     @Override
+    public List<StockSede> stockEnOtrasSedes(UUID productoId) {
+        return consultas.stockEnOtrasSedes(productoId);
+    }
+
+    @Override
     @Transactional
     public UUID ingresarCompra(UUID almacenId, List<LineaIngreso> lineas, LocalDate fecha, String documentoRef,
                                String clave) {
@@ -665,11 +670,25 @@ public class MovimientosServicio implements InventarioApi {
 
     @Transactional(readOnly = true)
     public MovimientoVista consultar(UUID id) {
-        return vista(movimientos.findById(id).orElseThrow(() -> ErrorNegocio.noEncontrado("Movimiento no encontrado")));
+        Movimiento m = movimientos.findById(id).orElseThrow(() -> ErrorNegocio.noEncontrado("Movimiento no encontrado"));
+        List<Kardex> lineas = kardex.findByMovimientoIdOrderByIdAsc(m.getId());
+        // Solo las líneas de almacenes de las sedes del usuario; sin ninguna, el movimiento no es suyo.
+        var visibles = consultas.almacenesVisibles();
+        if (visibles.isPresent()) {
+            List<Kardex> propias = lineas.stream().filter(k -> visibles.get().contains(k.getAlmacenId())).toList();
+            if (propias.isEmpty() && !lineas.isEmpty()) {
+                throw ErrorNegocio.noEncontrado("Movimiento no encontrado");
+            }
+            lineas = propias;
+        }
+        return vista(m, lineas);
     }
 
     MovimientoVista vista(Movimiento m) {
-        List<Kardex> lineas = kardex.findByMovimientoIdOrderByIdAsc(m.getId());
+        return vista(m, kardex.findByMovimientoIdOrderByIdAsc(m.getId()));
+    }
+
+    private MovimientoVista vista(Movimiento m, List<Kardex> lineas) {
         Map<UUID, ProductoInfo> productos = catalogo.productos(lineas.stream().map(Kardex::getProductoId).toList());
         return new MovimientoVista(m.getId(), m.getTipo(), m.getMotivo(), m.getFecha(), m.getDocumentoRef(),
                 m.getObservacion(), m.getRevierteA(), m.isRevertido(), m.getCreadoPor(),

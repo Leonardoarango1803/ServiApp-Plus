@@ -152,8 +152,10 @@ class InventarioController {
 
     @GetMapping("/productos/{productoId}/stock")
     @PreAuthorize("hasAuthority('INVENTARIO:VER')")
-    public StockProducto stock(@PathVariable UUID productoId) {
-        return consultas.stockDe(productoId);
+    @Operation(summary = "Stock del producto en los almacenes de las sedes del usuario; con sedeId, solo en esa sede "
+            + "(403 si no tiene acceso)")
+    public StockProducto stock(@PathVariable UUID productoId, @RequestParam(required = false) UUID sedeId) {
+        return consultas.stockDe(productoId, sedeId);
     }
 
     @GetMapping("/productos/{productoId}/disponibilidad")

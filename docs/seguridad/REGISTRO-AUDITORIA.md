@@ -90,5 +90,6 @@ Seguimiento en [#8](https://github.com/Leonardoarango1803/ServiApp-Plus/issues/8
 | 2026-12-23 | `facturacion-electronica-sunat`, parte de resúmenes | 1 hallazgo bajo (un usuario limitado a sedes armaba el resumen de toda la empresa). Corregido en el cambio |
 | 2026-12-23 | `facturacion-electronica-sunat`, parte de ventas | Incompleta: 73 líneas de `VentasServicio` no entraron al paquete del revisor. **Abierto** ([#7](https://github.com/Leonardoarango1803/ServiApp-Plus/issues/7)) |
 | 2026-12-23 | `visor-3d-ubicaciones` | Sin hallazgos. Se reordenó una comprobación de sede por recomendación del revisor |
+| 2026-12-23 | `filtrar-almacenes-por-sede` ([#1](https://github.com/Leonardoarango1803/ServiApp-Plus/issues/1)) | Sin hallazgos. El revisor pide confirmar en el modelo de amenazas que un usuario limitado vea el total por sede de las otras sedes (decisión del dueño) |
 
 Observación anotada por los revisores, anterior a estos cambios: las fuentes de los reportes personalizados no filtran por sede. **Abierto** ([#6](https://github.com/Leonardoarango1803/ServiApp-Plus/issues/6)).

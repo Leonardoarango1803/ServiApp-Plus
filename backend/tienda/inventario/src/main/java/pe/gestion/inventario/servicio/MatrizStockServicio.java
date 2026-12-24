@@ -19,6 +19,7 @@ import pe.gestion.catalogo.CatalogoApi.ModeloInfo;
 import pe.gestion.catalogo.CatalogoApi.ProductoInfo;
 import pe.gestion.catalogo.CatalogoApi.ValorVariante;
 import pe.gestion.compartido.error.ErrorNegocio;
+import pe.gestion.compartido.api.SedeConsulta;
 import pe.gestion.inventario.InventarioApi;
 
 /**
@@ -52,7 +53,13 @@ public class MatrizStockServicio {
     private final InventarioApi inventario;
     private final AlmacenesApi almacenes;
 
-    MatrizStockServicio(CatalogoApi catalogo, InventarioApi inventario, AlmacenesApi almacenes) {
+    private final SedeConsulta sedes;
+    private final ConsultasInventario consultas;
+
+    MatrizStockServicio(CatalogoApi catalogo, InventarioApi inventario, AlmacenesApi almacenes, SedeConsulta sedes,
+                        ConsultasInventario consultas) {
+        this.sedes = sedes;
+        this.consultas = consultas;
         this.catalogo = catalogo;
         this.inventario = inventario;
         this.almacenes = almacenes;
@@ -61,12 +68,22 @@ public class MatrizStockServicio {
     @Transactional(readOnly = true)
     public MatrizModelo matriz(UUID modeloId, UUID almacenId) {
         ModeloInfo m = catalogo.modelo(modeloId).orElseThrow(() -> ErrorNegocio.noEncontrado("Modelo no encontrado"));
-        if (almacenId != null && almacenes.almacen(almacenId).isEmpty()) {
+        if (almacenId != null && almacenes.almacen(almacenId).filter(a -> sedes.tieneAcceso(a.sedeId())).isEmpty()) {
             throw ErrorNegocio.validacion("almacenId", "Almacén no encontrado");
         }
         List<ProductoInfo> variantes = m.variantes();
-        Map<UUID, BigDecimal> stock = inventario.stockPorProductos(variantes.stream().map(ProductoInfo::id).toList(),
-                almacenId);
+        List<UUID> ids = variantes.stream().map(ProductoInfo::id).toList();
+        // Sin almacén, solo suman los almacenes de las sedes del usuario.
+        var visibles = almacenId == null ? consultas.almacenesVisibles() : java.util.Optional.<java.util.Set<UUID>>empty();
+        Map<UUID, BigDecimal> stock;
+        if (visibles.isEmpty()) {
+            stock = inventario.stockPorProductos(ids, almacenId);
+        } else {
+            stock = new java.util.HashMap<>();
+            for (UUID alm : visibles.get()) {
+                inventario.stockPorProductos(ids, alm).forEach((p, c) -> stock.merge(p, c, BigDecimal::add));
+            }
+        }
 
         // Variante por clave de códigos ("M|NEG|…") y valores usados por cada atributo
         List<AtributoInfo> attrs = m.atributos();

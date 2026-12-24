@@ -329,15 +329,21 @@ public class VentasServicio {
                     "VENTA " + numero));
         } catch (ErrorNegocio e) {
             if ("STOCK_INSUFICIENTE".equals(e.codigo()) && e.propiedades().get("productoId") instanceof UUID producto) {
+                // Detalle solo de las sedes del usuario; de las demás, el total por sede.
                 var lugares = inventario.lugaresConStock(producto);
-                String donde = lugares.isEmpty() ? "no hay stock en otros almacenes"
-                        : "hay stock en " + String.join("; ", lugares.stream().map(x -> x.cantidad().stripTrailingZeros()
-                                .toPlainString() + " en " + x.almacen() + (x.ubicacion() == null ? "" : ", " + x.ubicacion()))
-                                .toList());
+                var otrasSedes = inventario.stockEnOtrasSedes(producto);
+                java.util.List<String> partes = new java.util.ArrayList<>();
+                lugares.forEach(x -> partes.add(x.cantidad().stripTrailingZeros().toPlainString() + " en " + x.almacen()
+                        + (x.ubicacion() == null ? "" : ", " + x.ubicacion())));
+                otrasSedes.forEach(x -> partes.add(x.cantidad().stripTrailingZeros().toPlainString() + " en la sede "
+                        + x.sede()));
+                String donde = partes.isEmpty() ? "no hay stock en otros almacenes"
+                        : "hay stock en " + String.join("; ", partes);
                 throw ErrorNegocio.regla("STOCK_INSUFICIENTE", e.getMessage() + "; " + donde)
                         .con("productoId", producto)
                         .con("disponible", e.propiedades().get("disponible"))
-                        .con("lugaresConStock", lugares);
+                        .con("lugaresConStock", lugares)
+                        .con("otrasSedes", otrasSedes);
             }
             throw e;
         }

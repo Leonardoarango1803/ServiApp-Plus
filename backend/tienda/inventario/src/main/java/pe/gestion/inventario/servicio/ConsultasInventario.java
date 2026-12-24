@@ -7,6 +7,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
@@ -21,6 +22,7 @@ import pe.gestion.catalogo.CatalogoApi.ProductoInfo;
 import pe.gestion.compartido.api.SedeConsulta;
 import pe.gestion.compartido.error.ErrorNegocio;
 import pe.gestion.compartido.tiempo.Fechas;
+import pe.gestion.inventario.InventarioApi.StockSede;
 import pe.gestion.inventario.datos.Kardex;
 import pe.gestion.inventario.datos.RepositoriosInventario.KardexRepositorio;
 import pe.gestion.inventario.datos.RepositoriosInventario.MovimientoRepositorio;
@@ -37,10 +39,14 @@ public class ConsultasInventario {
     public record StockProducto(UUID productoId, String codigo, String nombre, BigDecimal total,
                                 List<DetalleStock> detalle) {}
 
+    /**
+     * Disponibilidad de un producto. {@code otrosLugares} detalla solo las sedes del usuario; {@code otrasSedes} da el
+     * total de las demás, sin almacén ni ubicación.
+     */
     public record Disponibilidad(UUID productoId, String codigo, String nombre, UUID almacenTiendaId,
                                  BigDecimal enTienda, boolean hayEnTienda, List<DetalleStock> otrosLugares,
                                  String mensaje, List<TrasladosServicio.Transito> enTransito,
-                                 BigDecimal totalEmpresa) {}
+                                 BigDecimal totalEmpresa, List<StockSede> otrasSedes) {}
 
     public record BajoMinimo(UUID productoId, String codigo, String nombre, BigDecimal stockMinimo,
                              BigDecimal stockTotal, BigDecimal stockTienda, BigDecimal faltante,
@@ -71,6 +77,43 @@ public class ConsultasInventario {
         this.sedes = sedes;
     }
 
+    /** Almacenes (activos o no) de las sedes del usuario actual; vacío si tiene acceso a todas. */
+    public Optional<Set<UUID>> almacenesVisibles() {
+        return almacenesDe(sedes.accesibles());
+    }
+
+    private Optional<Set<UUID>> almacenesDe(Optional<Set<UUID>> sedesVisibles) {
+        return sedesVisibles.map(s -> s.stream().flatMap(sede -> almacenes.todosDeSede(sede).stream())
+                .collect(Collectors.toSet()));
+    }
+
+    private static boolean dentro(Optional<Set<UUID>> visibles, UUID almacenId) {
+        return visibles.map(v -> v.contains(almacenId)).orElse(true);
+    }
+
+    /** Stock positivo de las filas que el usuario no ve, sumado por la sede de su almacén. */
+    private List<StockSede> enOtrasSedes(List<Stock> filas, Optional<Set<UUID>> visibles) {
+        if (visibles.isEmpty()) {
+            return List.of();
+        }
+        List<Stock> ajenas = filas.stream().filter(s -> s.getCantidad().signum() > 0)
+                .filter(s -> !dentro(visibles, s.getAlmacenId())).toList();
+        Map<UUID, AlmacenInfo> alm = almacenes.almacenes(ajenas.stream().map(Stock::getAlmacenId).distinct().toList());
+        Map<UUID, BigDecimal> porSede = new HashMap<>();
+        for (Stock s : ajenas) {
+            AlmacenInfo a = alm.get(s.getAlmacenId());
+            if (a != null) porSede.merge(a.sedeId(), s.getCantidad(), BigDecimal::add);
+        }
+        return porSede.entrySet().stream()
+                .map(x -> new StockSede(x.getKey(), sedes.codigo(x.getKey()), x.getValue()))
+                .sorted(Comparator.comparing(StockSede::cantidad).reversed()).toList();
+    }
+
+    @Transactional(readOnly = true)
+    public List<StockSede> stockEnOtrasSedes(UUID productoId) {
+        return enOtrasSedes(stock.findByProductoId(productoId), almacenesVisibles());
+    }
+
     private ProductoInfo producto(UUID id) {
         return catalogo.producto(id).orElseThrow(() -> ErrorNegocio.noEncontrado("Producto no encontrado"));
     }
@@ -88,10 +131,12 @@ public class ConsultasInventario {
     }
 
     @Transactional(readOnly = true)
-    public StockProducto stockDe(UUID productoId) {
+    public StockProducto stockDe(UUID productoId, UUID sedeId) {
         ProductoInfo p = producto(productoId);
+        Optional<Set<UUID>> visibles = almacenesDe(sedes.paraConsulta(sedeId));
         List<Stock> filas = stock.findByProductoId(productoId).stream()
-                .filter(s -> s.getCantidad().signum() != 0).toList();
+                .filter(s -> s.getCantidad().signum() != 0)
+                .filter(s -> dentro(visibles, s.getAlmacenId())).toList();
         BigDecimal total = filas.stream().map(Stock::getCantidad).reduce(BigDecimal.ZERO, BigDecimal::add);
         List<DetalleStock> det = detalle(filas).stream()
                 .sorted(Comparator.comparing(DetalleStock::almacenCodigo, Comparator.nullsLast(Comparator.naturalOrder()))
@@ -107,30 +152,37 @@ public class ConsultasInventario {
         UUID sede = sedes.resolver(sedeId);
         Optional<AlmacenInfo> tienda = almacenes.tiendaDeSede(sede);
         List<Stock> filas = stock.findByProductoId(productoId);
+        Optional<Set<UUID>> visibles = almacenesVisibles();
         BigDecimal enTienda = tienda.map(t -> filas.stream().filter(s -> s.getAlmacenId().equals(t.id()))
                 .map(Stock::getCantidad).reduce(BigDecimal.ZERO, BigDecimal::add)).orElse(BigDecimal.ZERO);
         List<DetalleStock> otros = detalle(filas.stream()
                 .filter(s -> s.getCantidad().signum() > 0)
+                .filter(s -> dentro(visibles, s.getAlmacenId()))
                 .filter(s -> tienda.isEmpty() || !s.getAlmacenId().equals(tienda.get().id()))
                 .toList()).stream()
                 .sorted(Comparator.comparing(DetalleStock::cantidad).reversed())
                 .toList();
+        List<StockSede> otrasSedes = enOtrasSedes(filas, visibles);
         boolean hay = enTienda.signum() > 0;
         String mensaje;
         if (hay) {
             mensaje = "Hay " + MotorInventario.texto(enTienda) + " en tienda";
-        } else if (otros.isEmpty()) {
+        } else if (otros.isEmpty() && otrasSedes.isEmpty()) {
             mensaje = "No hay en tienda ni en otros almacenes";
         } else {
-            mensaje = "No hay en tienda; hay " + otros.stream()
-                    .map(d -> MotorInventario.texto(d.cantidad()) + " unidades en " + d.almacenCodigo()
-                            + (d.ubicacion() == null ? "" : ", " + d.ubicacion()))
+            mensaje = "No hay en tienda; hay " + java.util.stream.Stream.concat(
+                    otros.stream().map(d -> MotorInventario.texto(d.cantidad()) + " unidades en " + d.almacenCodigo()
+                            + (d.ubicacion() == null ? "" : ", " + d.ubicacion())),
+                    otrasSedes.stream().map(x -> MotorInventario.texto(x.cantidad()) + " unidades en la sede " + x.sede()))
                     .collect(Collectors.joining("; "));
         }
-        // Lo que va de camino no está en ningún almacén, pero sigue siendo de la empresa.
-        List<TrasladosServicio.Transito> transito = traslados.enTransito(p.id());
+        // Lo que va de camino no está en ningún almacén, pero sigue siendo de la empresa. Solo se muestran los
+        // traslados que el usuario puede consultar; el total de la empresa los cuenta todos.
+        List<TrasladosServicio.Transito> todoTransito = traslados.enTransito(p.id());
+        List<TrasladosServicio.Transito> transito = todoTransito.stream()
+                .filter(t -> sedes.tieneAcceso(t.sedeOrigenId()) || sedes.tieneAcceso(t.sedeDestinoId())).toList();
         BigDecimal totalEmpresa = filas.stream().map(Stock::getCantidad).reduce(BigDecimal.ZERO, BigDecimal::add)
-                .add(transito.stream().map(TrasladosServicio.Transito::cantidad)
+                .add(todoTransito.stream().map(TrasladosServicio.Transito::cantidad)
                         .reduce(BigDecimal.ZERO, BigDecimal::add));
         if (!transito.isEmpty()) {
             mensaje += ". En tránsito: " + transito.stream()
@@ -138,12 +190,14 @@ public class ConsultasInventario {
                     .collect(Collectors.joining("; "));
         }
         return new Disponibilidad(p.id(), p.codigo(), p.nombre(), tienda.map(AlmacenInfo::id).orElse(null), enTienda,
-                hay, otros, mensaje, transito, totalEmpresa);
+                hay, otros, mensaje, transito, totalEmpresa, otrasSedes);
     }
 
     @Transactional(readOnly = true)
     public List<DetalleStock> lugaresConStock(UUID productoId) {
-        return detalle(stock.findByProductoId(productoId).stream().filter(s -> s.getCantidad().signum() > 0).toList())
+        Optional<Set<UUID>> visibles = almacenesVisibles();
+        return detalle(stock.findByProductoId(productoId).stream().filter(s -> s.getCantidad().signum() > 0)
+                .filter(s -> dentro(visibles, s.getAlmacenId())).toList())
                 .stream().sorted(Comparator.comparing(DetalleStock::cantidad).reversed()).toList();
     }
 
@@ -213,10 +267,14 @@ public class ConsultasInventario {
     @Transactional(readOnly = true)
     public List<LineaKardex> kardex(UUID productoId, UUID almacenId, LocalDate desde, LocalDate hasta) {
         producto(productoId);
+        if (almacenId != null && almacenes.almacen(almacenId).filter(a -> sedes.tieneAcceso(a.sedeId())).isEmpty()) {
+            throw ErrorNegocio.noEncontrado("Almacén no encontrado");
+        }
         LocalDate d = desde == null ? LocalDate.of(2000, 1, 1) : desde;
         LocalDate h = hasta == null ? Fechas.hoy() : hasta;
+        Optional<Set<UUID>> visibles = almacenesVisibles();
         List<Kardex> lineas = almacenId == null
-                ? kardex.deProducto(productoId, d, h)
+                ? kardex.deProducto(productoId, d, h).stream().filter(k -> dentro(visibles, k.getAlmacenId())).toList()
                 : kardex.deProductoEnAlmacen(productoId, almacenId, d, h);
         var movs = movimientos.findAllById(lineas.stream().map(Kardex::getMovimientoId).distinct().toList()).stream()
                 .collect(Collectors.toMap(m -> m.getId(), m -> m));

@@ -22,6 +22,8 @@ public final class RepositoriosAlmacenes {
 
         List<Almacen> findAllByOrderByCodigoAsc();
 
+        List<Almacen> findBySedeIdInOrderByCodigoAsc(java.util.Collection<UUID> sedeIds);
+
         List<Almacen> findBySedeIdAndActivoTrueOrderByCodigoAsc(UUID sedeId);
 
         List<Almacen> findBySedeId(UUID sedeId);

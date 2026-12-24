@@ -194,7 +194,16 @@ Cada usuario opera en las sedes que tiene asignadas, y una de ellas es su sede p
 - `GET /cuentas-por-cobrar/documentos` y `/antiguedad` (nuevo `sedeId`);
 - `GET /cajas`, `GET /cajas/sesiones`, `GET /compras`, `GET /compras/recepciones`, `GET /personal/empleados`, `GET /planillas/periodos` y `GET /pedidos-web`;
 - `GET /gastos-fijos`, `/vencimientos` y `/resumen`, `GET /alquileres` y `/vencimientos`, `GET /cuentas-dinero` y `/posicion` (nuevo `sedeId` donde no lo había);
-- `GET /simuladores/rentabilidad` y `GET /inventario/bajo-minimo` (nuevo `sedeId`: cuenta solo los almacenes activos de la sede).
+- `GET /simuladores/rentabilidad` y `GET /inventario/bajo-minimo` (nuevo `sedeId`: cuenta solo los almacenes activos de la sede);
+- `GET /almacenes` y `GET /inventario/productos/{productoId}/stock` (nuevo `sedeId`).
+
+**Almacenes e inventario de otra sede.** Un registro puntual de una sede sin acceso responde igual que si no existiera:
+- el detalle de un almacén, sus ubicaciones y el detalle de una ubicación dan 404, como el plano;
+- el kárdex con el `almacenId` de otra sede da 404. Un almacén inexistente también da 404, ya no una lista vacía. Sin `almacenId`, trae solo las líneas de los almacenes del usuario;
+- la matriz de stock de un modelo con el `almacenId` de otra sede da 400 en `almacenId`, como uno inexistente. Sin él, suma solo los almacenes del usuario;
+- el detalle de un movimiento da 404 si ninguna de sus líneas es de un almacén del usuario, y si no, muestra solo las suyas.
+
+**Disponibilidad en otras sedes.** `GET /inventario/productos/{productoId}/disponibilidad` detalla almacén y ubicación (`otrosLugares`) solo en las sedes del usuario. De las demás da el total por sede en `otrasSedes` (`sedeId`, `sede`, `cantidad`), sin almacén ni ubicación, para poder pedir un traslado. Con acceso total, `otrasSedes` viene vacío y `otrosLugares` cubre todo. `enTransito` muestra solo los traslados con origen o destino en una sede del usuario, y `totalEmpresa` sigue contando todo el stock y todo el tránsito. El 422 `STOCK_INSUFICIENTE` de una venta sigue la misma regla: `lugaresConStock` con el detalle de las sedes del usuario y `otrasSedes` con el total de las demás.
 
 Las vistas de una sola sede (lista de faltantes, grilla de asistencia, planilla por hacer, cuentas por pagar por antigüedad) siguen usando la sede indicada o la sede por defecto.
 
@@ -265,7 +274,7 @@ Un modelo agrupa productos que solo se distinguen por talla, color u otro atribu
 
 **Búsqueda.** `GET /api/v1/productos?q=` exige que cada palabra esté en el código o en el nombre, sin distinguir tildes ni mayúsculas, así que "polo basico negro m" encuentra "Polo básico M Negro". `modeloId=` filtra por modelo. Cada producto trae `modeloId`, `atributos` (`[{atributo, codigo, nombre}]` en el orden del modelo) y `precioPropio`.
 
-**Matriz de stock.** `GET /api/v1/modelos-producto/{modeloId}/matriz-stock?almacenId=` devuelve el primer atributo en filas, el segundo en columnas y una matriz por cada valor del tercero. Entran solo los valores que usa alguna variante. Cada celda trae la variante, su `estado` (`ACTIVA`, `INACTIVA` o `NO_EXISTE`) y su stock, en el almacén indicado o en todos. Trae también el total por fila, por columna, por matriz y del modelo.
+**Matriz de stock.** `GET /api/v1/modelos-producto/{modeloId}/matriz-stock?almacenId=` devuelve el primer atributo en filas, el segundo en columnas y una matriz por cada valor del tercero. Entran solo los valores que usa alguna variante. Cada celda trae la variante, su `estado` (`ACTIVA`, `INACTIVA` o `NO_EXISTE`) y su stock, en el almacén indicado o en todos los de las sedes del usuario. Trae también el total por fila, por columna, por matriz y del modelo.
 
 ## Plano de almacenes para el visor 3D (módulo `ALMACENES`)
 

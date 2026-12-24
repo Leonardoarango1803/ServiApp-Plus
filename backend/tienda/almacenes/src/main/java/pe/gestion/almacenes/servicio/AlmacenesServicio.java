@@ -83,6 +83,12 @@ public class AlmacenesServicio implements AlmacenesApi, InicializadorEmpresa {
         return almacenes.findById(id).orElseThrow(() -> ErrorNegocio.noEncontrado("Almacén no encontrado"));
     }
 
+    /** Almacén que el usuario puede consultar: uno de otra sede responde 404, igual que uno inexistente. */
+    private Almacen almacenVisible(UUID id) {
+        return almacenes.findById(id).filter(a -> sedes.tieneAcceso(a.getSedeId()))
+                .orElseThrow(() -> ErrorNegocio.noEncontrado("Almacén no encontrado"));
+    }
+
     private static void validarTipo(String tipo) {
         if (!TIPOS.contains(tipo)) {
             throw ErrorNegocio.validacion("tipo", "Tipo de almacén no válido; use uno de " + TIPOS);
@@ -99,13 +105,16 @@ public class AlmacenesServicio implements AlmacenesApi, InicializadorEmpresa {
     }
 
     @Transactional(readOnly = true)
-    public List<AlmacenVista> listar() {
-        return almacenes.findAllByOrderByCodigoAsc().stream().map(AlmacenVista::de).toList();
+    public List<AlmacenVista> listar(UUID sedeId) {
+        List<Almacen> lista = sedes.paraConsulta(sedeId)
+                .map(almacenes::findBySedeIdInOrderByCodigoAsc)
+                .orElseGet(almacenes::findAllByOrderByCodigoAsc);
+        return lista.stream().map(AlmacenVista::de).toList();
     }
 
     @Transactional(readOnly = true)
     public AlmacenVista consultar(UUID id) {
-        return AlmacenVista.de(almacenEntidad(id));
+        return AlmacenVista.de(almacenVisible(id));
     }
 
     @Transactional
@@ -407,7 +416,7 @@ public class AlmacenesServicio implements AlmacenesApi, InicializadorEmpresa {
 
     @Transactional(readOnly = true)
     public List<UbicacionVista> ubicacionesDe(UUID almacenId) {
-        almacenEntidad(almacenId);
+        almacenVisible(almacenId);
         Map<Integer, String> nombresNivel = nombresNivel();
         return ubicaciones.findByAlmacenIdOrderByCodigoCompletoAsc(almacenId).stream()
                 .map(u -> vista(u, nombresNivel)).toList();
@@ -415,6 +424,7 @@ public class AlmacenesServicio implements AlmacenesApi, InicializadorEmpresa {
 
     @Transactional(readOnly = true)
     public UbicacionVista ubicacion(UUID almacenId, UUID id) {
+        almacenVisible(almacenId);
         Ubicacion u = ubicaciones.findById(id).filter(x -> x.getAlmacenId().equals(almacenId))
                 .orElseThrow(() -> ErrorNegocio.noEncontrado("Ubicación no encontrada"));
         return vista(u, nombresNivel());
