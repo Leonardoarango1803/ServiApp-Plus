@@ -1,0 +1,53 @@
+# tienda/campanas Specification
+
+## Purpose
+Organiza las fechas especiales del negocio como campañas, con sus promociones, sus productos y su página en la tienda web. Así el negocio prepara cada fecha a tiempo y después ve, canal por canal, qué le dejó.
+
+## Requirements
+
+### Requirement: Campañas
+Un usuario con PRECIOS:PROMOCIONES SHALL crear una campaña con:
+- código único y nombre;
+- descripción;
+- fecha de inicio y de fin;
+- canales;
+- productos o modelos destacados;
+- promociones y cupones vinculados.
+
+Una promoción o un cupón MUST pertenecer a lo sumo a una campaña. El estado de la campaña se deriva de sus fechas: `PROGRAMADA`, `ACTIVA` o `FINALIZADA`, salvo que esté en `BORRADOR` o `CANCELADA`.
+
+#### Scenario: Campaña del Día de la Madre
+- **WHEN** se crea la campaña "DIA-MADRE-2027" del 1 al 11 de mayo en los canales WHATSAPP y WEB, con 12 productos destacados y la promoción "Regalos 15 %"
+- **THEN** la campaña queda `PROGRAMADA` hasta el 1 de mayo
+
+#### Scenario: Promoción en dos campañas
+- **WHEN** se vincula a una campaña una promoción que ya pertenece a otra
+- **THEN** el sistema responde 409 `PROMOCION_EN_OTRA_CAMPANA`
+
+### Requirement: Cancelación de una campaña
+Cancelar una campaña SHALL pausar sus promociones y desactivar sus cupones. Las ventas ya hechas no cambian. Una campaña `FINALIZADA` MUST NOT cancelarse.
+
+#### Scenario: Cancelar a mitad
+- **WHEN** se cancela una campaña activa
+- **THEN** sus promociones quedan pausadas y dejan de aplicarse desde ese momento
+
+### Requirement: Calendario de fechas especiales
+La empresa SHALL ver un calendario de fechas especiales con las fechas de Perú que sugiere la plataforma, como Día de la Madre, Día del Padre, Fiestas Patrias, Navidad o inicio de clases, y con sus propias fechas, con nombre y fecha, anuales o únicas. La empresa puede ocultar fechas sugeridas. Cada fecha indica si tiene una campaña que la cubra.
+
+#### Scenario: Aniversario propio
+- **WHEN** la empresa agrega la fecha anual "Aniversario Bodega Ángel" el 15 de setiembre
+- **THEN** la fecha aparece en el calendario cada año, sin campaña
+
+### Requirement: Aviso de fecha especial sin campaña
+Una fecha especial visible que empieza dentro de los días de anticipación configurados, 21 por defecto, y que no tiene campaña SHALL aparecer en la bandeja de pendientes como fuente `FECHA_ESPECIAL`.
+
+#### Scenario: Navidad sin preparar
+- **WHEN** faltan 20 días para Navidad y no hay campaña que la cubra
+- **THEN** la bandeja de pendientes muestra el aviso de Navidad
+
+### Requirement: Resultados de una campaña
+Un usuario con PRECIOS:VER SHALL consultar los resultados de una campaña desde su inicio hasta hoy o su fin. Para las ventas no anuladas de sus productos, promociones y cupones, muestra unidades, venta bruta, descuento, venta neta y margen, en total y por canal. Los compara con un período base de igual duración antes de la campaña.
+
+#### Scenario: Balance por canal
+- **WHEN** la campaña vendió 120 unidades, 70 por WhatsApp y 50 en la página, y el período base vendió 80
+- **THEN** los resultados muestran 120 unidades con su desglose por canal y +50 % frente al período base

@@ -1,0 +1,224 @@
+# plataforma/autenticacion Specification
+
+## Purpose
+Identifica a los usuarios, establece con qué empresa trabajan en cada sesión y controla qué pueden hacer mediante roles y permisos, como componente separable del resto del backend.
+
+## Requirements
+
+### Requirement: Inicio de sesión
+El sistema SHALL autenticar usuarios por correo y contraseña y devolver un token de acceso de corta duración y un token de renovación. Las contraseñas MUST almacenarse con un hash adaptativo y nunca en texto plano.
+
+#### Scenario: Credenciales válidas
+- **WHEN** un usuario envía correo y contraseña correctos
+- **THEN** el sistema devuelve un token de acceso, un token de renovación y la lista de empresas a las que pertenece
+
+#### Scenario: Credenciales inválidas
+- **WHEN** un usuario envía una contraseña incorrecta
+- **THEN** el sistema responde no autorizado con un mensaje genérico que no revela si el correo existe
+
+### Requirement: Selección de empresa
+Un usuario con acceso a varias empresas SHALL elegir una; el token resultante MUST identificar a esa empresa y todas las operaciones de negocio SHALL ejecutarse sobre la base de esa empresa.
+
+#### Scenario: Usuario con dos empresas
+- **WHEN** un usuario que pertenece a las empresas A y B selecciona B
+- **THEN** recibe un token asociado a B y sus consultas devuelven solo datos de B
+
+#### Scenario: Empresa ajena
+- **WHEN** un usuario intenta seleccionar una empresa a la que no pertenece
+- **THEN** el sistema responde acceso denegado
+
+### Requirement: Renovación y cierre de sesión
+El sistema SHALL renovar el token de acceso con un token de renovación válido y SHALL invalidar el token de renovación al cerrar sesión. Cada token de renovación MUST usarse una sola vez.
+
+#### Scenario: Renovación reutilizada
+- **WHEN** se presenta un token de renovación que ya fue usado
+- **THEN** el sistema lo rechaza e invalida todas las sesiones derivadas de él
+
+#### Scenario: Cierre de sesión
+- **WHEN** un usuario cierra sesión y luego intenta renovar con el mismo token
+- **THEN** el sistema responde no autorizado
+
+### Requirement: Protección contra fuerza bruta
+El sistema SHALL bloquear temporalmente una cuenta después de un número configurable de intentos fallidos consecutivos y SHALL limitar la tasa de intentos por dirección IP. En el inicio de sesión, una cuenta bloqueada MUST rechazarse con la misma respuesta 401 genérica que una clave equivocada o un correo sin cuenta, sin comprobar la clave.
+
+#### Scenario: Bloqueo temporal
+- **WHEN** una cuenta acumula 5 intentos fallidos consecutivos con el límite configurado en 5
+- **THEN** los siguientes intentos se rechazan durante el tiempo de bloqueo configurado, aun con la contraseña correcta
+
+#### Scenario: Cuenta bloqueada indistinguible de un correo sin cuenta
+- **WHEN** alguien hace 6 intentos de inicio de sesión con claves equivocadas contra un correo con cuenta y 6 contra un correo sin cuenta, con el límite configurado en 5
+- **THEN** los 12 intentos responden 401 con el mismo código y el mismo mensaje "Credenciales inválidas"
+
+### Requirement: Roles y permisos por empresa
+Cada empresa SHALL definir roles compuestos por permisos con formato módulo:acción (por ejemplo VENTAS:CREAR, INVENTARIO:VER) y asignarlos a sus usuarios. Toda operación protegida MUST verificar el permiso además del acceso efectivo al módulo.
+
+#### Scenario: Permiso faltante
+- **WHEN** un usuario con rol "Cajero" sin permiso INVENTARIO:AJUSTAR intenta registrar un ajuste de inventario
+- **THEN** el sistema responde acceso denegado
+
+#### Scenario: Rol administrador inicial
+- **WHEN** se aprovisiona una empresa
+- **THEN** su usuario administrador tiene un rol con todos los permisos de los módulos contratados
+
+### Requirement: Gestión de usuarios de la empresa
+El administrador de la empresa SHALL poder invitar, desactivar y cambiar roles de usuarios de su empresa. Invitar MUST crear una membresía PENDIENTE que solo se activa al aceptar la invitación desde el enlace enviado al correo invitado; quien invita MUST NOT fijar la clave de nadie. Desactivar un usuario MUST impedir nuevos inicios de sesión en esa empresa sin afectar su acceso a otras empresas.
+
+#### Scenario: Usuario desactivado
+- **WHEN** el administrador de la empresa A desactiva a un usuario que también pertenece a B
+- **THEN** el usuario ya no puede seleccionar A pero sí puede seguir trabajando en B
+
+#### Scenario: Invitar un correo sin cuenta
+- **WHEN** el administrador de la empresa A invita a "ana@ejemplo.pe", que no tiene cuenta, con el rol "Cajero"
+- **THEN** el sistema responde con el usuario en estado PENDIENTE, envía a ese correo un enlace de aceptación y la cuenta creada no permite iniciar sesión con ninguna clave hasta que se acepte
+
+#### Scenario: Invitar una cuenta que ya existe
+- **WHEN** el administrador de la empresa B invita un correo que ya tiene cuenta y pertenece a la empresa A
+- **THEN** el usuario aparece PENDIENTE en B, se envía el enlace al correo y el usuario no puede seleccionar B hasta aceptar
+
+#### Scenario: Clave temporal enviada por quien invita
+- **WHEN** el administrador envía una invitación que incluye el campo `claveTemporal`
+- **THEN** el sistema ignora ese campo y ninguna cuenta recibe esa clave
+
+#### Scenario: Activar una invitación sin aceptar
+- **WHEN** el administrador intenta activar con el cambio de estado a un usuario PENDIENTE
+- **THEN** el sistema responde 409 indicando que la invitación no fue aceptada
+
+#### Scenario: Desactivar a un usuario con la invitación pendiente
+- **WHEN** el administrador intenta desactivar con el cambio de estado a un usuario PENDIENTE
+- **THEN** el sistema responde 409 `INVITACION_PENDIENTE`, indica que debe cancelar la invitación, y el enlace enviado no cambia
+
+#### Scenario: Reenviar y cancelar una invitación
+- **WHEN** el administrador reenvía la invitación de un usuario PENDIENTE y luego la cancela
+- **THEN** el reenvío invalida el enlace anterior y envía uno nuevo, y la cancelación invalida el nuevo y quita al usuario de la empresa
+
+#### Scenario: Plataforma sin correo configurado
+- **WHEN** el administrador invita a un usuario y la plataforma no tiene correo saliente configurado
+- **THEN** el sistema responde 422 `CORREO_NO_CONFIGURADO` y no crea la cuenta ni la membresía
+
+#### Scenario: Límite de usuarios del plan
+- **WHEN** el plan permite 3 usuarios y la empresa tiene 2 activos y 1 PENDIENTE
+- **THEN** una nueva invitación responde con el error de límite del plan
+
+### Requirement: Aceptación de invitaciones
+El enlace de invitación SHALL ser de un solo uso, vencer a las 72 horas por defecto (configurable) y servir solo para la empresa y el correo invitados. Aceptarlo SHALL activar la membresía. Si la cuenta es nueva o su correo nunca se verificó, aceptar MUST exigir una clave nueva, cerrar todas las sesiones previas de la cuenta y marcar su correo como verificado. El sistema MUST guardar solo una huella del token, nunca el token.
+
+#### Scenario: Cuenta nueva acepta
+- **WHEN** Ana abre el enlace de su invitación dentro de las 72 horas y envía la aceptación con la clave que ella elige
+- **THEN** su membresía en la empresa queda activa, su correo queda verificado y puede iniciar sesión con esa clave y seleccionar la empresa
+
+#### Scenario: Cuenta creada por otra empresa con una clave ajena
+- **WHEN** una cuenta cuyo correo nunca se verificó acepta la invitación de la empresa B y envía una clave nueva
+- **THEN** la clave anterior deja de servir, se cierran todas sus sesiones abiertas, el correo queda verificado y solo la clave nueva da acceso a B
+
+#### Scenario: Aceptación sin clave de una cuenta sin verificar
+- **WHEN** se acepta la invitación de una cuenta con el correo sin verificar sin enviar una clave nueva
+- **THEN** el sistema responde 400 indicando el campo clave y la membresía sigue PENDIENTE
+
+#### Scenario: Cuenta verificada acepta
+- **WHEN** una cuenta con el correo ya verificado acepta la invitación de otra empresa sin enviar clave
+- **THEN** su membresía queda activa y su clave y sus sesiones no cambian
+
+#### Scenario: Enlace vencido o usado
+- **WHEN** se envía la aceptación con un token vencido, ya usado, reemplazado por un reenvío o cancelado
+- **THEN** el sistema responde 410 `INVITACION_NO_VIGENTE` y no cambia nada
+
+#### Scenario: Token desconocido
+- **WHEN** se envía la aceptación con un token que no corresponde a ninguna invitación
+- **THEN** el sistema responde 410 `INVITACION_NO_VIGENTE`, igual que con un token vencido
+
+### Requirement: Bloqueo compartido con el registro público
+Los intentos fallidos con la clave de una cuenta existente MUST contar para el mismo bloqueo temporal en el inicio de sesión y en el registro público de una empresa, y una cuenta bloqueada MUST rechazarse en ambos. El registro público MUST responder 423 `CUENTA_BLOQUEADA` y el inicio de sesión la respuesta 401 genérica. El contador MUST actualizarse sin perder intentos hechos en paralelo.
+
+#### Scenario: Registro con la clave equivocada de una cuenta existente
+- **WHEN** alguien envía `POST /api/v1/registro` cinco veces con el correo de una cuenta existente y claves incorrectas, con el límite configurado en 5
+- **THEN** la cuenta queda bloqueada, un sexto intento de registro responde 423 `CUENTA_BLOQUEADA` aunque la clave sea correcta y sin crear la empresa, y un inicio de sesión con la clave correcta responde 401
+
+#### Scenario: Registro con la clave correcta de una cuenta existente
+- **WHEN** el dueño de una cuenta no bloqueada registra una empresa nueva con su correo y su clave
+- **THEN** el registro se acepta, la empresa queda PENDIENTE con esa cuenta como administrador y el contador de intentos fallidos de la cuenta vuelve a cero
+
+#### Scenario: Intentos en paralelo
+- **WHEN** llegan a la vez 20 intentos fallidos contra la misma cuenta con el límite configurado en 5
+- **THEN** la cuenta queda bloqueada y el contador registra todos los intentos
+
+### Requirement: Límite por IP en las rutas públicas de cuentas
+El límite de solicitudes por dirección IP SHALL aplicarse a las rutas de autenticación, a la aceptación de invitaciones y al registro público de empresas, y MUST decidirse sobre la ruta normalizada que resuelve el enrutador, de modo que una ruta codificada no lo evite.
+
+#### Scenario: Límite por IP en el registro público
+- **WHEN** una misma dirección IP supera el límite de solicitudes por minuto contra `POST /api/v1/registro`
+- **THEN** las solicitudes siguientes de esa IP responden 429 `DEMASIADAS_SOLICITUDES` sin llegar al registro
+
+#### Scenario: Ruta codificada
+- **WHEN** una IP que ya superó su límite envía `POST /api/v1/auth/%73esiones` o `POST /api/v1/registr%6F`
+- **THEN** el sistema responde 429 igual que con la ruta sin codificar
+
+### Requirement: Permisos reservados de la plataforma
+Un rol de empresa MUST contener solo permisos que existan en el catálogo de módulos de la plataforma y MUST NOT contener permisos del módulo reservado `PLATAFORMA`. Las autoridades de la plataforma SHALL derivarse solo de la cuenta de operador, nunca de los permisos de una empresa, y el catálogo MUST NOT admitir un módulo con el código `PLATAFORMA`.
+
+#### Scenario: Rol con un permiso de la plataforma
+- **WHEN** un usuario con CONFIGURACION:ROLES crea o actualiza un rol con el permiso `PLATAFORMA:ADMIN`
+- **THEN** el sistema responde 400 indicando el campo permisos y no guarda el rol
+
+#### Scenario: Rol con un permiso fuera del catálogo
+- **WHEN** un usuario con CONFIGURACION:ROLES crea un rol con el permiso `VENTAS:BORRAR_TODO`, que no existe en el catálogo de módulos
+- **THEN** el sistema responde 400 indicando el campo permisos y no guarda el rol
+
+#### Scenario: Operador con un permiso de plataforma en su empresa
+- **WHEN** un operador SOPORTE que tiene en su empresa un rol con el permiso `PLATAFORMA:ADMIN`, guardado antes de esta regla, selecciona esa empresa y llama a una ruta de plataforma reservada a ADMIN
+- **THEN** el sistema responde 403, porque su token solo lleva la autoridad de su rol de operador
+
+#### Scenario: Módulo con el código reservado
+- **WHEN** un ADMIN de la plataforma intenta crear en el catálogo un módulo con código `PLATAFORMA`
+- **THEN** el sistema responde 400 indicando el campo codigo
+
+### Requirement: Nombre de una invitación pendiente
+Mientras una invitación está pendiente, la empresa que invita SHALL ver el nombre que escribió al invitar, y MUST NOT ver el nombre guardado en una cuenta que ya existía. Al aceptar la invitación, la empresa SHALL ver el nombre de la cuenta.
+
+#### Scenario: Invitar una cuenta con otro nombre
+- **WHEN** el administrador de la empresa B invita como "Ana" un correo cuya cuenta existente se llama "Ana María Torres"
+- **THEN** la respuesta de la invitación y la lista de usuarios de B muestran "Ana" en estado PENDIENTE
+
+#### Scenario: Invitación aceptada
+- **WHEN** la persona acepta la invitación del escenario anterior
+- **THEN** la lista de usuarios de B muestra "Ana María Torres" en estado ACTIVO
+
+### Requirement: Versión de la membresía
+Cada membresía SHALL tener una versión, y el token de acceso de una empresa MUST llevar la versión vigente al emitirse. La versión MUST subir al desactivar o reactivar la membresía, al cambiar los roles del usuario y al editar los permisos de un rol que el usuario tiene o eliminar ese rol.
+
+#### Scenario: Cambio de roles
+- **WHEN** el administrador cambia los roles de un usuario con membresía en versión 3
+- **THEN** la membresía queda en versión 4
+
+#### Scenario: Edición de un rol compartido
+- **WHEN** el administrador quita un permiso al rol "Cajero", que tienen dos usuarios
+- **THEN** la versión de la membresía de ambos usuarios sube
+
+### Requirement: Membresía vigente en cada solicitud
+Cada solicitud con un token de empresa SHALL comprobar que la membresía del usuario en esa empresa siga activa y con la versión del token. Si no, MUST responder 401 aunque el token no haya vencido. El cambio MUST notarse en la siguiente solicitud una vez confirmado. Los tokens de soporte no tienen membresía y siguen su propio control.
+
+#### Scenario: Usuario desactivado con el token vigente
+- **WHEN** el administrador desactiva a un usuario y ese usuario registra una venta con su token emitido hace 2 minutos
+- **THEN** el sistema responde 401 y no registra la venta
+
+#### Scenario: Usuario con menos roles
+- **WHEN** el administrador le quita a un usuario el rol con el permiso INVENTARIO:AJUSTAR y el usuario registra un ajuste con su token anterior
+- **THEN** el sistema responde 401 y no registra el ajuste
+
+#### Scenario: Renovación con los permisos nuevos
+- **WHEN** el usuario del escenario anterior renueva su sesión
+- **THEN** recibe un token con la versión nueva y sin INVENTARIO:AJUSTAR, y ese token sí funciona en las rutas que sus permisos actuales permiten
+
+#### Scenario: Token sin versión
+- **WHEN** un usuario usa un token emitido antes de existir la versión y su membresía no cambió desde entonces
+- **THEN** el token funciona hasta su vencimiento
+
+### Requirement: Fin de las sesiones al desactivar una membresía
+Desactivar la membresía de un usuario en una empresa MUST revocar sus tokens de renovación emitidos para esa empresa. Sus sesiones en otras empresas MUST NOT verse afectadas.
+
+#### Scenario: Renovar tras la desactivación
+- **WHEN** el administrador de la empresa A desactiva a un usuario y ese usuario intenta renovar un token de renovación emitido para A
+- **THEN** el sistema responde 401
+
+#### Scenario: Sesión en otra empresa
+- **WHEN** el mismo usuario renueva un token de renovación emitido para la empresa B
+- **THEN** la renovación funciona

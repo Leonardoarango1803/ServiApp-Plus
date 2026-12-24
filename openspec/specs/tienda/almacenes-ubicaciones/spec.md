@@ -1,0 +1,93 @@
+# tienda/almacenes-ubicaciones Specification
+
+## Purpose
+Modela dónde se guarda la mercadería: la tienda, el almacén principal y los secundarios, con una jerarquía de ubicaciones configurable por la empresa, para saber cuánto hay de cada producto y exactamente dónde encontrarlo.
+
+## Requirements
+
+### Requirement: Gestión de almacenes
+El sistema SHALL permitir crear, editar y desactivar almacenes con código, nombre, tipo (TIENDA, PRINCIPAL, SECUNDARIO), sede y dirección. Cada sede MUST tener a lo más un almacén de tipo TIENDA activo. Un almacén MUST NOT crearse, reactivarse ni moverse a una sede inactiva (409 `SEDE_INACTIVA`), y la sede de un almacén con stock MUST NOT cambiarse.
+
+#### Scenario: Almacén secundario
+- **WHEN** se crea el almacén "ALM-02" de tipo SECUNDARIO
+- **THEN** queda disponible para movimientos y consultas de stock
+
+#### Scenario: Segunda tienda en la misma sede
+- **WHEN** se crea otro almacén TIENDA activo en una sede que ya tiene uno
+- **THEN** el sistema rechaza la operación
+
+#### Scenario: Almacén en una sede cerrada
+- **WHEN** se crea un almacén en una sede inactiva
+- **THEN** recibe 409 `SEDE_INACTIVA`
+
+#### Scenario: Mudar un almacén con stock
+- **WHEN** se edita la sede de un almacén que tiene stock
+- **THEN** el sistema rechaza el cambio e indica trasladar primero la mercadería
+
+### Requirement: Niveles de ubicación configurables
+Cada empresa SHALL definir los niveles de su jerarquía de ubicaciones (por ejemplo Zona → Estante/Góndola → Nivel → Posición) y sus nombres. Las ubicaciones MUST respetar el orden de niveles definido.
+
+#### Scenario: Jerarquía personalizada
+- **WHEN** una empresa define los niveles Pasillo → Góndola → Repisa
+- **THEN** solo puede crear repisas dentro de góndolas y góndolas dentro de pasillos
+
+### Requirement: Ubicaciones
+El sistema SHALL permitir crear ubicaciones dentro de un almacén con código, nombre, nivel, ubicación padre y, de forma opcional, posición (x, y, z), dimensiones (ancho, alto, profundidad) y giro, para su representación en el plano del almacén. El código completo de la ubicación MUST ser único dentro del almacén.
+
+#### Scenario: Ubicación con coordenadas
+- **WHEN** se crea la góndola "G3" con posición (4, 0, 2) y dimensiones 1.2 × 1.8 × 0.5
+- **THEN** la ubicación guarda esos valores y los devuelve al consultarla
+
+#### Scenario: Ubicación sin coordenadas
+- **WHEN** se crea una ubicación sin datos espaciales
+- **THEN** la ubicación se crea correctamente y puede usarse para stock
+
+### Requirement: Stock por almacén y ubicación
+El sistema SHALL mantener el stock de cada producto por almacén y, cuando se indique, por ubicación. El stock MUST cambiar únicamente mediante movimientos de inventario.
+
+#### Scenario: Consulta de stock por producto
+- **WHEN** se consulta el stock de un producto con 10 unidades en TIENDA y 50 en ALM-02 estante E4
+- **THEN** el sistema devuelve el total 60 y el detalle por almacén y ubicación
+
+### Requirement: Localización de producto fuera de tienda
+Cuando un producto no tiene stock en el almacén TIENDA, la consulta de disponibilidad SHALL indicar los almacenes y ubicaciones donde sí hay stock, ordenados por cantidad.
+
+#### Scenario: Producto agotado en tienda
+- **WHEN** se busca un producto con stock 0 en TIENDA y 30 unidades en ALM-01, Zona B, Estante 4, Nivel 2
+- **THEN** la respuesta indica que no hay en tienda y que hay 30 unidades en ALM-01, Zona B, Estante 4, Nivel 2
+
+### Requirement: Alerta de stock mínimo
+El sistema SHALL listar los productos cuyo stock total o en TIENDA está por debajo de su stock mínimo. La lista SHALL aceptar `sedeId` para evaluar solo los almacenes de esa sede y, sin él, limitarse a los almacenes de las sedes a las que el usuario tiene acceso. Lo que está en tránsito MUST NOT contarse en el stock de ninguna sede.
+
+#### Scenario: Producto bajo mínimo
+- **WHEN** un producto con stock mínimo 20 tiene 15 unidades en total
+- **THEN** aparece en la lista de productos bajo mínimo con la cantidad faltante 5
+
+#### Scenario: Bajo mínimo en una sede
+- **WHEN** un producto con stock mínimo 20 tiene 30 unidades en "CENTRO" y 5 en "MIRAFLORES", y se consulta la lista de "MIRAFLORES"
+- **THEN** aparece con la cantidad faltante 15
+
+### Requirement: Datos espaciales de una ubicación
+La posición de una ubicación SHALL medirse en metros desde su ubicación padre, o desde la esquina del almacén si es de primer nivel, y su giro en grados sobre el eje vertical. La posición (x, y, z) y las dimensiones (ancho, alto, profundidad) MUST indicarse completas u omitirse completas, con los límites del plano del almacén.
+
+#### Scenario: Posición incompleta
+- **WHEN** se crea una ubicación con x y z pero sin y
+- **THEN** el sistema responde 400 `VALIDACION` en `espacio.y`
+
+### Requirement: Edición de una ubicación
+Un usuario con `ALMACENES:EDITAR` SHALL cambiar el nombre, la posición, las dimensiones y el giro de una ubicación, con los mismos límites que el plano del almacén. El código, el nivel y la ubicación padre MUST NOT cambiar, porque el stock y el kardex dependen de ellos: para reubicar la mercadería se crea otra ubicación y se transfiere.
+
+#### Scenario: Girar una góndola
+- **WHEN** se cambia el giro de "G3" a 90
+- **THEN** la ubicación guarda el giro y sus repisas conservan su posición relativa
+
+#### Scenario: Cambiar el padre
+- **WHEN** se envía otra ubicación padre al editar "R1"
+- **THEN** el sistema responde 400 `VALIDACION` en `padreId` y la ubicación queda como estaba
+
+### Requirement: Ubicaciones y sedes
+Crear, editar, activar o desactivar una ubicación MUST exigir acceso de escritura a la sede de su almacén, como editar el almacén. Sin acceso, el sistema responde 403 `SEDE_NO_PERMITIDA` y no cambia nada.
+
+#### Scenario: Ubicación en un almacén de otra sede
+- **WHEN** un usuario con `ALMACENES:EDITAR` y acceso solo a "NORTE" crea una ubicación en un almacén de "CENTRO"
+- **THEN** el sistema responde 403 `SEDE_NO_PERMITIDA` y no crea la ubicación

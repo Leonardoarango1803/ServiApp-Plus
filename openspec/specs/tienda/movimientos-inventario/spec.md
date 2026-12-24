@@ -1,0 +1,96 @@
+# tienda/movimientos-inventario Specification
+
+## Purpose
+Registra toda entrada y salida de mercadería entre proveedores, almacenes, ubicaciones y clientes, deja un kárdex trazable por producto y permite cargar compras grandes de forma rápida.
+
+## Requirements
+
+### Requirement: Ingresos de mercadería
+El sistema SHALL registrar ingresos con fecha, almacén destino, ubicación opcional, motivo (compra, devolución de cliente, inventario inicial, otro), documento de referencia y líneas de producto con cantidad y costo unitario. Un ingreso confirmado MUST aumentar el stock.
+
+#### Scenario: Ingreso por compra
+- **WHEN** se confirma un ingreso de 100 unidades de un producto al ALM-01 con costo 18.00
+- **THEN** el stock del producto en ALM-01 aumenta en 100 y queda una entrada en su kárdex
+
+### Requirement: Salidas de mercadería
+El sistema SHALL registrar salidas con motivo (merma, consumo interno, devolución a proveedor, otro). Una salida MUST rechazarse si deja stock negativo, salvo que la empresa tenga habilitado el parámetro de stock negativo.
+
+#### Scenario: Salida sin stock suficiente
+- **WHEN** se registra una salida de 10 unidades de un producto con 4 unidades y el stock negativo está deshabilitado
+- **THEN** el sistema rechaza la salida indicando el stock disponible
+
+### Requirement: Transferencias entre almacenes y ubicaciones
+El sistema SHALL registrar transferencias entre almacenes de una misma sede o entre ubicaciones de un mismo almacén, descontando del origen y sumando al destino en una sola operación atómica. Una transferencia entre almacenes de sedes distintas MUST rechazarse con 409 `TRASLADO_REQUERIDO`: la mercadería entre sedes se mueve con un traslado, que tiene despacho, tránsito y recepción.
+
+#### Scenario: Reposición de tienda
+- **WHEN** se transfieren 20 unidades de ALM-01 Estante 4 a TIENDA
+- **THEN** ALM-01 Estante 4 disminuye en 20, TIENDA aumenta en 20 y ambos kárdex reflejan el movimiento
+
+#### Scenario: Almacenes de sedes distintas
+- **WHEN** se intenta transferir 10 unidades del almacén de la sede "CENTRO" al almacén TIENDA de la sede "MIRAFLORES"
+- **THEN** recibe 409 `TRASLADO_REQUERIDO` y el stock no cambia
+
+### Requirement: Ajustes de inventario
+El sistema SHALL registrar ajustes a partir de un conteo físico, guardando cantidad contada, cantidad del sistema, diferencia, motivo y usuario.
+
+#### Scenario: Ajuste por conteo
+- **WHEN** el conteo físico da 47 unidades y el sistema tiene 50
+- **THEN** se registra un ajuste de -3 con motivo y el stock queda en 47
+
+### Requirement: Kárdex
+El sistema SHALL ofrecer el kárdex de cada producto por almacén y rango de fechas con cada movimiento, su tipo, cantidad, costo, saldo resultante, usuario y documento de origen. Los movimientos confirmados MUST NOT editarse ni eliminarse; solo pueden revertirse con un movimiento inverso.
+
+#### Scenario: Reversión de ingreso
+- **WHEN** se revierte un ingreso confirmado de 100 unidades
+- **THEN** se crea un movimiento inverso de -100 que referencia al original y el original permanece intacto
+
+### Requirement: Costo promedio
+El sistema SHALL recalcular el costo promedio ponderado del producto con cada ingreso que tenga costo.
+
+#### Scenario: Promedio tras dos compras
+- **WHEN** un producto con 10 unidades a 10.00 recibe 10 unidades a 20.00
+- **THEN** su costo promedio queda en 15.00
+
+### Requirement: Ingreso masivo rápido
+El sistema SHALL permitir registrar un ingreso con muchas líneas en una sola operación, desde una lista o un archivo CSV, identificando productos por código interno o código de barras. Las líneas MUST validarse individualmente y el ingreso solo se confirma si todas son válidas.
+
+#### Scenario: Archivo con errores
+- **WHEN** se carga un CSV de 200 líneas donde la línea 37 tiene un código inexistente
+- **THEN** el sistema no confirma el ingreso y devuelve la lista de errores con número de línea y motivo
+
+#### Scenario: Reenvío del mismo lote
+- **WHEN** se envía dos veces el mismo ingreso masivo con la misma clave de idempotencia
+- **THEN** el stock se incrementa una sola vez y la segunda respuesta devuelve el ingreso ya registrado
+
+### Requirement: Ingreso por recepción de compra
+Al aprobarse una recepción de compra, el sistema SHALL registrar un ingreso con motivo COMPRA al almacén de la recepción, con fecha de aprobación, referencia al número de la recepción y una línea por producto con la cantidad contada y su costo unitario. El ingreso MUST ser idempotente por recepción y MUST actualizar el kárdex y el costo promedio como cualquier ingreso. Una línea sin costo MUST usar el costo vigente del producto.
+
+#### Scenario: Recepción aprobada
+- **WHEN** se aprueba la recepción R-0012 con 114 POL-BL a 9.00 y 26 POL-DEP a 12.00 para el almacén de la tienda
+- **THEN** el almacén recibe un ingreso COMPRA con referencia R-0012, el stock de ambos productos aumenta y su kárdex muestra la entrada
+
+#### Scenario: Sin costo en la línea
+- **WHEN** la recepción tiene 20 camisas varón escritas a mano, vinculadas a un producto con costo vigente 25.00
+- **THEN** el ingreso registra las 20 camisas a 25.00
+
+#### Scenario: Ingreso repetido
+- **WHEN** el ingreso de la R-0012 se intenta registrar por segunda vez
+- **THEN** el sistema devuelve el ingreso ya registrado sin volver a sumar stock
+
+### Requirement: Stock de un modelo por atributos
+Un usuario con INVENTARIO:VER SHALL consultar el stock de un modelo como una matriz: el primer atributo en filas, el segundo en columnas y, si hay un tercero, una matriz por cada uno de sus valores. Cada celda es el stock de la variante, sumando todos los almacenes o en uno elegido. La consulta incluye los totales por fila, por columna y del modelo, e indica las combinaciones que no existen o que están inactivas.
+
+#### Scenario: Matriz talla por color
+- **WHEN** se consulta el stock del "Polo básico" en el almacén TIENDA con 3 S Negro, 0 M Negro y 5 M Blanco
+- **THEN** la matriz muestra esas cantidades, el total Negro 3, el total Blanco 5 y el total del modelo 8
+
+### Requirement: Números acotados en el ingreso masivo por archivo
+La cantidad y el costo de cada línea del archivo de ingreso masivo SHALL respetar el límite común de los números: hasta 30 dígitos significativos, escala entre −30 y 30 y hasta 100 caracteres. Una línea con un número fuera del límite MUST reportarse como error de esa línea, con su número y el campo, y el ingreso no se confirma.
+
+#### Scenario: Cantidad con exponente enorme
+- **WHEN** se carga un CSV cuya línea 2 tiene la cantidad `1E+999999999`
+- **THEN** el sistema responde en menos de un segundo con el error de la línea 2 en `cantidad` y no confirma el ingreso
+
+#### Scenario: Costo con exponente negativo enorme
+- **WHEN** se carga un CSV cuya línea 3 tiene el costo `1E-999999999`
+- **THEN** el sistema devuelve el error de la línea 3 y no confirma el ingreso

@@ -1,0 +1,257 @@
+# tienda/ventas Specification
+
+## Purpose
+Registra los ingresos por ventas de forma flexible: desde el simple reporte del total vendido en el día, separado por medio de pago, hasta la venta detallada producto por producto que descuenta el inventario.
+
+## Requirements
+
+### Requirement: Modo de registro de ventas
+Cada empresa (o sede) SHALL configurar su modo de ventas: REPORTE_DIARIO, DETALLADO o AMBOS. El sistema MUST aceptar solo los tipos de registro permitidos por el modo vigente.
+
+#### Scenario: Modo solo reporte diario
+- **WHEN** una empresa en modo REPORTE_DIARIO intenta registrar una venta detallada
+- **THEN** el sistema rechaza la operación indicando el modo configurado
+
+### Requirement: Reporte diario de ventas
+En modo REPORTE_DIARIO o AMBOS el sistema SHALL registrar por sede y fecha el total vendido desglosado por medio de pago (efectivo, Yape, tarjeta, a cuenta y los medios propios de la empresa) con observaciones. La suma del desglose MUST igualar el total. Los cierres de caja en modo REPORTE_DIARIO MUST sumar sus montos al reporte del día, creándolo si no existe, y cada aporte MUST quedar en el historial del reporte con su sesión de origen, en la fecha de apertura de esa sesión.
+
+#### Scenario: Reporte cuadrado
+- **WHEN** se registra un reporte del día con efectivo 800, Yape 350, tarjeta 200 y a cuenta 150
+- **THEN** el sistema guarda el reporte con total 1500
+
+#### Scenario: Reporte descuadrado
+- **WHEN** se registra un total de 1500 con un desglose que suma 1450
+- **THEN** el sistema rechaza el reporte indicando la diferencia de 50
+
+#### Scenario: Reporte duplicado
+- **WHEN** se registra un segundo reporte para la misma sede y fecha
+- **THEN** el sistema rechaza el registro y permite corregir el existente con historial del cambio
+
+#### Scenario: Reporte alimentado por el cierre de caja
+- **WHEN** en modo REPORTE_DIARIO no existe reporte del día y se cierra una sesión de caja con ventas en efectivo calculadas de 1938.00 y Yape declarado de 594.00
+- **THEN** se crea el reporte del día con efectivo 1938.00, Yape 594.00 y total 2532.00, y su historial indica la sesión de origen
+
+### Requirement: Venta detallada
+En modo DETALLADO o AMBOS el sistema SHALL registrar ventas con número correlativo por sede, fecha y hora, cliente opcional, líneas (producto, cantidad, precio unitario, descuento manual) y uno o varios pagos. Al confirmarse MUST descontar el stock del almacén configurado para la venta.
+
+#### Scenario: Venta con pago mixto
+- **WHEN** se confirma una venta de 2 martillos a 25.00 pagada con 30.00 en efectivo y 20.00 por Yape
+- **THEN** la venta queda con total 50.00, el stock de la tienda baja en 2 y se asigna el siguiente correlativo
+
+#### Scenario: Pago incompleto
+- **WHEN** los pagos suman menos que el total y ninguno es "a cuenta"
+- **THEN** el sistema rechaza la venta indicando el saldo pendiente
+
+#### Scenario: Stock insuficiente en tienda
+- **WHEN** se intenta vender un producto sin stock en TIENDA y el stock negativo está deshabilitado
+- **THEN** el sistema rechaza la línea e informa en qué almacenes hay stock
+
+### Requirement: Registro básico de clientes
+El sistema SHALL permitir registrar clientes con tipo y número de documento (DNI, RUC u otro), nombre y teléfono, únicos por documento dentro de la empresa, para asociarlos a ventas.
+
+#### Scenario: Cliente nuevo desde la venta
+- **WHEN** se registra un cliente con DNI 45678912 durante una venta
+- **THEN** el cliente queda disponible para futuras ventas de la empresa
+
+### Requirement: Ventas a cuenta
+Un pago "a cuenta" SHALL exigir un cliente identificado, respetar su límite de crédito y generar un documento por cobrar por el monto a cuenta que aumenta el saldo pendiente del cliente.
+
+#### Scenario: Venta a cuenta sin cliente
+- **WHEN** se registra un pago a cuenta sin cliente
+- **THEN** el sistema rechaza la venta indicando que el cliente es obligatorio
+
+#### Scenario: Venta a cuenta con cliente
+- **WHEN** se registra una venta de 80.00 con 80.00 a cuenta para un cliente sin límite de crédito
+- **THEN** la venta se confirma, se genera un documento por cobrar de 80.00 y el saldo del cliente aumenta en 80.00
+
+### Requirement: Anulación de ventas
+El sistema SHALL permitir anular una venta detallada con motivo y usuario autorizado; la anulación MUST devolver el stock y conservar la venta original marcada como ANULADA. El correlativo MUST NOT reutilizarse. Si la venta tuvo pagos en efectivo, MUST registrar el egreso en la caja. Una venta con cobros vigentes en su documento por cobrar MUST NOT anularse; sin cobros, MUST anular el documento y restar su monto del saldo del cliente.
+
+#### Scenario: Anulación
+- **WHEN** un usuario con permiso VENTAS:ANULAR anula una venta de 2 unidades
+- **THEN** la venta queda ANULADA, el stock aumenta en 2 y el correlativo sigue reservado
+
+#### Scenario: Anulación con efectivo y caja abierta
+- **WHEN** un cajero con sesión abierta anula una venta que tuvo 30.00 en efectivo
+- **THEN** la venta queda ANULADA y su sesión registra un egreso de 30.00 con referencia a la anulación
+
+#### Scenario: Anulación de venta a cuenta sin cobros
+- **WHEN** se anula una venta con 80.00 a cuenta cuyo documento no tiene cobros
+- **THEN** la venta y su documento por cobrar quedan ANULADOS y el saldo del cliente disminuye en 80.00
+
+#### Scenario: Anulación de venta a cuenta con cobros
+- **WHEN** se intenta anular una venta cuyo documento por cobrar tiene un cobro vigente de 30.00
+- **THEN** el sistema rechaza la anulación con el código VENTA_CON_COBROS indicando los cobros que deben anularse primero
+
+### Requirement: Resumen de ventas
+El sistema SHALL ofrecer un resumen por rango de fechas y sede con total vendido y total por medio de pago, combinando reportes diarios y ventas detalladas sin contar dos veces el mismo día cuando una sede usa ambos modos. Las ventas sin registro clasificadas en los cierres de caja MUST sumarse al efectivo del día y mostrarse por separado de las ventas registradas.
+
+#### Scenario: Resumen en modo AMBOS
+- **WHEN** una sede en modo AMBOS tiene ventas detalladas y además un reporte diario del mismo día
+- **THEN** el resumen usa el reporte diario como total de ese día y muestra la diferencia con las ventas detalladas
+
+#### Scenario: Resumen con ventas sin registro
+- **WHEN** una sede en modo DETALLADO tiene en el día ventas registradas en efectivo por 1648.00 y un cierre que clasificó 290.00 como venta sin registro
+- **THEN** el resumen del día muestra efectivo 1938.00, con 1648.00 registradas y 290.00 sin registro
+
+### Requirement: Precio preferencial para el personal
+Una venta detallada SHALL poder indicar un empleado ACTIVO y pedir que se le aplique el descuento de personal. En ese caso, cada línea recibe como descuento el porcentaje DESCUENTO_PERSONAL de la sede sobre su importe; por defecto es 0. Aplicarlo es opcional en cada venta, y el usuario MAY reemplazar ese descuento en una línea por un descuento manual. Si la línea también tiene una promoción vigente, MUST recibir el mayor de los dos descuentos, sin sumarlos.
+
+#### Scenario: Prenda con descuento de personal
+- **WHEN** DESCUENTO_PERSONAL es 20 y Melany compra una prenda de 50.00 con el descuento de personal aplicado
+- **THEN** la línea tiene un descuento de 10.00 y la venta suma 40.00
+
+#### Scenario: Sin aplicar el descuento
+- **WHEN** Melany compra la misma prenda sin pedir el descuento de personal
+- **THEN** la venta suma 50.00
+
+#### Scenario: Descuento de personal contra promoción
+- **WHEN** DESCUENTO_PERSONAL es 20 y Melany compra con el descuento de personal una prenda de 50.00 que tiene una promoción de 15 %
+- **THEN** la línea tiene el descuento de personal de 10.00, sin promoción
+
+#### Scenario: Promoción mayor que el descuento de personal
+- **WHEN** DESCUENTO_PERSONAL es 20 y Melany compra con el descuento de personal 3 jabones de 4.50 con un 3x2 vigente
+- **THEN** la línea recibe el 3x2 con descuento 4.50
+
+### Requirement: Consumo del personal con descuento por planilla
+Un pago con el medio "Descuento por planilla" SHALL exigir que la venta indique un empleado ACTIVO y que el módulo PERSONAL tenga acceso efectivo. El monto pagado con ese medio crea un cargo CONSUMO del empleado con referencia a la venta, y no mueve la caja.
+
+Al anular la venta, el cargo MUST anularse si no tiene descuentos; si ya se descontó en algún periodo, la anulación se rechaza con la regla CONSUMO_DESCONTADO.
+
+#### Scenario: Prenda a descontar de la semana
+- **WHEN** Melany se lleva una prenda de 40.00 y paga con "Descuento por planilla"
+- **THEN** Melany tiene un cargo CONSUMO de 40.00 pendiente, con referencia a la venta
+
+#### Scenario: Sin empleado
+- **WHEN** se intenta pagar con "Descuento por planilla" una venta sin empleado
+- **THEN** el sistema rechaza la venta con un error de validación
+
+#### Scenario: Anulación de un consumo ya descontado
+- **WHEN** se intenta anular la venta de un consumo que ya se descontó en un periodo confirmado
+- **THEN** el sistema rechaza la anulación con la regla CONSUMO_DESCONTADO
+
+### Requirement: Consumo del personal en el reporte diario
+En modo REPORTE_DIARIO o AMBOS, un usuario con VENTAS:CREAR SHALL registrar un consumo del personal con sede, fecha, empleado ACTIVO, monto y descripción. El consumo crea un cargo CONSUMO y MUST sumarse al reporte diario de esa fecha en el medio "Descuento por planilla", creando el reporte si no existe. Anular el consumo sigue la regla CONSUMO_DESCONTADO.
+
+#### Scenario: Consumo anotado en el día
+- **WHEN** en modo REPORTE_DIARIO se registra que Anyi se llevó una blusa por 25.00
+- **THEN** Anyi tiene un cargo CONSUMO de 25.00 y el reporte del día muestra 25.00 en "Descuento por planilla"
+
+### Requirement: Promociones y cupón en la venta detallada
+Con el módulo PRECIOS activo, la venta detallada SHALL aplicar a cada línea la promoción vigente y MAY llevar un cupón. La línea MUST guardar la promoción aplicada. La venta MUST guardar el cupón y su descuento aparte de los descuentos de línea, con total = subtotal − descuentos de línea − descuento del cupón. Sin el módulo PRECIOS activo, una venta con cupón MUST rechazarse con 422 `CUPONES_NO_DISPONIBLES`.
+
+#### Scenario: Venta confirmada con cupón
+- **WHEN** se confirma una venta de 2 polos de 40.00 durante "Fiestas Patrias" (15 %) con el cupón "BIENVENIDO10" (10 %, mínimo 50.00) y 61.20 en efectivo
+- **THEN** la venta guarda subtotal 80.00, descuento de línea 12.00, cupón "BIENVENIDO10" con descuento 6.80 y total 61.20, y el cupón suma un uso
+
+#### Scenario: Cupón sin el módulo
+- **WHEN** el módulo PRECIOS está inactivo y se confirma una venta con cupón
+- **THEN** el sistema rechaza la venta con 422 `CUPONES_NO_DISPONIBLES`
+
+### Requirement: Cálculo previo de la venta
+Un usuario con VENTAS:CREAR SHALL calcular una venta detallada antes de confirmarla. El cálculo previo devuelve las líneas con su promoción y descuento, el resultado del cupón y los totales, sin guardar la venta, sin pedir pagos y sin mover stock. Si el cupón no es válido, MUST devolver el motivo sin rechazar la solicitud.
+
+#### Scenario: Cálculo previo con promoción y cupón
+- **WHEN** se calcula una venta de 2 polos de 40.00 durante "Fiestas Patrias" (15 %) con el cupón "BIENVENIDO10"
+- **THEN** la respuesta muestra la línea con descuento 12.00 y la promoción, el cupón con descuento 6.80 y total 61.20, y no se guarda nada
+
+#### Scenario: Cálculo previo con cupón no válido
+- **WHEN** se calcula una venta de 40.00 con "BIENVENIDO10"
+- **THEN** la respuesta muestra el cupón no aplicado con motivo `MONTO_MINIMO` y total 40.00
+
+### Requirement: Anulación de una venta con cupón
+Al anular una venta detallada que tuvo cupón, el sistema SHALL liberar su uso, y la venta anulada MUST dejar de contar para el límite del cupón y para el reporte de promociones.
+
+#### Scenario: Anulación libera el cupón
+- **WHEN** un cupón con límite de 100 usos está en 100 ventas y se anula una de ellas
+- **THEN** el cupón vuelve a tener un uso disponible
+
+### Requirement: Descuentos del día en el reporte diario
+El reporte diario SHALL poder registrar y corregir el total de descuentos otorgados en el día. Ese monto es declarado, MUST ser mayor o igual a 0, es informativo y no forma parte del cuadre. Por defecto es 0.
+
+#### Scenario: Descuentos del día
+- **WHEN** se registra un reporte con total 1500, el desglose cuadrado y descuentos 45.00
+- **THEN** el reporte se guarda con total 1500 y descuentos 45.00
+
+#### Scenario: Descuentos negativos
+- **WHEN** se registra un reporte con descuentos −5.00
+- **THEN** el sistema rechaza el reporte con un error de validación en descuentos
+
+### Requirement: Descuentos en el resumen de ventas
+El resumen de ventas SHALL mostrar los descuentos de cada día. En un día cuyo total sale del reporte diario, son los declarados en él. En otro caso, son los descuentos de línea y de cupón de las ventas detalladas no anuladas.
+
+#### Scenario: Descuentos en el resumen
+- **WHEN** una sede en modo DETALLADO tiene en el día ventas no anuladas con 120.00 de descuentos de línea y 15.00 de cupones
+- **THEN** el resumen del día muestra descuentos 135.00
+
+#### Scenario: Día con reporte diario
+- **WHEN** una sede en modo AMBOS tiene un reporte diario con descuentos 45.00 y ventas detalladas con 30.00 de descuentos
+- **THEN** el resumen del día muestra descuentos 45.00
+
+### Requirement: Venta de un pedido web
+Al entregarse un pedido web, el sistema SHALL registrar una venta detallada con origen `WEB` y el número del pedido. Esa venta MUST usar los precios, descuentos, promociones y cupón guardados en el pedido, sin recalcularlos con los precios del día. La venta de un pedido sigue las reglas de cualquier venta detallada en cuanto a stock, caja y anulación.
+
+#### Scenario: Precio cambiado después del pedido
+- **WHEN** la gaseosa costaba 5.50 al registrar el pedido y vale 6.00 el día de la entrega
+- **THEN** la venta del pedido se registra a 5.50
+
+### Requirement: Cargo de envío en la venta
+La venta de un pedido web SHALL poder llevar un cargo de envío (≥ 0), que forma parte del total: total = subtotal − descuentos de línea − descuento del cupón + cargo de envío. El cargo de envío MUST mostrarse aparte en la venta y MUST incluirse en los pagos y en la caja. MUST NOT contarse como venta de productos en los reportes por producto, en la rentabilidad ni en el prorrateo del cupón.
+
+#### Scenario: Venta con cargo de envío
+- **WHEN** se entrega un pedido de 3 gaseosas de 5.50 con envío 8.00
+- **THEN** la venta tiene subtotal 16.50, cargo de envío 8.00, total 24.50, origen `WEB` y el número del pedido
+
+#### Scenario: Envío fuera de los reportes por producto
+- **WHEN** se consulta el reporte de ventas por producto del día de esa venta
+- **THEN** las gaseosas suman 16.50 y el cargo de envío no aparece como producto
+
+#### Scenario: Anulación de la venta de un pedido
+- **WHEN** se anula la venta de un pedido entregado
+- **THEN** el stock vuelve al almacén, el cupón se libera y el pedido muestra que su venta fue anulada
+
+### Requirement: Canal de la venta
+Toda venta detallada SHALL guardar su canal: `MOSTRADOR` para las ventas registradas en el sistema, y el canal del pedido, `WHATSAPP` o `WEB`, para las ventas de pedidos web. Las ventas existentes MUST quedar como `MOSTRADOR`. El resumen de ventas SHALL poder filtrarse y agruparse por canal.
+
+#### Scenario: Resumen por canal
+- **WHEN** en el día hubo ventas de mostrador por 500.00, de pedidos por WhatsApp por 120.00 y de compras en la página por 80.00
+- **THEN** el resumen agrupado por canal muestra MOSTRADOR 500.00, WHATSAPP 120.00 y WEB 80.00
+
+### Requirement: Pago en línea en la venta de un pedido
+Al entregar un pedido pagado en línea, la venta SHALL registrar un pago con el medio `PAGO_EN_LINEA` por el neto cobrado, con la referencia del cobro. Ese pago no se puede cambiar al entregar. Solo un saldo pendiente, si lo hay, se paga con otros medios. El pago en línea MUST NOT sumarse al efectivo de la caja.
+
+#### Scenario: Entrega de un pedido pagado
+- **WHEN** se entrega un pedido pagado en línea por 69.20
+- **THEN** la venta tiene un pago `PAGO_EN_LINEA` de 69.20 con la referencia del cobro, y el efectivo de la caja no cambia
+
+### Requirement: Anulación de una venta pagada en línea
+Anular la venta de un pedido pagado en línea SHALL NOT reembolsar el cobro de forma automática. La respuesta MUST indicar que el cobro sigue aprobado y que el reembolso se hace aparte.
+
+#### Scenario: Anular sin reembolso automático
+- **WHEN** se anula la venta de un pedido pagado en línea
+- **THEN** el stock vuelve, el cobro sigue `APROBADO` y la respuesta avisa que falta el reembolso
+
+### Requirement: Devolución parcial de una venta
+Un usuario con `VENTAS:ANULAR` SHALL registrar la devolución de parte de una venta detallada no anulada: líneas, cantidades, motivo y almacén al que vuelve el stock. Las cantidades MUST NOT superar lo vendido menos lo ya devuelto (422 `CANTIDAD_EXCEDE_VENDIDO`). El monto devuelto de cada línea es su importe proporcional después de descuentos y cupón. La devolución MUST devolver el stock.
+
+#### Scenario: Cantidad mayor a lo vendido
+- **WHEN** se intenta devolver 3 polos de una venta de 3 polos que ya tuvo 1 devuelto
+- **THEN** el sistema responde 422 `CANTIDAD_EXCEDE_VENDIDO`
+
+### Requirement: Reembolso de una devolución
+La devolución SHALL reembolsar su monto. Si la venta tuvo pago a cuenta, primero se resta del saldo de su documento por cobrar; el resto se devuelve en efectivo, como egreso en la sesión de caja abierta del usuario.
+
+#### Scenario: Devolución en efectivo
+- **WHEN** un cajero con sesión abierta devuelve 1 de 3 polos de 35.00 de una venta pagada en efectivo
+- **THEN** el stock del polo sube en 1 y su sesión registra un egreso de 35.00 con referencia a la devolución
+
+#### Scenario: Devolución de una venta a cuenta
+- **WHEN** se devuelve 50.00 de una venta de 80.00 a cuenta cuyo documento no tiene cobros
+- **THEN** el saldo del documento por cobrar y el del cliente bajan en 50.00, y no hay egreso de caja
+
+### Requirement: Devoluciones en la venta y los reportes
+La venta SHALL conservar sus líneas y mostrar lo devuelto. Los reportes de ventas SHALL restar lo devuelto en la fecha de la devolución. Devolver todo lo que queda deja la venta `DEVUELTA`; anular una venta con devoluciones solo anula lo que queda.
+
+#### Scenario: Reporte del día de la devolución
+- **WHEN** el 2027-03-12 se devuelve 1 polo de 35.00 de una venta del 2027-03-10
+- **THEN** el resumen de ventas del 2027-03-12 resta 35.00 y la venta del 2027-03-10 muestra 1 polo devuelto

@@ -1,0 +1,147 @@
+# tienda/catalogo-productos Specification
+
+## Purpose
+Mantiene el catálogo de productos que la empresa compra, almacena y vende, con la información de identificación, clasificación, unidad, costo y precio base que usan inventario, almacenes y ventas.
+
+## Requirements
+
+### Requirement: Gestión de productos
+El sistema SHALL permitir crear, consultar, editar y desactivar productos con código interno único por empresa, nombre, descripción, categoría, unidad de medida, costo, precio base de venta, stock mínimo y estado activo.
+
+#### Scenario: Alta de producto
+- **WHEN** se crea el producto con código "MART-01", nombre "Martillo 16 oz", unidad UNIDAD, costo 18.00 y precio 25.00
+- **THEN** el producto queda disponible en el catálogo de la empresa
+
+#### Scenario: Código duplicado
+- **WHEN** se crea un producto con un código interno que ya existe en la empresa
+- **THEN** el sistema rechaza la operación con un error de conflicto
+
+#### Scenario: Desactivación con historial
+- **WHEN** se desactiva un producto que tiene movimientos registrados
+- **THEN** el producto deja de aparecer para nuevas ventas e ingresos pero su historial se conserva
+
+### Requirement: Códigos de barras
+Un producto SHALL poder tener uno o más códigos de barras, únicos dentro de la empresa, y el sistema SHALL permitir buscar un producto por cualquiera de ellos.
+
+#### Scenario: Búsqueda por código de barras
+- **WHEN** se busca el código de barras 7751234567890 asociado a un producto
+- **THEN** el sistema devuelve ese producto
+
+### Requirement: Categorías jerárquicas
+El sistema SHALL permitir organizar productos en categorías con subcategorías.
+
+#### Scenario: Filtro por categoría padre
+- **WHEN** se listan productos de la categoría "Herramientas" que tiene la subcategoría "Manuales"
+- **THEN** el resultado incluye los productos de "Herramientas" y de "Manuales"
+
+### Requirement: Unidades y presentaciones
+Un producto SHALL tener una unidad base y opcionalmente presentaciones con factor de conversión (por ejemplo caja de 12 unidades), y las cantidades de inventario MUST registrarse en la unidad base.
+
+#### Scenario: Ingreso por presentación
+- **WHEN** se registra el ingreso de 2 cajas de un producto cuya caja equivale a 12 unidades
+- **THEN** el stock aumenta en 24 unidades base
+
+### Requirement: Margen sobre costo
+El sistema SHALL calcular y mostrar el margen de cada producto a partir de su costo y precio base, y advertir cuando el precio base es menor que el costo.
+
+#### Scenario: Precio por debajo del costo
+- **WHEN** se guarda un producto con costo 18.00 y precio base 15.00
+- **THEN** el producto se guarda y la respuesta incluye una advertencia de margen negativo
+
+### Requirement: Búsqueda y paginación
+El sistema SHALL permitir buscar productos por texto en código o nombre, filtrar por categoría y estado, y devolver resultados paginados.
+
+#### Scenario: Búsqueda parcial
+- **WHEN** se busca "martil"
+- **THEN** el resultado incluye "Martillo 16 oz" y la respuesta indica el total de coincidencias
+
+### Requirement: Fotos de productos
+Un usuario con `INVENTARIO:EDITAR` SHALL subir fotos a un producto. Cada producto puede tener hasta 5 fotos, en JPEG, PNG o WebP, de hasta 2 MB y con lados de 200 a 4000 píxeles.
+
+El tipo MUST verificarse por el contenido del archivo y no por su nombre o extensión. Un archivo que no cumple MUST rechazarse con 400 en el campo `archivo`. Una sexta foto MUST rechazarse con 422 `LIMITE_FOTOS`.
+
+El usuario puede ordenar las fotos y eliminarlas. La primera es la principal.
+
+#### Scenario: Subir una foto
+- **WHEN** se sube una foto JPEG de 800×800 y 300 KB al producto "MART-01", que no tenía fotos
+- **THEN** la foto queda como principal del producto
+
+#### Scenario: Archivo disfrazado
+- **WHEN** se sube un archivo "foto.jpg" cuyo contenido es un PDF
+- **THEN** el sistema responde 400 en el campo `archivo`
+
+#### Scenario: Sexta foto
+- **WHEN** un producto ya tiene 5 fotos y se sube otra
+- **THEN** el sistema responde 422 `LIMITE_FOTOS`
+
+### Requirement: Acceso a las fotos de productos
+Un usuario con `INVENTARIO:VER` SHALL ver las fotos de cualquier producto de su empresa. La tienda web pública solo muestra las fotos de los productos publicados. Las fotos de una empresa MUST NOT ser accesibles desde otra.
+
+#### Scenario: Foto de un producto no publicado
+- **WHEN** un visitante pide en la tienda pública la foto de un producto que no está publicado
+- **THEN** el sistema responde 404
+
+### Requirement: Atributos de variantes
+Un usuario con INVENTARIO:EDITAR SHALL gestionar los atributos de variantes de la empresa, como TALLA o COLOR. Cada atributo tiene un código, un nombre y valores ordenados, cada uno con código, nombre y estado activo. El código de un atributo y el de un valor dentro de su atributo MUST ser únicos. Un valor en uso MUST NOT eliminarse, solo desactivarse. La empresa nueva SHALL empezar con TALLA (XS, S, M, L, XL, XXL) y COLOR (colores comunes).
+
+#### Scenario: Agregar una talla numérica
+- **WHEN** se agrega al atributo TALLA el valor "38" después de "XXL"
+- **THEN** el valor queda disponible para los modelos, en ese orden
+
+#### Scenario: Valor en uso
+- **WHEN** se intenta eliminar el color "Negro", que usa una variante
+- **THEN** el sistema responde 409 y ofrece desactivarlo
+
+### Requirement: Modelos de producto
+Un usuario con INVENTARIO:EDITAR SHALL crear un modelo con código único, nombre, descripción, categoría, unidad, precio y costo de referencia, y de 1 a 3 atributos de variante. Los atributos de un modelo MUST NOT cambiar mientras tenga variantes. Un modelo desactivado MUST desactivar sus variantes.
+
+#### Scenario: Modelo con talla y color
+- **WHEN** se crea el modelo "POLO-BAS" "Polo básico" de la categoría "Polos" a 40.00, con costo 22.00 y los atributos TALLA y COLOR
+- **THEN** el modelo queda creado sin variantes
+
+### Requirement: Generación de variantes
+El usuario SHALL elegir los valores de cada atributo del modelo, y el sistema SHALL crear un producto por cada combinación que todavía no exista. El código sugerido es el del modelo seguido de los códigos de los valores, por ejemplo `POLO-BAS-M-NEG`. El nombre es el del modelo seguido de los nombres de los valores. El precio y el costo son los del modelo. Un código que ya exista MUST informarse por combinación sin crear esa variante, y el resto de las combinaciones se crea igual.
+
+#### Scenario: Seis variantes
+- **WHEN** se generan las variantes del modelo "POLO-BAS" con las tallas S, M y L y los colores Negro y Blanco
+- **THEN** se crean 6 productos, entre ellos `POLO-BAS-M-NEG` "Polo básico M Negro" a 40.00
+
+#### Scenario: Agregar una talla después
+- **WHEN** el modelo ya tiene sus 6 variantes y se generan de nuevo con la talla XL agregada
+- **THEN** se crean solo las 2 combinaciones nuevas de XL
+
+### Requirement: Variantes como productos
+Cada variante SHALL ser un producto con todas sus capacidades: código, códigos de barras, presentaciones, costo, stock, kárdex, ventas y compras. Su categoría, unidad y descripción MUST ser las del modelo, y cambian cuando cambia el modelo. Su precio MUST ser el del modelo mientras no tenga un precio propio. Si lo tiene, cambiar el precio del modelo no lo toca. Dos variantes de un modelo MUST NOT tener la misma combinación de valores.
+
+#### Scenario: Precio propio de la talla grande
+- **WHEN** la variante XXL tiene precio propio 45.00 y el precio del modelo sube de 40.00 a 42.00
+- **THEN** las demás variantes pasan a 42.00 y la XXL sigue en 45.00
+
+#### Scenario: Venta de una variante
+- **WHEN** se vende un "Polo básico M Negro" en el mostrador
+- **THEN** baja el stock de esa variante y no el de las demás
+
+### Requirement: Búsqueda de variantes
+La búsqueda de productos SHALL encontrar una variante por el nombre o código de su modelo junto con los nombres de sus valores, en cualquier orden y sin distinguir tildes ni mayúsculas. SHALL filtrar por modelo. Cada resultado MUST indicar su modelo y sus atributos.
+
+#### Scenario: Búsqueda por modelo y atributos
+- **WHEN** se busca "polo basico negro m"
+- **THEN** el resultado incluye "Polo básico M Negro" con su modelo y sus atributos TALLA M y COLOR Negro
+
+### Requirement: Afectación al IGV del producto
+Cada producto SHALL tener su afectación al IGV: `GRAVADO`, `EXONERADO` o `INAFECTO`. Un producto nuevo es `GRAVADO` si no se indica otra, y los productos existentes MUST quedar `GRAVADO`. Las variantes de un modelo SHALL heredar la afectación del modelo, salvo que se cambie en la variante. El precio de venta del producto incluye el IGV cuando es gravado. Cambiar la afectación MUST NOT cambiar los comprobantes ya emitidos.
+
+#### Scenario: Arroz exonerado
+- **WHEN** se crea el producto "Arroz extra 1 kg" con afectación `EXONERADO` y precio 4.20
+- **THEN** sus comprobantes lo muestran como operación exonerada de 4.20, sin IGV
+
+#### Scenario: Productos existentes
+- **WHEN** se migra una empresa que ya tenía productos
+- **THEN** todos sus productos quedan `GRAVADO`
+
+### Requirement: Código SUNAT de las unidades
+Cada unidad de medida de la empresa SHALL tener su código de unidad de SUNAT (catálogo 03), por ejemplo `NIU` para unidades de bienes, `ZZ` para servicios, `KGM` para kilogramos o `LTR` para litros. Las unidades existentes MUST quedar con `NIU`, salvo las que se reconocen por su código o nombre, que toman el código que les corresponde. Un comprobante SHALL usar el código de la unidad de cada línea.
+
+#### Scenario: Venta por kilos
+- **WHEN** se vende 1.5 de un producto cuya unidad es "Kilogramo" con código `KGM`
+- **THEN** la línea del comprobante lleva la cantidad 1.5 con la unidad `KGM`
