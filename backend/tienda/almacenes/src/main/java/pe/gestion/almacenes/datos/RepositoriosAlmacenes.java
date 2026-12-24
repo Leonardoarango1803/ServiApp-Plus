@@ -1,0 +1,42 @@
+package pe.gestion.almacenes.datos;
+
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+
+public final class RepositoriosAlmacenes {
+
+    private RepositoriosAlmacenes() {}
+
+    public interface AlmacenRepositorio extends JpaRepository<Almacen, UUID> {
+        boolean existsByCodigo(String codigo);
+
+        @Query("select a from Almacen a where a.sedeId = ?1 and a.tipo = 'TIENDA' and a.activo = true")
+        Optional<Almacen> tiendaDeSede(UUID sedeId);
+
+        @Query("select a from Almacen a where a.tipo = 'TIENDA' and a.activo = true")
+        List<Almacen> tiendas();
+
+        List<Almacen> findAllByOrderByCodigoAsc();
+
+        List<Almacen> findBySedeIdAndActivoTrueOrderByCodigoAsc(UUID sedeId);
+
+        List<Almacen> findBySedeId(UUID sedeId);
+    }
+
+    public interface NivelUbicacionRepositorio extends JpaRepository<NivelUbicacion, Integer> {
+        List<NivelUbicacion> findAllByOrderByNivelAsc();
+    }
+
+    public interface UbicacionRepositorio extends JpaRepository<Ubicacion, UUID> {
+        boolean existsByAlmacenIdAndCodigoCompleto(UUID almacenId, String codigoCompleto);
+
+        List<Ubicacion> findByAlmacenIdOrderByCodigoCompletoAsc(UUID almacenId);
+
+        @Query("select max(u.nivel) from Ubicacion u")
+        Integer nivelMaximoUsado();
+    }
+}
