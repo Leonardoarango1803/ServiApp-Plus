@@ -111,6 +111,7 @@ public class ConfiguracionPersistencia {
         emf.setDataSource(dataSource);
         emf.setPackagesToScan(PAQUETES_CONTROL);
         emf.setJpaVendorAdapter(new HibernateJpaVendorAdapter());
+        emf.setJpaDialect(new DialectoJpa());
         emf.setJpaPropertyMap(propiedadesHibernate());
         return emf;
     }
@@ -138,6 +139,7 @@ public class ConfiguracionPersistencia {
         emf.setPersistenceUnitName("empresa");
         emf.setPackagesToScan(PAQUETES_EMPRESA);
         emf.setJpaVendorAdapter(new HibernateJpaVendorAdapter());
+        emf.setJpaDialect(new DialectoJpa());
         Map<String, Object> p = propiedadesHibernate();
         p.put(AvailableSettings.MULTI_TENANT_CONNECTION_PROVIDER, proveedor);
         p.put(AvailableSettings.MULTI_TENANT_IDENTIFIER_RESOLVER, resolutor);

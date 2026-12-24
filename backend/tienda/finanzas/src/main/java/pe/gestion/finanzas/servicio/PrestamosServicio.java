@@ -145,6 +145,9 @@ public class PrestamosServicio implements FinanciamientoCompras {
 
     public record ResultadoPago(PagoVista pago, PrestamoVista prestamo, boolean repetido) {}
 
+    /** Tasa máxima, TEA o TEM, en porcentaje. */
+    static final BigDecimal MAXIMA_TASA = BigDecimal.valueOf(1000);
+
     static final String COMPLETO = "COMPLETO";
     static final String PROPORCIONAL = "PROPORCIONAL";
     static final String SIN_INTERES = "SIN_INTERES";
@@ -228,8 +231,8 @@ public class PrestamosServicio implements FinanciamientoCompras {
     }
 
     private static BigDecimal tem(PrestamoDatos d) {
-        if (d.tasa() == null || d.tasa().signum() < 0) {
-            throw ErrorNegocio.validacion("tasa", "Indique la tasa en porcentaje");
+        if (d.tasa() == null || d.tasa().signum() < 0 || d.tasa().compareTo(MAXIMA_TASA) > 0) {
+            throw ErrorNegocio.validacion("tasa", "Indique la tasa en porcentaje, de 0 a 1000");
         }
         return CalculoPrestamos.tem(obligatorio(d.tasaTipo(), "tasaTipo", "Indique si la tasa es TEA o TEM"), d.tasa());
     }

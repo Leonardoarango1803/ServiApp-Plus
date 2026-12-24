@@ -206,6 +206,20 @@ class PreciosTest extends PruebaPrecios {
         assertThat(cambios).isEqualTo(1);
     }
 
+    /** Cambio maximo-numeros-en-solicitudes: porcentaje de un lote hasta 1000. */
+    @Test
+    void porcentajeMaximoDelLote() {
+        String polo = producto("POLO-L", 5, 10, null, null);
+        Respuesta exagerado = post_(PRECIOS + "/lotes/simulacion", e.token(), Map.of("productoIds", List.of(polo),
+                "modo", "PORCENTAJE", "porcentaje", 5000));
+        assertThat(exagerado.estado()).as(exagerado.cuerpo().toString()).isEqualTo(400);
+        assertThat(exagerado.cuerpo().path("errores").get(0).path("campo").asText()).isEqualTo("porcentaje");
+        JsonNode borde = exigir(post_(PRECIOS + "/lotes/simulacion", e.token(), Map.of("productoIds", List.of(polo),
+                "modo", "PORCENTAJE", "porcentaje", 1000)), 200);
+        assertThat(borde.path("productos").get(0).path("precioNuevo").decimalValue())
+                .isBetween(new java.math.BigDecimal("109"), new java.math.BigDecimal("111"));
+    }
+
     @Autowired
     pe.gestion.catalogo.CatalogoApi catalogo;
 }

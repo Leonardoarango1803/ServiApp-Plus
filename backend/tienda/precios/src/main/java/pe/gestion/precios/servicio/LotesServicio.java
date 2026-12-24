@@ -33,6 +33,8 @@ public class LotesServicio {
     public static final String SIN_CAMBIO = "SIN_CAMBIO";
     /** Productos del lote que se detallan en la auditoría; el resto queda en el historial de precios. */
     static final int MAX_PRODUCTOS_AUDITORIA = 200;
+    /** Porcentaje máximo de un cambio en lote: multiplica el precio por 11. */
+    static final BigDecimal MAXIMO_PORCENTAJE = BigDecimal.valueOf(1000);
 
     /** {@code sedeId}: cambia el precio de esa sede, partiendo del vigente en ella; vacío = precio base. */
     public record LoteDatos(UUID categoriaId, List<UUID> productoIds, String modo, BigDecimal porcentaje,
@@ -123,8 +125,10 @@ public class LotesServicio {
             throw ErrorNegocio.validacion("modo", "El modo debe ser PORCENTAJE o SUGERIDO");
         }
         if (PORCENTAJE.equals(d.modo()) && (d.porcentaje() == null || d.porcentaje().signum() == 0
-                || d.porcentaje().compareTo(BigDecimal.valueOf(-100)) <= 0)) {
-            throw ErrorNegocio.validacion("porcentaje", "El porcentaje debe ser distinto de 0 y mayor que -100");
+                || d.porcentaje().compareTo(BigDecimal.valueOf(-100)) <= 0
+                || d.porcentaje().compareTo(MAXIMO_PORCENTAJE) > 0)) {
+            throw ErrorNegocio.validacion("porcentaje",
+                    "El porcentaje debe ser distinto de 0, mayor que -100 y de hasta 1000");
         }
         if (d.desde() != null && d.desde().isBefore(hoy)) {
             throw ErrorNegocio.validacion("desde", "La fecha del cambio no puede ser anterior a hoy");

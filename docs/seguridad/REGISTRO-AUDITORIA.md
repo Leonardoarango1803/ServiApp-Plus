@@ -92,5 +92,6 @@ Seguimiento en [#8](https://github.com/Leonardoarango1803/ServiApp-Plus/issues/8
 | 2026-12-23 | `visor-3d-ubicaciones` | Sin hallazgos. Se reordenó una comprobación de sede por recomendación del revisor |
 | 2026-12-23 | `filtrar-almacenes-por-sede` ([#1](https://github.com/Leonardoarango1803/ServiApp-Plus/issues/1)) | Sin hallazgos. El revisor pide confirmar en el modelo de amenazas que un usuario limitado vea el total por sede de las otras sedes (decisión del dueño) |
 | 2026-12-23 | `revertir-finanzas-tras-devolucion` ([#2](https://github.com/Leonardoarango1803/ServiApp-Plus/issues/2)) | Sin hallazgos. Los topes de la reversión se calculan en el servidor desde los pagos guardados; ninguna solicitud los fija |
+| 2026-12-23 | `maximo-numeros-en-solicitudes` ([#3](https://github.com/Leonardoarango1803/ServiApp-Plus/issues/3)) | Sin hallazgos. Por una observación del revisor se corrigió que un parámetro ENTERO con rango y un valor sobre el tope común lanzara una excepción sin manejar; ahora responde 400 |
 
 Observación anotada por los revisores, anterior a estos cambios: las fuentes de los reportes personalizados no filtran por sede. **Abierto** ([#6](https://github.com/Leonardoarango1803/ServiApp-Plus/issues/6)).

@@ -528,4 +528,18 @@ class PrestamosTest extends PruebaFinanzas {
         assertThat(d(intereses.path("interesCobrado"))).isEqualByComparingTo("50");
         assertThat(intereses.path("prestamos")).hasSize(3);
     }
+
+    /** Cambio maximo-numeros-en-solicitudes: tasa de un préstamo hasta 1000. */
+    @Test
+    void tasaMaxima() {
+        Respuesta alta = post_(PRESTAMOS + "/simulacion", e.token(), mapa("capital", 10000,
+                "modalidad", "CUOTA_FIJA", "tasaTipo", "TEA", "tasa", 2000, "numeroCuotas", 12,
+                "primerVencimiento", dias(20)));
+        assertThat(alta.estado()).as(alta.cuerpo().toString()).isEqualTo(400);
+        assertThat(alta.cuerpo().path("errores").get(0).path("campo").asText()).isEqualTo("tasa");
+        JsonNode borde = exigir(post_(PRESTAMOS + "/simulacion", e.token(), mapa("capital", 10000,
+                "modalidad", "CUOTA_FIJA", "tasaTipo", "TEM", "tasa", 1000, "numeroCuotas", 12,
+                "primerVencimiento", dias(20))), 200);
+        assertThat(borde.path("cuotas")).hasSize(12);
+    }
 }

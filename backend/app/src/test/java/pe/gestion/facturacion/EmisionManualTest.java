@@ -178,7 +178,7 @@ class EmisionManualTest extends PruebaFacturacion {
                 new Caso(manual("BOLETA", null, null, List.of(lineaManual("descripcion", "Polo", "cantidad", 1,
                         "precio", new RawValue("1E-999999999")))), "lineas[0].precio"),
                 new Caso(manual("BOLETA", null, null, List.of(lineaManual("descripcion", "Polo", "cantidad",
-                        new BigDecimal("99999999999"), "precio", 100))), "lineas[0].precio"));
+                        new BigDecimal("9999999999"), "precio", 1000))), "lineas[0].precio"));
         for (Caso c : casos) {
             Respuesta r = post_(COMPROBANTES, e.token(), c.cuerpo());
             assertThat(r.estado()).as(c.campo() + " " + r.cuerpo()).isEqualTo(400);

@@ -26,13 +26,24 @@ class NumerosAcotadosTest {
 
     @Test
     void bordesDePrecisionYEscala() {
-        assertThat(NumerosAcotados.admite(new BigDecimal("1".repeat(30)))).isTrue();
-        assertThat(NumerosAcotados.admite(new BigDecimal("1".repeat(31)))).isFalse();
-        assertThat(NumerosAcotados.admite(new BigDecimal("1E+30"))).isTrue();
+        assertThat(NumerosAcotados.admite(new BigDecimal("0." + "1".repeat(30)))).isTrue();
+        assertThat(NumerosAcotados.admite(new BigDecimal("0." + "1".repeat(31)))).isFalse();
         assertThat(NumerosAcotados.admite(new BigDecimal("1E+31"))).isFalse();
         assertThat(NumerosAcotados.admite(new BigDecimal("1E-30"))).isTrue();
         assertThat(NumerosAcotados.admite(new BigDecimal("1E-31"))).isFalse();
         assertThat(NumerosAcotados.admite(null)).isTrue();
+    }
+
+    /** Cambio maximo-numeros-en-solicitudes: valor absoluto menor que 10 000 000 000. */
+    @Test
+    void topeDeValor() {
+        assertThat(NumerosAcotados.admite(new BigDecimal("9999999999.999"))).isTrue();
+        assertThat(NumerosAcotados.admite(new BigDecimal("-9999999999.999"))).isTrue();
+        assertThat(NumerosAcotados.admite(new BigDecimal("10000000000"))).isFalse();
+        assertThat(NumerosAcotados.admite(new BigDecimal("-1E+12"))).isFalse();
+        assertThat(NumerosAcotados.admite(new BigDecimal("1E+20"))).isFalse();
+        assertThat(NumerosAcotados.admite(new BigDecimal("1".repeat(30)))).isFalse();
+        assertThatThrownBy(() -> NumerosAcotados.leer("1E+15")).isInstanceOf(NumeroFueraDeLimite.class);
     }
 
     @Test
@@ -79,12 +90,13 @@ class NumerosAcotadosTest {
         assertThatThrownBy(() -> NumerosAcotados.leer("1E+999999999"))
                 .hasMessage(NumeroFueraDeLimite.MENSAJE)
                 .hasMessageNotContaining("999999999");
-        assertThat(NumeroFueraDeLimite.MENSAJE).isEqualTo("El número excede el límite de 30 dígitos o 30 decimales");
+        assertThat(NumeroFueraDeLimite.MENSAJE)
+                .isEqualTo("El número excede el límite de 30 dígitos o 30 decimales, o no es menor que 10000000000");
     }
 
     @Test
     void jacksonRechazaConLaRutaDelCampo() {
-        for (String valor : List.of("1E+999999999", "1E-999999999", "\"1E+999999999\"", "1" + "0".repeat(40))) {
+        for (String valor : List.of("1E+999999999", "1E-999999999", "\"1E+999999999\"", "1" + "0".repeat(40), "1E+20")) {
             String json = "{\"lineas\":[{\"precio\":" + valor + "}]}";
             assertThatThrownBy(() -> mapper.readValue(json, Cuerpo.class))
                     .as(valor)

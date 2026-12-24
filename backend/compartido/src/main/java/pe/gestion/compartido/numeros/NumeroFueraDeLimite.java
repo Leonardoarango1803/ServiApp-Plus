@@ -8,7 +8,7 @@ public class NumeroFueraDeLimite extends NumberFormatException {
 
     /** Texto fijo del error, para la respuesta y los errores de línea. */
     public static final String MENSAJE = "El número excede el límite de " + NumerosAcotados.MAXIMA_PRECISION
-            + " dígitos o " + NumerosAcotados.MAXIMA_ESCALA + " decimales";
+            + " dígitos o " + NumerosAcotados.MAXIMA_ESCALA + " decimales, o no es menor que 10000000000";
 
     public NumeroFueraDeLimite() {
         super(MENSAJE);

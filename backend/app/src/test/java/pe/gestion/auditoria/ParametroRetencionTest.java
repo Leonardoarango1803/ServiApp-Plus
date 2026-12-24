@@ -36,6 +36,8 @@ class ParametroRetencionTest extends PruebaIntegracion {
         assertThat(put_(URL, operador, Map.of("valor", "61")).estado()).isEqualTo(400);
         assertThat(put_(URL, operador, Map.of("valor", "2.5")).estado()).isEqualTo(400);
         assertThat(put_(URL, operador, Map.of("valor", "doce")).estado()).isEqualTo(400);
+        // Cambio maximo-numeros-en-solicitudes: un entero que pasa el tope común sigue siendo 400 por rango.
+        assertThat(put_(URL, operador, Map.of("valor", "20000000000")).estado()).isEqualTo(400);
         assertThat(valor()).isEqualTo("12");
         // Sin historial de los intentos rechazados.
         assertThat(filas(CONTROL, "SELECT 1 FROM plataforma.parametro_global_historial WHERE codigo = '" + CODIGO

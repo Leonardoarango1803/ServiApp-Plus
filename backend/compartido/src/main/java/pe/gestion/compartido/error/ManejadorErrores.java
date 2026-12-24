@@ -24,6 +24,7 @@ import org.springframework.web.servlet.resource.NoResourceFoundException;
 import com.fasterxml.jackson.databind.JsonMappingException;
 
 import pe.gestion.compartido.numeros.NumeroFueraDeLimite;
+import pe.gestion.compartido.persistencia.NumeroNoCabeEnColumna;
 import pe.gestion.compartido.red.FiltroIdSolicitud;
 
 /** Traduce errores a respuestas RFC 7807 (application/problem+json). */
@@ -158,9 +159,20 @@ public class ManejadorErrores {
                 .body(problema(HttpStatus.FORBIDDEN, "PERMISO_DENEGADO", "No tiene permiso para esta operación"));
     }
 
+    /** Un número que la base rechazó porque no cabe en su columna: 400 sin campo, porque la base no lo dice. */
+    @ExceptionHandler(NumeroNoCabeEnColumna.class)
+    public ResponseEntity<ProblemDetail> numeroNoCabe(NumeroNoCabeEnColumna e) {
+        log.debug("Número que no cabe en su columna", e);
+        return ResponseEntity.badRequest().body(problema(HttpStatus.BAD_REQUEST, "VALIDACION",
+                "Un número no cabe en el valor máximo permitido"));
+    }
+
     @ExceptionHandler(DataIntegrityViolationException.class)
     public ResponseEntity<ProblemDetail> integridad(DataIntegrityViolationException e) {
         log.debug("Violación de integridad", e);
+        if (NumeroNoCabeEnColumna.esDesborde(e)) {
+            return numeroNoCabe(new NumeroNoCabeEnColumna(e));
+        }
         return ResponseEntity.status(HttpStatus.CONFLICT)
                 .body(problema(HttpStatus.CONFLICT, "CONFLICTO", "El registro entra en conflicto con datos existentes"));
     }

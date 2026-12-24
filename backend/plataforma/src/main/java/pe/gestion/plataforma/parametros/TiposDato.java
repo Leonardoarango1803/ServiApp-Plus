@@ -57,7 +57,14 @@ final class TiposDato {
         if ((minimo == null && maximo == null) || !("ENTERO".equals(tipo) || "DECIMAL".equals(tipo))) {
             return;
         }
-        BigDecimal v = NumerosAcotados.leer(valor);
+        BigDecimal v;
+        try {
+            v = NumerosAcotados.leer(valor);
+        } catch (NumeroFueraDeLimite e) {
+            // Un ENTERO que Long admite pero que pasa el tope común queda, de todos modos, fuera del rango.
+            throw ErrorNegocio.validacion("valor", "El valor del parámetro " + codigo + " debe estar "
+                    + rango(minimo, maximo));
+        }
         if ((minimo != null && v.compareTo(minimo) < 0) || (maximo != null && v.compareTo(maximo) > 0)) {
             throw ErrorNegocio.validacion("valor", "El valor del parámetro " + codigo + " debe estar "
                     + rango(minimo, maximo));
