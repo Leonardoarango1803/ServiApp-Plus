@@ -1,0 +1,168 @@
+spring:
+  application:
+    name: gestion
+  jpa:
+    # El EntityManager de empresa no puede abrirse antes de conocer la empresa (multi-tenancy por BD).
+    open-in-view: false
+  jackson:
+    time-zone: America/Lima
+    default-property-inclusion: non_null
+  mvc:
+    problemdetails:
+      enabled: true
+  servlet:
+    multipart:
+      # Cada servicio valida su propio límite (fotos 2 MB, compras 5 MB); 11 MB admite los PDF de 10 MB de la mesa de
+      # ayuda.
+      max-file-size: 11MB
+      max-request-size: 12MB
+
+server:
+  port: ${PUERTO:8080}
+
+# Gestión (Actuator): sondas y métricas en un puerto propio que por defecto escucha solo en la máquina local. No publicar
+# este puerto fuera de la red interna. Solo se exponen health (sondas de vida y disponibilidad) y prometheus.
+management:
+  server:
+    port: ${PUERTO_GESTION:8081}
+    address: ${GESTION_DIRECCION:127.0.0.1}
+  endpoints:
+    access:
+      default: none
+    web:
+      # Sin la página de enlaces de /actuator: solo responden las sondas y las métricas.
+      discovery:
+        enabled: false
+      exposure:
+        include: health,prometheus
+  endpoint:
+    health:
+      access: read-only
+      probes:
+        enabled: true
+      group:
+        # Lista si la base de control responde y terminó la migración inicial de las empresas; las bases de empresa
+        # no cuentan, para que una empresa caída no saque de servicio a la instancia.
+        readiness:
+          include: readinessState,control
+    prometheus:
+      access: read-only
+  health:
+    # Ni las bases de empresa ni el SMTP deciden la salud de la instancia.
+    db:
+      enabled: false
+    mail:
+      enabled: false
+
+app:
+  # Proxies confiables (IP o CIDR, separados por comas): solo desde ellos se acepta X-Forwarded-For y X-Request-Id.
+  red:
+    proxies-confiables: ${PROXIES_CONFIABLES:}
+  # Tope de empresas distintas en las métricas por empresa (gestion.empresa.*).
+  observabilidad:
+    max-empresas: 500
+  bd:
+    url-plantilla: ${BD_URL_PLANTILLA:jdbc:postgresql://localhost:5432/{bd}}
+    usuario: ${BD_USUARIO:postgres}
+    clave: ${BD_CLAVE:}
+    base-control: ${BD_CONTROL:plataforma_control}
+    max-pool-por-empresa: 5
+    max-pools-abiertos: 200
+    inactividad-pool: 10m
+  jwt:
+    # Claves RSA en PEM (PKCS#8 / X.509). Si se dejan vacías se generan al arrancar (solo desarrollo).
+    clave-privada: ${JWT_CLAVE_PRIVADA:}
+    clave-publica: ${JWT_CLAVE_PUBLICA:}
+    duracion-acceso: 15m
+    duracion-renovacion: 7d
+  auth:
+    max-intentos: 5
+    bloqueo: 15m
+    solicitudes-por-minuto-ip: 30
+    invitaciones:
+      # Vigencia del enlace de invitación y página del frontend que lo recibe (se le añade ?token=...).
+      vigencia: 72h
+      url-aceptacion: ${INVITACIONES_URL_ACEPTACION:}
+  plataforma:
+    operador:
+      correo: ${OPERADOR_CORREO:}
+      clave: ${OPERADOR_CLAVE:}
+  aprovisionamiento:
+    programado: true
+    intervalo-ms: 5000
+    concurrencia-migraciones: 4
+    migrar-al-arrancar: true
+  # Resúmenes de avisos. El SMTP se configura con SPRING_MAIL_HOST, SPRING_MAIL_PORT, SPRING_MAIL_USERNAME y
+  # SPRING_MAIL_PASSWORD; WhatsApp Cloud API con las variables de abajo. Sin ellas, el canal queda sin configurar.
+  notificaciones:
+    programado: true
+    url-app: ${NOTIFICACIONES_URL_APP:}
+    correo:
+      remitente: ${NOTIFICACIONES_CORREO_REMITENTE:}
+    whatsapp:
+      url-base: ${WHATSAPP_URL_BASE:https://graph.facebook.com/v21.0}
+      token: ${WHATSAPP_TOKEN:}
+      phone-number-id: ${WHATSAPP_PHONE_NUMBER_ID:}
+      numero: ${WHATSAPP_NUMERO:}
+      plantilla: ${WHATSAPP_PLANTILLA:}
+  # Aplica cada 15 minutos los cambios de precio programados cuya fecha llegó.
+  precios:
+    programado: true
+  # Fotos de productos, logo y banners de la tienda web. Respaldar esta carpeta junto con las bases.
+  archivos:
+    dir: ${ARCHIVOS_DIR:${java.io.tmpdir}/gestion-archivos}
+  # Tienda web: captcha Turnstile, sal de la huella de IP, plantilla del aviso por WhatsApp y dirección pública.
+  tienda-web:
+    programado: true
+    turnstile-site-key: ${TURNSTILE_SITE_KEY:}
+    turnstile-secret: ${TURNSTILE_SECRET:}
+    sal: ${TIENDA_WEB_SAL:}
+    url-publica: ${TIENDA_WEB_URL_PUBLICA:}
+    plantilla-pedido: ${WHATSAPP_PLANTILLA_PEDIDO:}
+  # Pagos en línea: clave de cifrado de las credenciales de las pasarelas (32 bytes en base64; sin ella el módulo queda
+  # deshabilitado; respaldarla como secreto) y dirección pública de la API, base de las direcciones de notificación.
+  pagos:
+    programado: true
+    clave-cifrado: ${PAGOS_CLAVE_CIFRADO:}
+    url-publica: ${PAGOS_URL_PUBLICA:http://localhost:8080}
+    tiempo-espera-segundos: 10
+  # Mesa de ayuda: clave de cifrado de las credenciales de los canales (32 bytes en base64; sin ella no se pueden
+  # conectar canales; respaldarla como secreto), dirección pública de la API (base de los webhooks) y API de Meta.
+  mesa-ayuda:
+    programado: true
+    clave-cifrado: ${MESA_AYUDA_CLAVE_CIFRADO:}
+    url-publica: ${MESA_AYUDA_URL_PUBLICA:http://localhost:8080}
+    whatsapp:
+      url-base: https://graph.facebook.com/v21.0
+  # Facturación electrónica: clave de cifrado de las credenciales del proveedor OSE/PSE (32 bytes en base64; sin ella
+  # las rutas de la cuenta responden 503 y no se emite; respaldarla como secreto) y proceso programado de
+  # envíos, consultas y resumen diario.
+  facturacion:
+    programado: true
+    clave-cifrado: ${FACTURACION_CLAVE_CIFRADO:}
+  # Respaldos por empresa: clave AES-256 en base64 (obligatoria para respaldar), claves anteriores separadas por
+  # comas para leer respaldos viejos, y directorio propio (conviene otro volumen que la base de datos).
+  respaldos:
+    programado: true
+    clave-cifrado: ${RESPALDOS_CLAVE_CIFRADO:}
+    claves-anteriores: ${RESPALDOS_CLAVES_ANTERIORES:}
+    directorio: ${RESPALDOS_DIRECTORIO:${java.io.tmpdir}/gestion-respaldos}
+    # Hilos del ejecutor de la cola (respaldos, restauraciones, exportaciones); 1 a 8.
+    hilos: 1
+
+springdoc:
+  api-docs:
+    path: /v3/api-docs
+  swagger-ui:
+    path: /swagger-ui.html
+
+logging:
+  level:
+    org.flywaydb: warn
+  # Cada línea lleva el id de la solicitud, la empresa, el usuario y el acceso de soporte (vacíos fuera de una solicitud).
+  pattern:
+    level: "%5p [%X{solicitud:-}] emp=%X{empresa:-} usr=%X{usuario:-} acc=%X{acceso:-}"
+  # Vacío: texto legible. ecs, logstash o gelf: una línea JSON por evento, con los mismos campos del MDC.
+  structured:
+    format:
+      console: ${LOG_FORMATO:}
