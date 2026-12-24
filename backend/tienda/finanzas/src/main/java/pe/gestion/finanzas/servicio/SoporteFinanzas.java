@@ -1,0 +1,95 @@
+package pe.gestion.finanzas.servicio;
+
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.time.LocalDate;
+
+import pe.gestion.compartido.error.ErrorNegocio;
+import pe.gestion.compartido.seguridad.UsuarioActual;
+import pe.gestion.compartido.tiempo.Fechas;
+
+/** Validaciones y utilidades comunes de cuentas y préstamos. */
+final class SoporteFinanzas {
+
+    static final String CAJA = "CAJA";
+    static final String FONDO = "FONDO";
+    static final String CUENTA = "CUENTA";
+    static final String EXTERNO = "EXTERNO";
+
+    static final String VER = "FINANZAS:VER";
+    static final String OPERAR = "FINANZAS:OPERAR";
+    static final String GESTIONAR = "FINANZAS:GESTIONAR";
+
+    private SoporteFinanzas() {}
+
+    static BigDecimal dinero(BigDecimal v) {
+        return v == null ? null : v.setScale(2, RoundingMode.HALF_UP);
+    }
+
+    static BigDecimal cero(BigDecimal v) {
+        return v == null ? BigDecimal.ZERO : dinero(v);
+    }
+
+    static BigDecimal positivo(BigDecimal v, String campo) {
+        if (v == null || v.signum() <= 0) {
+            throw ErrorNegocio.validacion(campo, "El monto debe ser mayor que cero");
+        }
+        if (v.scale() > 2 && v.stripTrailingZeros().scale() > 2) {
+            throw ErrorNegocio.validacion(campo, "El monto admite como máximo dos decimales");
+        }
+        return dinero(v);
+    }
+
+    static BigDecimal noNegativo(BigDecimal v, String campo) {
+        if (v == null) {
+            return BigDecimal.ZERO.setScale(2);
+        }
+        if (v.signum() < 0) {
+            throw ErrorNegocio.validacion(campo, "El monto no puede ser negativo");
+        }
+        return dinero(v);
+    }
+
+    static String texto(String v) {
+        return v == null || v.isBlank() ? null : v.trim();
+    }
+
+    static String obligatorio(String v, String campo, String mensaje) {
+        String t = texto(v);
+        if (t == null) {
+            throw ErrorNegocio.validacion(campo, mensaje);
+        }
+        return t;
+    }
+
+    static String largo(String v, int max, String campo) {
+        if (v != null && v.length() > max) {
+            throw ErrorNegocio.validacion(campo, "Admite como máximo " + max + " caracteres");
+        }
+        return v;
+    }
+
+    /** Fecha de la operación: hoy si no se indica; nunca futura. */
+    static LocalDate fecha(LocalDate f, String campo) {
+        LocalDate hoy = Fechas.hoy();
+        LocalDate r = f == null ? hoy : f;
+        if (r.isAfter(hoy)) {
+            throw ErrorNegocio.validacion(campo, "La fecha no puede ser futura");
+        }
+        return r;
+    }
+
+    static void exigirPermiso(String permiso, String mensaje) {
+        if (!UsuarioActual.permisos().contains(permiso)) {
+            throw ErrorNegocio.accesoDenegado("PERMISO_REQUERIDO", mensaje);
+        }
+    }
+
+    static String clave(String clave) {
+        String c = texto(clave);
+        if (c != null && c.length() > 100) {
+            throw ErrorNegocio.validacion("Idempotency-Key", "La clave de idempotencia admite hasta 100 caracteres");
+        }
+        return c;
+    }
+}
