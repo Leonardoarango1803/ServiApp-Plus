@@ -1,0 +1,73 @@
+# Spec Delta
+
+## Purpose
+
+Guarda las simulaciones como escenarios para decidir con calma, lanzar la promoción simulada sin volver a escribirla y, cuando el período ya corrió, comparar lo que se esperaba con lo que realmente se vendió.
+
+## ADDED Requirements
+
+### Requirement: Escenarios guardados
+Un usuario con SIMULADORES:SIMULAR SHALL guardar una simulación de promoción o de precio como escenario con un nombre de hasta 120 caracteres. El escenario MUST guardar los datos de entrada, el resultado tal como se calculó, el usuario y la fecha. Consultarlo después no lo recalcula. Un usuario con SIMULADORES:VER SHALL listar y consultar los escenarios. SIMULADORES:SIMULAR SHALL eliminarlos.
+
+#### Scenario: Guardar una simulación
+- **WHEN** se guarda como "Polos 15 % Fiestas Patrias" la simulación del polo al 15 %
+- **THEN** el escenario queda con tipo PROMOCION, sus datos, su resultado (32 unidades y margen 384.00), el usuario y la fecha
+
+#### Scenario: Resultado congelado
+- **WHEN** después de guardar el escenario sube el costo del polo y se consulta el escenario
+- **THEN** el escenario muestra el mismo resultado que al guardarlo
+
+#### Scenario: Nombre vacío
+- **WHEN** se guarda un escenario sin nombre
+- **THEN** el sistema responde con un error de validación en nombre
+
+### Requirement: Promoción creada desde un escenario
+Un usuario con SIMULADORES:SIMULAR y PRECIOS:PROMOCIONES SHALL crear la promoción real a partir de un escenario de promoción, con los mismos datos y el nombre que indique. El escenario MUST quedar vinculado a esa promoción. Un escenario ya vinculado MUST rechazar otra creación con 409 `ESCENARIO_CON_PROMOCION`. Un escenario de precio MUST rechazarla con un error de validación.
+
+#### Scenario: Lanzar la promoción simulada
+- **WHEN** se crea la promoción desde el escenario "Polos 15 % Fiestas Patrias"
+- **THEN** existe la promoción de 15 % con el alcance y la vigencia del escenario, y el escenario muestra la promoción vinculada
+
+#### Scenario: Segunda creación
+- **WHEN** se vuelve a crear la promoción desde el mismo escenario
+- **THEN** el sistema responde 409 `ESCENARIO_CON_PROMOCION`
+
+#### Scenario: Sin permiso de promociones
+- **WHEN** un usuario con SIMULADORES:SIMULAR pero sin PRECIOS:PROMOCIONES crea la promoción desde un escenario
+- **THEN** el sistema responde 403
+
+### Requirement: Comparación de una promoción con lo real
+Un usuario con SIMULADORES:VER SHALL comparar un escenario de promoción con lo vendido desde su inicio hasta hoy o su fin. Lo real son las ventas detalladas no anuladas de sus productos y sedes en los días en que rige. Lo estimado se reduce a esos días. Por unidades, descuento, venta neta y margen MUST mostrar estimado, real y desviación porcentual. Antes del inicio MUST responder 422 `ESCENARIO_NO_INICIADO`.
+
+#### Scenario: A mitad de la campaña
+- **WHEN** el escenario estimó 32 polos en 10 días, ya pasaron 5 días de vigencia y se vendieron 18 polos
+- **THEN** la comparación muestra 16 unidades estimadas, 18 reales y desviación +12.50 %, y la marca como parcial
+
+#### Scenario: Escenario que no empezó
+- **WHEN** se compara un escenario cuya vigencia empieza mañana
+- **THEN** el sistema responde 422 `ESCENARIO_NO_INICIADO`
+
+#### Scenario: Venta anulada en la campaña
+- **WHEN** se anula una de las ventas del período del escenario
+- **THEN** la comparación deja de contarla
+
+### Requirement: Comparación de un cambio de precio con lo real
+Un escenario de precio con fecha de inicio SHALL compararse con lo vendido desde esa fecha hasta hoy: unidades y margen reales contra las unidades por día estimadas (período base por la variación esperada) por los días transcurridos. Sin fecha de inicio o antes de ella MUST responder 422 `ESCENARIO_NO_INICIADO`.
+
+#### Scenario: Diez días con el precio nuevo
+- **WHEN** el escenario estimó 2 unidades por día con variación de −10 %, pasaron 10 días desde su inicio y se vendieron 20 unidades
+- **THEN** la comparación muestra 18 unidades estimadas, 20 reales y desviación +11.11 %
+
+### Requirement: Exportación de escenarios
+Un usuario con SIMULADORES:VER SHALL descargar un escenario y su comparación en Excel (`.xlsx`) o CSV. El archivo MUST tener una fila de encabezado, una fila por producto y una fila de totales, con los montos como números. El CSV usa UTF-8 con BOM, coma como separador y punto decimal.
+
+#### Scenario: Descarga del escenario en Excel
+- **WHEN** se descarga en Excel un escenario de promoción con dos productos
+- **THEN** el libro tiene una hoja con el encabezado, dos filas de productos y la fila de totales
+
+### Requirement: Acceso a los escenarios
+Los escenarios SHALL requerir el módulo SIMULADORES activo y son de la empresa: todos sus usuarios con SIMULADORES:VER los ven. Sin el módulo o sin el permiso MUST responder 403.
+
+#### Scenario: Módulo inactivo
+- **WHEN** la empresa desactiva SIMULADORES y lista los escenarios
+- **THEN** el sistema responde 403
