@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="es" data-m="tarde">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Iniciar sesión · ServiApp Plus</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600&display=swap">
+<style>
+/* Cada momento del día trae su cielo y su suelo. El atardecer usa los colores del mediodía: solo baja el sol */
+@property --s1{syntax:"<color>";inherits:true;initial-value:#fff}@property --s2{syntax:"<color>";inherits:true;initial-value:#fff}@property --s3{syntax:"<color>";inherits:true;initial-value:#fff}
+@property --h1{syntax:"<color>";inherits:true;initial-value:#fff}@property --h2{syntax:"<color>";inherits:true;initial-value:#fff}@property --h3{syntax:"<color>";inherits:true;initial-value:#fff}
+@property --ground{syntax:"<color>";inherits:true;initial-value:#fff}@property --pool{syntax:"<color>";inherits:true;initial-value:#fff}@property --sun{syntax:"<color>";inherits:true;initial-value:#fff}
+[data-m]{color-scheme:light;--glass:rgba(255,255,255,.56);--edge:rgba(255,255,255,.85);--on:#fff;--hot:#a83512}
+[data-m=manana]{--ink:#12271f;--mute:#465950;--pri:#1f6847;--s1:#a9d5ee;--s2:#d9ecec;--s3:#fdeccf;--h1:#b4d5bd;--h2:#8bbb9c;--h3:#5f9b7c;--sun:#ffe08a;--ground:#e4f0e4;--pool:#cfe6d3;--off:#4d8569;--off2:#3f745a;--solid:rgba(250,253,250,.95);--soft:rgba(20,50,38,.08);--sh:0 1px 1px rgba(20,50,38,.04),0 18px 44px rgba(20,50,38,.13)}
+[data-m=tarde],[data-m=atardecer]{--ink:#10243b;--mute:#44576d;--pri:#1d4f9a;--s1:#7fc0ec;--s2:#bfe2f6;--s3:#eef8fc;--h1:#aed3e8;--h2:#7fb1d3;--h3:#4f8ab6;--sun:#fff3bd;--ground:#e6f0f7;--pool:#cbe1f0;--off:#3f77a2;--off2:#33658c;--solid:rgba(250,252,254,.95);--soft:rgba(16,36,59,.08);--sh:0 1px 1px rgba(16,36,59,.04),0 18px 44px rgba(16,36,59,.14)}
+[data-m=atardecer]{--sun:#ffdf94}
+[data-m=noche]{color-scheme:dark;--ink:#fff;--mute:#bcc6ea;--pri:#b7c4ff;--on:#111a45;--hot:#ffb09a;--glass:rgba(255,255,255,.1);--edge:rgba(255,255,255,.2);--soft:rgba(255,255,255,.12);--s1:#080d2b;--s2:#1a2560;--s3:#3c4b9a;--h1:#2b3878;--h2:#1f2a61;--h3:#151e4a;--sun:#f3f0dc;--ground:#0c1230;--pool:#1e2a62;--off:#1f2a5c;--off2:#18224e;--solid:rgba(26,35,80,.97);--sh:0 1px 1px rgba(0,0,0,.1),0 20px 50px rgba(5,5,25,.36)}
+@property --r{syntax:"<length>";inherits:false;initial-value:0px}
+[data-m]{--c1:#1d5a40;--c2:#0a2419}[data-m=tarde],[data-m=atardecer]{--c1:#1f56a3;--c2:#0a2149}[data-m=noche]{--c1:#27357f;--c2:#070b26}
+:root{transition:--s1 1.2s,--s2 1.2s,--s3 1.2s,--h1 1.2s,--h2 1.2s,--h3 1.2s,--ground 1.2s,--pool 1.2s,--sun 1.2s}
+
+*{box-sizing:border-box;min-width:0}
+body{margin:0;min-height:100vh;background:var(--ground);color:var(--ink);font:400 16px/1.5 Figtree,"Segoe UI",system-ui,sans-serif;overflow-x:clip}
+h1,h2,p{margin:0}h2{font-size:17px;font-weight:600}
+button,select,input{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none;text-align:start;padding:0}
+:focus-visible{outline:3px solid var(--pri);outline-offset:2px}
+.i{width:22px;height:22px;flex:none;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.mute{color:var(--mute)}.sm{font-size:14px}.hot{color:var(--hot)}.num{font-variant-numeric:tabular-nums}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.glass{background:var(--glass);backdrop-filter:blur(26px) saturate(1.5);-webkit-backdrop-filter:blur(26px) saturate(1.5);border:1px solid var(--edge);box-shadow:var(--sh)}
+
+/* Escena */
+.scene{position:absolute;inset:0 0 auto;height:590px;overflow:hidden;background:linear-gradient(var(--s1),var(--s2) 55%,var(--s3))}
+.scene>svg{position:absolute;left:-2%;width:104%;bottom:0;transition:transform .5s ease-out}
+.far{height:62%;transform:translate(calc(var(--x,0)*6px),calc(var(--y,0)*3px))}
+.near{height:52%;transform:translateX(calc(var(--x,0)*13px))}
+.scene>.street{left:auto;right:4.5vw;width:min(46vw,720px);bottom:178px;transform:translateX(calc(var(--x,0)*22px))}
+.scene::after{content:"";position:absolute;inset:auto 0 0;height:90px;background:linear-gradient(transparent,var(--ground))}
+.pool{position:absolute;inset:560px 0 0;background:radial-gradient(circle at 22% 30%,var(--pool),transparent 42%),radial-gradient(circle at 82% 62%,var(--pool),transparent 40%);pointer-events:none}
+.stars{opacity:0;transition:opacity 1.2s}:root[data-m=noche] .stars{opacity:1}
+/* El sol recorre el cielo: sube, llega arriba y baja detrás de los locales */
+.sun{position:absolute;left:0;top:0;width:58px;height:58px;border-radius:50%;background:var(--sun);transform:translate(56vw,236px);transition:transform 1.8s cubic-bezier(.4,0,.2,1)}
+:root[data-m=tarde] .sun{transform:translate(74vw,104px)}:root[data-m=atardecer] .sun{transform:translate(80vw,262px) scale(1.7)}:root[data-m=noche] .sun{transform:translate(88vw,112px)}
+.shop *{transition:fill .5s,opacity .5s}
+
+.ln{display:inline-flex;align-items:center;gap:9px;min-height:50px;padding:0 18px;border-radius:99px;font-weight:600;box-shadow:inset 0 0 0 1.5px var(--soft)}.ln:hover{background:var(--soft)}
+.go{display:inline-flex;align-items:center;gap:9px;min-height:50px;padding:0 22px;border-radius:99px;background:var(--pri);color:var(--on);font-weight:600;white-space:nowrap}
+
+/* Controles del prototipo: no son parte del producto */
+.demo{position:fixed;z-index:8;left:50%;bottom:10px;translate:-50% 0;font-size:14px}
+.demo summary{list-style:none;cursor:pointer;min-height:36px;padding:6px 16px;border-radius:99px;background:var(--ink);color:var(--ground);font-weight:600;width:max-content;margin:auto}.demo summary::-webkit-details-marker{display:none}
+.demo form{position:absolute;bottom:46px;left:50%;translate:-50% 0;width:330px;border-radius:26px;padding:16px;background:var(--solid);display:grid;gap:10px;margin:0}
+.demo label{display:grid;grid-template-columns:92px 1fr;align-items:center;gap:8px}
+.demo select,.demo input,.demo form button{min-height:44px;width:100%;border:0;border-radius:14px;background:var(--soft);padding:0 12px;font-weight:500}
+.demo input[type=file]{padding:9px 10px;font-size:13px}.demo form button{text-align:center;font-weight:600}
+.demo option{color:#10243b;background:#fff}
+
+.phone{display:grid;place-items:center;min-height:100vh;padding:84px 16px 20px;background:linear-gradient(var(--s1),var(--s3))}
+.phone div{width:min(414px,100%);height:min(868px,calc(100vh - 104px));background:#0a0d18;border-radius:54px;padding:11px;box-shadow:0 40px 90px rgba(5,8,30,.4)}
+.phone iframe{width:100%;height:100%;border:0;border-radius:43px;display:block}
+.in{scrollbar-width:none}[hidden]{display:none!important}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+@media(prefers-reduced-transparency:reduce){.glass{background:var(--solid);backdrop-filter:none}}
+
+/* Inicio de sesión: el paisaje ocupa todo y la hoja líquida lleva el formulario */
+body{background:var(--h3)}
+#all{position:relative;min-height:100vh;min-height:100dvh;overflow:clip}
+.scene{height:100%;inset:0}.scene::after{display:none}
+.scene>.near{height:46%}.scene>.far{height:58%}
+.scene>.street{width:min(46vw,760px);right:4vw;bottom:19%;overflow:visible;transform:none;transition:transform 1.15s cubic-bezier(.5,0,.2,1)}
+.der .scene>.street{transform:translateX(calc(-92vw + 100%))}
+.hoja,.agua{position:absolute;inset:0;pointer-events:none}
+.hoja{background:var(--op);--op:#f6fafd}[data-m=manana] .hoja{--op:#f5faf6}[data-m=noche] .hoja{--op:#1a2350}.agua{background:var(--glass)}
+.lado{position:relative;width:var(--w);min-height:100vh;min-height:100dvh;display:grid;align-content:center;padding:34px 74px 70px 6vw}
+.der .lado{margin-inline-start:auto;padding:34px 6vw 70px 74px}
+.lado>*{width:100%;max-width:400px;justify-self:center}
+.lm{display:flex;align-items:center;gap:12px;font-size:20px;font-weight:600;letter-spacing:-.015em;margin-bottom:44px}.lm svg{width:46px;height:46px;flex:none}
+.v h1{font-size:clamp(34px,3.2vw,44px);font-weight:500;letter-spacing:-.035em;line-height:1.08;outline:0}.v h1+p{margin-top:10px;color:var(--mute)}
+.f{display:grid;gap:16px;margin-top:26px}
+.campo{display:grid;gap:6px;font-weight:500}.campo input{border:0;background:var(--soft);min-height:54px;border-radius:18px;padding:0 18px;width:100%;font-weight:400}
+.campo input[aria-invalid=true]{box-shadow:inset 0 0 0 2px var(--hot)}
+.cl{position:relative;display:block}.cl input{padding-inline-end:92px}.cl button{position:absolute;right:5px;top:5px;min-height:44px;padding:0 14px;border-radius:14px;font-weight:600;font-size:15px}.cl button:hover{background:var(--soft)}
+.v small{font-size:14px;font-weight:400;color:var(--mute)}
+.f .go,.f .ln{min-height:54px;justify-content:center;width:100%}.go:disabled{opacity:.7;cursor:default}.ln:disabled{color:var(--mute);cursor:default;background:none}
+.lk{min-height:44px;font-weight:500;text-decoration:underline;text-underline-offset:4px;justify-self:start}
+.err{color:var(--hot);font-weight:500}.err:empty{display:none}
+.nota{border-radius:18px;background:var(--soft);padding:13px 17px;margin-top:20px}
+.em{display:grid;gap:9px;margin-top:24px}.em>button{display:flex;align-items:center;gap:14px;width:100%;min-height:74px;border-radius:24px;padding:10px 16px 10px 12px;background:var(--soft);transition:transform .15s}
+.em>button:not(:disabled):hover{transform:translateX(4px);box-shadow:inset 0 0 0 1.6px var(--pri)}.em b{font-weight:600;display:block}.em>button>span:nth-child(2){flex:1;line-height:1.35}.em>button:disabled{cursor:default;color:var(--mute)}.em>button:disabled .lo{filter:grayscale(1);opacity:.6}
+.lo{width:50px;height:50px;border-radius:16px;overflow:hidden;flex:none;display:grid;place-items:center;font-weight:600}.lo svg{width:100%;height:100%;display:block}
+
+/* Código: seis casillas que se vuelven pétalos mientras se comprueba */
+.cod{position:relative;height:178px;margin-top:4px}
+.cod input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:text;font-size:16px;border:0}
+.cod i{position:absolute;left:50%;top:50%;width:52px;height:64px;margin:-32px 0 0 -26px;border-radius:17px;background:var(--soft);display:grid;place-items:center;font-style:normal;font-size:26px;font-weight:600;pointer-events:none;transform:translateX(calc((var(--n) - 2.5)*62px));transition:transform .55s cubic-bezier(.5,0,.2,1.15),border-radius .4s,background .4s,width .4s,color .2s,opacity .3s}
+.cod input:focus~i.ya{box-shadow:inset 0 0 0 2.5px var(--pri)}
+.cod.gira i{transform:rotate(calc(var(--n)*60deg)) translateY(-52px) scale(.68,.62);border-radius:50%;background:var(--k);color:transparent}
+.cod.gira .ped{animation:gira 1.5s linear infinite}.ped{position:absolute;inset:0;pointer-events:none}
+.cod.bien i{transform:scale(.2);opacity:0}.cod .si{position:absolute;left:50%;top:50%;width:92px;height:92px;margin:-46px;border-radius:50%;background:var(--pri);color:var(--on);display:grid;place-items:center;transform:scale(0);transition:transform .45s cubic-bezier(.2,1.5,.4,1) .15s;pointer-events:none}.cod.bien .si{transform:none}.cod .si .i{width:46px;height:46px}
+.cod.mal .ped{animation:no .4s}
+@keyframes gira{to{transform:rotate(1turn)}}@keyframes no{25%{transform:translateX(-9px)}50%{transform:translateX(7px)}75%{transform:translateX(-4px)}}
+.sobre{width:92px;height:70px;margin-bottom:22px;overflow:visible;display:block}.sobre .c{fill:var(--pri)}.sobre .t{fill:none;stroke:var(--on);stroke-width:3.5;stroke-linecap:round;stroke-linejoin:round}
+.pro{border:1.6px dashed var(--mute);border-radius:18px;padding:6px 16px;min-height:48px;font-size:14px;font-weight:600;width:100%;text-align:center;margin-top:26px}
+.cierra{position:fixed;inset:0;z-index:20;background:radial-gradient(circle at 50% 46%,var(--c1),var(--c2) 62%)}
+.demo{left:auto;right:16px;translate:none}.demo form{left:auto;right:0;translate:none}.der .demo{right:auto;left:16px}.der .demo form{right:auto;left:0}
+.demo label{grid-template-columns:86px 1fr}
+
+@media(max-width:860px){
+.scene{height:var(--t2,330px);inset:0 0 auto}.scene>.street,.der .scene>.street{width:88%;max-width:420px;right:50%;transform:translateX(50%);bottom:74px}
+.scene>.near{height:52%}.lado,.der .lado{width:100%;margin:0;padding:calc(var(--t) + 34px) 24px 40px;align-content:start}
+.lm{position:absolute;top:20px;left:0;right:0;justify-content:center;margin:0;max-width:none;color:var(--ink)}.lm svg{width:36px;height:36px}
+.v h1{font-size:33px}.sun{scale:.7}
+.cod i{transform:translateX(calc((var(--n) - 2.5)*51px));width:45px;margin-left:-22px}
+.demo,.der .demo{position:relative;right:auto;left:auto;bottom:auto;padding:0 24px 18px;background:var(--op,transparent)}
+}
+@media(prefers-reduced-motion:reduce){.cod.gira .ped,.cod.mal .ped{animation:none}}
+</style>
+</head>
+<body>
+<div class="phone" id="phone" hidden><div></div></div>
+<div id="all">
+  <div class="scene" aria-hidden="true">
+    <svg class="far" viewBox="0 0 1440 340" preserveAspectRatio="none"><g class="stars" fill="#fff" id="stars"></g><path d="M0 150C170 70 300 90 450 150S760 40 960 110s330 30 480-20v250H0z" fill="var(--h1)"/></svg>
+    <svg class="near" viewBox="0 0 1440 260" preserveAspectRatio="none"><path d="M0 90C220 10 420 40 640 100s500-70 800-20v180H0z" fill="var(--h2)"/><path d="M0 170c300-70 560-50 820-20s420 0 620-40v150H0z" fill="var(--h3)"/></svg>
+    <div class="sun"></div><svg class="street" viewBox="0 0 640 250" id="street"></svg>
+  </div>
+  <div class="agua" id="agua"></div><div class="hoja" id="hoja"></div>
+  <main class="lado" id="lado"><div class="lm" id="lm"></div><section class="v" id="v"></section></main>
+</div>
+<details class="demo" id="demo"><summary>Prototipo</summary><form class="glass" onsubmit="return false">
+<label>Al entrar<select id="caso"><option value="varias">Varias empresas</option><option value="una">Una sola empresa</option><option value="equipo">Equipo de ServiApp Plus</option><option value="temporal">Clave temporal</option><option value="vencida">Clave temporal vencida</option><option value="mala">Contraseña equivocada</option></select></label>
+<label>Al recuperar<select id="correo2"><option value="ok">El enlace sirve</option><option value="venc">El enlace venció</option><option value="sin">No hay correo saliente</option></select></label>
+<label>Código<select id="cod2"><option value="no">Sin código</option><option value="si">Pedir código</option></select></label>
+<label>Hora<select id="hora"><option value="">La de este equipo</option><option value="manana">Mañana</option><option value="tarde">Mediodía</option><option value="atardecer">Atardecer</option><option value="noche">Noche</option></select></label>
+<button type="button" id="b-fin">Ver sesión terminada</button><button type="button" id="b-acc">Ver enlace de primer acceso</button><button type="button" id="marco">Ver en celular</button></form></details>
+
+<script>
+{
+const $=s=>document.querySelector(s),root=document.documentElement,qs=new URLSearchParams(location.search),dentro=qs.has('dentro');
+const quieto=matchMedia('(prefers-reduced-motion:reduce)').matches,movil=()=>innerWidth<=860,w=ms=>new Promise(r=>setTimeout(r,ms));
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const SA=(f='#1d4f9a',b='#fff')=>`<svg viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="12" fill="${f}"/><path d="M14 17l4-8M26 17l-4-8" stroke="#ff7d57" stroke-width="3" stroke-linecap="round"/><path d="M9 17h22l-2.400 13.200a2 2 0 0 1-2 1.800H13.400a2 2 0 0 1-2-1.800z" fill="${b}"/><path d="M20 20.500v8M16 24.500h8" stroke="${f}" stroke-width="2.600" stroke-linecap="round"/></svg>`;
+const L=[[8,92,'#e8684a'],[112,122,'#f2b544'],[216,80,'#4fa883'],[320,136,'#5b8fe0'],[424,98,'#e27c98'],[528,116,'#9a83dc']];
+const I=d=>`<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`,PREV='M14 6l-6 6 6 6',SI='M5 12.500l4.500 4.500L19 7.500',SIG='M10 6l6 6-6 6';
+const LG={julio:'<rect width="120" height="120" fill="#fff3df"/><path d="M28 50h64l-7 41a7 7 0 0 1-7 6H42a7 7 0 0 1-7-6z" fill="#e8684a"/><circle cx="45" cy="42" r="12" fill="#f2b544"/><circle cx="74" cy="42" r="12" fill="#f2b544"/><circle cx="60" cy="36" r="14" fill="#f7c968"/>',carmela:'<rect width="120" height="120" fill="#5c2346"/><path d="M60 46c0-6 9-6 9-14a9 9 0 0 0-18 0M60 46L22 78h76z" fill="none" stroke="#ffd9e6" stroke-width="7" stroke-linejoin="round" stroke-linecap="round"/>'};
+const INI='../01-inicio-y-menu/index.html',GES='../02-gestion-de-empresas/index.html';
+/* Nombre, logo, plan del ejemplo, estado que se muestra y si se puede entrar. Suspendida o vencida entra en modo consulta */
+const EM=[['Mercado Don Julio','julio','pago','',1],['Moda Carmela','','sinlogo','',1],['Boutique Alma','','sinlogo','Suspendida: solo puedes consultar',1],['Tienda Kusi','','sinlogo','Estamos preparándola',0]];
+const casa=i=>INI+'?plan='+EM[i][2]+'&emp='+encodeURIComponent(EM[i][0]);
+
+/* Lo escrito vive solo mientras la página está abierta: la contraseña nunca se guarda */
+const st={correo:'',aviso:'',fallos:0,temp:'',hasta:0};
+const correoOk=c=>/^\S+@\S+\.\S+$/.test(c);
+const campoCorreo=()=>`<label class="campo">Correo<input type="email" name="correo" autocomplete="username" inputmode="email" maxlength="200" value="${esc(st.correo)}"></label>`;
+const clave=(n,t,ac,x='')=>`<div class="campo"><label for="${n}">${t}</label><span class="cl"><input id="${n}" type="password" name="${n}" autocomplete="${ac}"><button type="button" data-ver aria-label="Mostrar la contraseña">Ver</button></span>${x}</div>`;
+const dosClaves=clave('a','Contraseña nueva','new-password','<small>8 caracteres o más.</small>')+clave('b','Repite la contraseña','new-password');
+const err='<p class="err" id="err" role="alert"></p>',volver='<button type="button" class="lk" data-ir="entrar">Volver a iniciar sesión</button>';
+const sobre='<svg class="sobre" viewBox="0 0 92 70" aria-hidden="true"><rect class="c" width="92" height="70" rx="15"/><path class="t" id="tapa" d="M14 18l28 23a6 6 0 0 0 8 0l28-23"/></svg>';
+
+/* lado 0: hoja a la izquierda. lado 1: a la derecha. luces: locales abiertos */
+const V={
+entrar:{t:'Iniciar sesión',lado:0,luces:2,h:()=>`<h1 tabindex="-1">Iniciar sesión</h1>${st.aviso?`<p class="nota" role="status">${st.aviso}</p>`:''}<form class="f" novalidate>${campoCorreo()}${clave('clave','Contraseña','current-password')}${err}<button class="go">Entrar</button><button type="button" class="lk" data-ir="recuperar">Olvidé mi contraseña</button></form>`,
+async al(f){const c=st.correo=f.correo.value.trim(),p=f.clave.value;if(!correoOk(c))return['correo','Escribe un correo válido'];if(!p)return['clave','Escribe tu contraseña'];await espera(f,'Entrando');const k=$('#caso').value;
+if(k=='mala'){st.fallos++;f.clave.value='';return['clave',st.fallos<5?'El correo o la contraseña no coinciden.':'El correo o la contraseña no coinciden. Tras varios intentos, espera 15 minutos o crea otra contraseña.']}
+if(k=='vencida')return['','Tu clave temporal venció. Elige “Olvidé mi contraseña” para recibir un enlace, o pide otro acceso a ServiApp Plus.'];
+st.fallos=0;st.aviso='';if(k=='temporal'){st.temp=p;return ir('crear')}sigue(f)}},
+codigo:{t:'Código de verificación',lado:0,luces:3,h:()=>`<h1 tabindex="-1">Escribe tu código</h1><p>Enviamos 6 números a ${esc(oculto(st.correo))}. Vence en 10 minutos.</p><form class="f" novalidate><div class="cod" id="cod"><input name="cod" inputmode="numeric" autocomplete="one-time-code" maxlength="6" aria-label="Código de 6 números"><div class="ped">${L.map((x,i)=>`<i style="--n:${i};--k:${x[2]}"></i>`).join('')}</div><span class="si">${I(SI)}</span></div>${err}<button type="button" class="ln" id="otra">Enviar otro código</button>${volver}</form><button class="pro" data-pro="codigo">Prototipo: escribir un código correcto</button>`},
+empresa:{t:'Elegir empresa',lado:0,luces:4,h:()=>`<h1 tabindex="-1">Elige tu empresa</h1><div class="em">${EM.map(([n,l,p,x,on],i)=>`<button data-emp="${i}" ${on?'':'disabled'}><span class="lo" style="background:var(--soft)">${l?`<svg viewBox="0 0 120 120" aria-hidden="true">${LG[l]}</svg>`:n.split(' ').map(y=>y[0]).join('').slice(0,2)}</span><span><b>${n}</b>${x?`<span class="sm mute">${x}</span>`:''}</span>${on?I(SIG):''}</button>`).join('')}</div><div class="f"><button class="lk" data-ir="entrar">Salir</button></div>`},
+crear:{t:'Crear contraseña',lado:0,luces:3,h:()=>`<h1 tabindex="-1">Crea tu contraseña</h1><p>Entraste con una clave temporal. Desde ahora usarás la que elijas aquí.</p><form class="f" novalidate>${dosClaves}${err}<button class="go">Guardar y entrar</button></form>`,
+async al(f){const e=valida(f);if(e)return e;await espera(f,'Guardando');st.temp='';sigue(f)}},
+recuperar:{t:'Recuperar contraseña',lado:1,luces:1,h:()=>`<h1 tabindex="-1">Recupera tu contraseña</h1><p>Te enviaremos un enlace para crear otra. Vence en 1 hora.</p><form class="f" novalidate>${campoCorreo()}${err}<button class="go">Enviar enlace</button>${volver}</form>`,
+async al(f){const c=st.correo=f.correo.value.trim();if(!correoOk(c))return['correo','Escribe un correo válido'];await espera(f,'Enviando');if($('#correo2').value=='sin')return['','Ahora no podemos enviar correos. Escribe a ServiApp Plus para recuperar tu acceso.'];st.hasta=Date.now()+6e4;ir('enviado')}},
+enviado:{t:'Revisa tu correo',lado:1,luces:2,h:()=>`${sobre}<h1 tabindex="-1">Revisa tu correo</h1><p>Si <b style="font-weight:600;overflow-wrap:anywhere">${esc(st.correo||'ese correo')}</b> tiene una cuenta, recibirá un enlace en unos minutos. Mira también en correo no deseado.</p><div class="f"><button class="ln" id="otra">Enviar otra vez</button><button class="lk" data-ir="recuperar">Usar otro correo</button>${volver}</div><button class="pro" data-pro="enlace">Prototipo: abrir el enlace del correo</button>`},
+nueva:{t:'Contraseña nueva',lado:1,luces:3,h:()=>`<h1 tabindex="-1">Crea una contraseña nueva</h1><p>Al guardarla se cerrarán las sesiones que tengas abiertas.</p><form class="f" novalidate>${dosClaves}${err}<button class="go">Guardar contraseña</button></form>`,al:guarda},
+acceso:{t:'Crear contraseña',lado:1,luces:3,h:()=>`<h1 tabindex="-1">Crea tu contraseña</h1><p>Con ella y tu correo entrarás a ServiApp Plus.</p><form class="f" novalidate>${dosClaves}${err}<button class="go">Guardar contraseña</button></form>`,al:guarda},
+caducado:{t:'Enlace vencido',lado:1,luces:0,h:()=>`<h1 tabindex="-1">Este enlace ya no sirve</h1><p>Venció o ya se usó. Pide otro para continuar.</p><div class="f"><button class="go" data-ir="recuperar">Pedir otro enlace</button>${volver}</div>`}};
+
+const oculto=c=>c?c.replace(/^(.{2})[^@]*/,'$1•••'):'tu correo';
+const valida=f=>{const a=f.a.value;return a.length<8?['a','Usa 8 caracteres o más']:a===st.temp?['a','Elige una distinta de tu clave temporal']:a!=f.b.value?['b','Las contraseñas no son iguales']:null};
+async function guarda(f){const e=valida(f);if(e)return e;await espera(f,'Guardando');st.aviso='Contraseña guardada. Inicia sesión con ella.';st.fallos=0;if($('#caso').value!='varias')$('#caso').value='varias';ir('entrar')}
+const espera=(f,t)=>{const b=f.querySelector('.go');b.dataset.t=b.textContent;b.textContent=t+'…';b.disabled=true;return w(650)};
+const sigue=f=>$('#cod2').value=='si'&&!st.verificado?ir('codigo'):destino(f);
+const destino=()=>{const k=$('#caso').value;k=='varias'?ir('empresa'):sale(k=='equipo'?GES:casa(0))};
+
+/* Al entrar se abren los seis locales y el color de la carga cubre la pantalla */
+const sale=async(u,o)=>{calle(6);const r=(o||document.activeElement).getBoundingClientRect(),x=r.width?r.left+r.width/2:innerWidth/2,y=r.width?r.top+r.height/2:innerHeight/2;$('#all').inert=true;if(!quieto)await w(420);const c=document.createElement('div');c.className='cierra';document.body.append(c);
+if(!quieto)await Promise.race([w(800),c.animate([{clipPath:`circle(0 at ${x}px ${y}px)`},{clipPath:`circle(${Math.hypot(innerWidth,innerHeight)}px at ${x}px ${y}px)`}],{duration:620,easing:'cubic-bezier(.6,0,.25,1)',fill:'forwards'}).finished]);
+location.href=u+(dentro?(u.includes('?')?'&':'?')+'dentro=1':'')};
+
+const calle=h=>{$('#street').innerHTML=''+L.map(([x,a,c],i)=>{const on=i<h,y=234-a,f=on?'#fff6e8':'var(--off)',g=on?'#ffd978':'var(--off2)';
+return `<g class="shop"><rect x="${x}" y="${y}" width="98" height="${a}" rx="5" fill="${f}"/><path d="M${x+80} ${y}h13a5 5 0 0 1 5 5v${a-5}h-18z" fill="${on?'#ecd9c0':'var(--off2)'}"/><rect x="${x-3}" y="${y-5}" width="104" height="9" rx="4" fill="${on?c:'var(--off2)'}"/>`
++(a>95?`<rect x="${x+14}" y="${y+16}" width="22" height="${a-86}" rx="3" fill="${g}"/><rect x="${x+48}" y="${y+16}" width="22" height="${a-86}" rx="3" fill="${g}"/>`:'')
++`<rect x="${x+10}" y="192" width="40" height="26" rx="3" fill="${g}"/><rect x="${x+58}" y="190" width="20" height="44" rx="3" fill="${on?c:'var(--off2)'}"/>`
++(on?[0,1,2,3,4,5].map(k=>`<path d="M${x-2+k*17} 172h17v11a8.500 8.500 0 0 1-17 0z" fill="${k%2?'#fff':c}"/>`).join('')+`<path d="M${x+10} 234l-8 9h56l-8-9z" fill="#ffd978" opacity=".35"/>`:`<rect x="${x}" y="172" width="98" height="5" fill="var(--off2)"/>`)+'</g>'}).join('')+`<rect y="234" width="640" height="3" rx="1.500" fill="var(--off2)"/>`};
+
+/* Hoja líquida. Cada borde tiene su propio ritmo: el que va delante sale primero y el otro lo alcanza */
+let B=null,cuadro=0;
+const meta=l=>{const W=innerWidth,a=Math.max(500,Math.min(W*.46,740));return movil()?[Math.round(Math.max(170,Math.min(innerHeight*.3,250))),0]:l?[W-a,W+90]:[-90,a]};
+const onda=(n,am,fa,o)=>{let p=[];for(let i=0;i<=36;i++){const k=i/36;p.push([o+Math.sin(k*5.2+fa)*am+Math.sin(k*9+fa*1.7)*am*.35,k*n])}return p};
+const traza=(b,ve,fa)=>{const W=innerWidth,H=$('#all').offsetHeight,q=(d,x)=>{let s;if(movil())s=onda(W,(9+Math.abs(ve)*26)*x,fa+d,b[0]-d*16).map(([y,k])=>[k,y]).concat([[W,H],[0,H]]);
+else{const am=(13+Math.min(Math.abs(ve)*60,70))*x;s=onda(H,am,fa+d,b[0]-d*20).concat(onda(H,am,fa+d+.6,b[1]+d*20).reverse())}return`path("M${s.map(p=>p[0].toFixed(1)+' '+p[1].toFixed(1)).join('L')}Z")`};$('#hoja').style.clipPath=q(0,1);$('#agua').style.clipPath=q(1,1.25)};
+const mide=()=>{const m=meta(0);root.style.setProperty('--w',(movil()?innerWidth:m[1])+'px');if(movil()){root.style.setProperty('--t',m[0]+'px');root.style.setProperty('--t2',m[0]+90+'px')}};
+const sua=k=>k<=0?0:k>=1?1:k*k*k*(k*(k*6-15)+10);
+/* Devuelve una promesa que se cumple cuando la hoja cubre lo bastante para cambiar el contenido */
+const fluye=l=>new Promise(ok=>{const a=B||meta(l),z=meta(l),yo=++cuadro,t0=performance.now(),D=1000,mo=movil();let u=a,listo=0;if(quieto||!B){B=z;traza(z,0,1);return ok()}
+const paso=t=>{if(yo!=cuadro)return ok();const k=Math.min(1,(t-t0)/D);let b;if(mo){const s=k<.45?sua(k/.45):1-sua((k-.45)/.55);b=[a[0]+(z[0]-a[0])*k-(z[0]+50)*s,0]}else{const pri=sua(k/.62),seg=sua((k-.38)/.62),der=z[0]>a[0];b=[a[0]+(z[0]-a[0])*(der?seg:pri),a[1]+(z[1]-a[1])*(der?pri:seg)]}
+const ve=Math.sin(Math.PI*k);B=b;traza(b,ve,1+k*Math.PI*2);u=b;if(!listo&&k>=.45){listo=1;ok()}if(k<1)requestAnimationFrame(paso);else{B=z;traza(z,0,1)}};requestAnimationFrame(paso);
+/* Con la ventana oculta no hay cuadros: el contenido sale igual y la hoja termina en su sitio */
+setTimeout(ok,700);setTimeout(()=>{if(yo==cuadro&&B!=z){cuadro++;B=z;traza(z,0,1)}},1500)});
+
+let ladoYa=null,vista='',turno=0;
+const ruta=()=>{const h=location.hash.slice(1);return V[h]?h:'entrar'},ir=h=>{location.hash='#'+h==location.hash?pinta():location.hash=h};
+async function pinta(){const n=ruta(),x=V[n],e=$('#v'),pri=ladoYa===null,cambia=!pri&&(ladoYa!=x.lado),yo=++turno;vista=n;document.title=x.t+' · ServiApp Plus';clearInterval(pinta.k);
+if(!pri&&!quieto){e.animate([{opacity:1},{opacity:0,transform:'translateY(-8px)'}],{duration:150,fill:'forwards'});await w(160)}if(yo!=turno)return;
+if(cambia){$('#lm').style.opacity=movil()?'':0;document.body.classList.toggle('der',!!x.lado);e.innerHTML='';const p=fluye(x.lado);await p;if(yo!=turno)return}
+ladoYa=x.lado;document.body.classList.toggle('der',!!x.lado);calle(x.luces);e.getAnimations().forEach(a=>a.cancel());e.innerHTML=x.h();$('#lm').style.opacity='';if(pri)fluye(x.lado);
+if(!quieto&&!pri)[...(movil()?[]:cambia?[$('#lm')]:[]),...e.children].forEach((c,i)=>c.animate([{opacity:0,transform:'translateY(14px)'},{opacity:1,transform:'none'}],{duration:420,delay:i*60,easing:'cubic-bezier(.2,.8,.2,1)',fill:'backwards'}));
+if(n=='entrar')st.aviso='';if(n=='codigo'){st.hasta=Date.now()+6e4;codigo()}if($('#otra')){cuenta();pinta.k=setInterval(cuenta,500)}
+if(n=='enviado'&&!quieto)$('#tapa').animate([{d:'path("M14 18l28 -14a6 6 0 0 1 8 0l28 14")'},{d:'path("M14 18l28 23a6 6 0 0 0 8 0l28-23")'}],{duration:520,delay:260,easing:'cubic-bezier(.3,.9,.3,1)',fill:'backwards'});
+if(!pri){scrollTo(0,0);const i=e.querySelector('input:placeholder-shown,input');(i&&!movil()?i:e.querySelector('h1')).focus({preventScroll:true})}}
+const cuenta=()=>{const b=$('#otra'),s=Math.ceil((st.hasta-Date.now())/1000);if(!b)return;b.disabled=s>0;const t=vista=='codigo'?'Enviar otro código':'Enviar otra vez';b.textContent=s>0?`${t} en ${s} s`:t};
+
+const codigo=()=>{const c=$('#cod'),i=c.querySelector('input'),k=[...c.querySelectorAll('i')],pon=()=>k.forEach((x,n)=>{x.textContent=i.value[n]||'';x.classList.toggle('ya',n==Math.min(i.value.length,5))});pon();
+i.oninput=async()=>{i.value=i.value.replace(/\D/g,'').slice(0,6);pon();c.classList.remove('mal');$('#err').textContent='';if(i.value.length<6)return;i.readOnly=true;c.classList.add('gira');const s=$('#v h1');s.textContent='Comprobando…';await w(quieto?500:1700);if(vista!='codigo')return;c.classList.remove('gira');
+if(i.value=='000000'){c.classList.add('mal');i.value='';i.readOnly=false;pon();s.textContent='Escribe tu código';$('#err').textContent='Ese código no es correcto. Revisa el último que te llegó.';return i.focus()}
+c.classList.add('bien');s.textContent='Código correcto';await w(850);if(vista=='codigo'){st.verificado=1;destino();st.verificado=0}}};
+
+document.addEventListener('submit',async v=>{const f=v.target;if(!f.classList.contains('f'))return;v.preventDefault();const x=V[vista];if(!x.al||f.dataset.va)return;f.dataset.va=1;$('#err').textContent='';f.querySelectorAll('[aria-invalid]').forEach(i=>i.removeAttribute('aria-invalid'));const r=await x.al(f);delete f.dataset.va;
+if(Array.isArray(r)){const b=f.querySelector('.go');if(b.dataset.t)b.textContent=b.dataset.t;b.disabled=false;$('#err').textContent=r[1];if(r[0]){f[r[0]].setAttribute('aria-invalid',true);f[r[0]].setAttribute('aria-describedby','err');f[r[0]].focus()}}});
+document.addEventListener('click',v=>{const b=v.target.closest('button');if(!b)return;const d=b.dataset;
+if(d.ir){const c=$('#v [name=correo]');if(c)st.correo=c.value.trim();ir(d.ir)}
+else if('ver' in d){const i=b.previousElementSibling,o=i.type=='password';i.type=o?'text':'password';b.textContent=o?'Ocultar':'Ver';b.setAttribute('aria-label',o?'Ocultar la contraseña':'Mostrar la contraseña')}
+else if(d.emp)sale(casa(d.emp),b);
+else if(d.pro=='enlace')ir($('#correo2').value=='venc'?'caducado':'nueva');
+else if(d.pro=='codigo'){const i=$('#cod input');i.value='123456';i.oninput()}
+else if(b.id=='otra'){st.hasta=Date.now()+6e4;cuenta()}});
+addEventListener('pageshow',e=>{if(e.persisted){document.querySelectorAll('.cierra').forEach(c=>c.remove());$('#all').inert=false;pinta()}});addEventListener('hashchange',pinta);addEventListener('resize',()=>{mide();cuadro++;B=meta(ladoYa);traza(B,0,1)});
+
+const porHora=h=>h>=5&&h<12?'manana':h>=12&&h<17?'tarde':h>=17&&h<19?'atardecer':'noche';
+const hora=()=>root.dataset.m=$('#hora').value||porHora(new Date().getHours());
+if(['manana','tarde','atardecer','noche'].includes(qs.get('m')))$('#hora').value=qs.get('m');$('#hora').onchange=hora;hora();
+$('#b-fin').onclick=()=>{st.aviso='Tu sesión terminó. Vuelve a entrar para continuar.';$('#demo').open=false;ir('entrar')};
+$('#b-acc').onclick=()=>{$('#demo').open=false;ir('acceso')};
+$('#marco').onclick=()=>{const f=document.createElement('iframe');f.title='Vista de celular';f.src=location.pathname+'?dentro=1&m='+$('#hora').value;$('#phone div').replaceChildren(f);$('#all').hidden=true;$('#phone').hidden=false;$('#marco').hidden=true};
+if(dentro){document.body.classList.add('in');$('#marco').hidden=true}
+$('#lm').innerHTML=SA()+'ServiApp Plus';$('#stars').innerHTML=Array.from({length:46},(_,i)=>`<circle cx="${i*311%1440}" cy="${i*67%150}" r="${1+i%3*.5}"/>`).join('');
+mide();pinta();new ResizeObserver(()=>{if(B&&ladoYa!==null)traza(B,0,1)}).observe($('#all'));
+}
+</script>
+</body>
+</html>

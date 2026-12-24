@@ -1,0 +1,73 @@
+# Inicio y menú
+
+Prototipo navegable: abrir [index.html](index.html) en el navegador. Es un solo archivo, con datos de ejemplo. El botón "Prototipo" no es parte del producto: cambia el rol, el plan, el nombre y el logo, y repite la carga.
+
+La primera propuesta ([version-1.html](version-1.html)) está **descartada**: los fondos neutros de color entero no van. Se conserva solo como historial.
+
+## Idea
+
+Interfaz espacial y minimalista: paneles de vidrio que flotan sobre un paisaje. El paisaje es una calle con seis locales y cada tarea hecha abre uno.
+
+| Decisión | Referencia |
+|---|---|
+| Paisaje según la hora. El atardecer usa los colores del mediodía y solo baja el sol; de noche pasa a oscuro | [Planificador que cambia con el día](../../compartido/base-visual/REFERENCIAS.md) |
+| Barra flotante con el avance y los accesos rápidos | [Planificador que cambia con el día](../../compartido/base-visual/REFERENCIAS.md) |
+| Tarjetas que se agregan, quitan, ordenan y cambian de ancho | [Tablero configurable](../../escritorio/inicio/REFERENCIAS.md) |
+| Menú flotante por áreas; los módulos salen en un panel al costado | [Barra lateral de cristal](../../compartido/navegacion/REFERENCIAS.md) |
+| Aviso de mejora de plan, dentro de Ajustes | [Aviso de mejora de plan](../../escritorio/backoffice-plataforma/REFERENCIAS.md) |
+| En celular, la acción habitual con botón grande | [Lo habitual primero](../../movil/inicio/REFERENCIAS.md) |
+| Cada rol ve solo sus módulos | [Módulos según rol](../../escritorio/usuarios-y-roles/REFERENCIAS.md) |
+
+## Marca según el plan (propuesta)
+
+| Lugar | Plan pagado | Plan de prueba |
+|---|---|---|
+| Carga inicial | Logo y nombre de la empresa | Logo y nombre de ServiApp Plus |
+| Cabecera, al centro | Nombre de la empresa | ServiApp Plus |
+| Pie de página, a la derecha | Nada | "Hecho para usted por ServiApp Plus" |
+
+- El logo solo sale en la carga. En la cabecera queda el nombre, para no competir con el menú y porque los logos tienen formas muy distintas.
+- Una empresa que paga y no subió su logo ve solo su nombre.
+- El nombre y el logo se configuran desde el sitio de [gestión de empresas](../02-gestion-de-empresas/DISENO.md).
+
+## Carga inicial
+
+1. Aparecen el logo y el nombre, al centro.
+2. El logo se va y el nombre viaja a la cabecera.
+3. La vista se descubre en círculo, las tarjetas entran en cascada y los números suben.
+
+- Dura cerca de 2.7 segundos y se salta con un clic o una tecla.
+- En el producto debe salir una vez, al iniciar sesión. El prototipo la repite cada vez que se abre.
+- Al cambiar de sección solo entran las tarjetas, sin el logo.
+- Si la persona pidió menos animación, el logo aparece quieto un momento y no hay movimiento.
+- Referencia: [Apertura de vista](../../compartido/animaciones/REFERENCIAS.md).
+
+## Qué se quitó de la primera propuesta
+
+- El menú con todos los módulos a la vista: ahora son áreas.
+- Las cuatro tarjetas de cifras: ahora es un panel con una cifra principal y tres secundarias.
+- Los gráficos de ventas y de medios de pago: son tarjetas opcionales.
+- El botón de modo oscuro: la noche es el tema oscuro.
+
+## Reglas
+
+- En Ajustes se decide si el paisaje cambia con la hora del equipo o queda fijo en un tema.
+- Horas: mañana de 5 a 12, mediodía de 12 a 17, atardecer de 17 a 19 y noche el resto.
+- El inicio se edita solo al tocar "Personalizar". Nada cambia hasta guardar.
+- Cada tarjeta y cada acceso pertenece a un módulo: si la persona no tiene ese módulo, no los ve ni puede agregarlos.
+- Hasta seis accesos rápidos. El primero es el principal y también el botón central en celular.
+- Todo lo que se arrastra también se puede hacer con botones o con las flechas del teclado.
+- El alto de la tarjeta depende de su contenido, para no cortar datos.
+- El menú muestra solo los módulos con acceso efectivo. El backend los da en `modulos/disponibles`. Un área con un solo módulo entra directo.
+- Los roles Cajero y Almacenero son ejemplos: el sistema solo crea el rol Administrador, y cada empresa define los demás.
+- El menú flotante pasa a barra inferior desde 860 px de ancho.
+- El vidrio se vuelve casi opaco si la persona pidió menos transparencia, y el movimiento se apaga si pidió menos animación.
+
+## Por definir
+
+- **Logo y nombre de la empresa:** el backend ya los guarda (`GET /api/v1/marca` y `GET /api/v1/marca/logo`). Falta conectarlos al construir la aplicación.
+- **Tareas de hoy:** no hay una lista de tareas en las especificaciones. Hay que decidir si se calculan de otros módulos o se crea esa función.
+- **Agenda:** los vencimientos están repartidos en varios módulos; falta definir de dónde se lee la semana completa.
+- **Quién configura:** falta decidir si el inicio lo arma cada persona, el administrador por rol, o ambos. El prototipo guarda uno por rol en el navegador.
+- **Dónde se guarda:** no se revisó si el backend ya tiene dónde guardar preferencias por persona.
+- **Pantallas de cada módulo:** Ventas y Caja abren [su diseño](../04-ventas-y-caja/DISENO.md); Inventario, Almacenes y Precios, [el suyo](../05-productos-y-almacen/DISENO.md); Compras, [el suyo](../06-compras/DISENO.md); Mesa de ayuda, [el suyo](../07-clientes-y-mesa-de-ayuda/DISENO.md); Finanzas, [el suyo](../08-finanzas/DISENO.md); Personal y Planilla, [el suyo](../09-personal-y-planilla/DISENO.md); y Reportes, [el suyo](../10-reportes/DISENO.md). En los demás aparece un aviso de que aún no están diseñados.

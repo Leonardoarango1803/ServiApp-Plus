@@ -1,0 +1,65 @@
+# Personal y planilla
+
+Prototipo navegable: abrir [index.html](index.html) en el navegador, o entrar desde [Inicio y menú](../01-inicio-y-menu/index.html) con Dinero. El botón "Prototipo" no es parte del producto: cambia la hora y muestra la vista de celular. Los datos vuelven al inicio al recargar la página.
+
+## Idea
+
+Cada tienda se dibuja con su gente. Quien ya llegó está en su puesto: la caja, el estante, las cajas del almacén o la escalera. Quien falta marcar es una silueta. Al marcarlo, entra por la puerta.
+
+Cada pago es un sobre con billetes. Al pagarlo, el sobre se cierra con un sello.
+
+De tu [referencia de personal](../../escritorio/personal/REFERENCIAS.md) salen el plano que se ocupa al llegar cada persona y la credencial. El plano de oficina en 3D se cambió por la tienda.
+
+## Pantallas
+
+| Pantalla | Qué se hace |
+|---|---|
+| Asistencia | Ver quién llegó, marcar el día, revisar la libreta de la semana y atender a quien dejó de venir |
+| Turnos | Armar el horario de la semana, crear tipos de turno y ver cuánta gente hay a cada hora |
+| Pagos | Pagar uno o varios sobres, ver los que siguen y los ya pagados |
+| Pago | Ver los días, lo que gana y lo que se descuenta; agregar un bono, confirmar, pagar, anular y ver la boleta |
+| Equipo | Buscar personas, registrar a alguien y definir los puestos con su sueldo |
+| Persona | Ver su credencial, cómo cobra y lo que debe; dar un adelanto, cambiar su sueldo o darla de baja |
+
+En celular, el menú de abajo cambia a estas pantallas y los turnos muestran solo las horas.
+
+## Reglas
+
+Asistencia y turnos:
+
+- Un día se marca como completo, medio día, descanso, falta justificada o falta sin aviso. En un día futuro solo se puede marcar un descanso.
+- Si alguien de medio día sale más tarde, hay que elegir: contar el día completo o pagar horas extra.
+- "Marcar según el horario" muestra primero la lista. Quien lleva días sin venir sale desmarcado, y lo que ya estaba marcado no cambia.
+- Con dos días seguidos sin venir sale un aviso, hasta anotar qué pasó.
+- Un día que ya está en un pago hecho no se cambia sin anular ese pago.
+- Dos turnos de una persona no se pueden cruzar. Un turno puede pasar la medianoche.
+
+Pagos:
+
+- Se cobra por día trabajado o con sueldo fijo; cada día, semana, quincena, mes o al terminar.
+- No se paga si falta marcar un día.
+- Los adelantos y las compras se descuentan solos, sin dejar el pago en negativo. Lo que no alcanza pasa al siguiente.
+- El descuento de un adelanto o una compra se puede bajar. Un bono u otro descuento pide su concepto.
+- El dinero sale de la caja de la sede, del fondo de guardado o por fuera de la tienda. Si no alcanza, no se paga.
+- Anular un pago pide un motivo y devuelve el dinero y los descuentos a como estaban.
+- Un sueldo nuevo vale desde una fecha que aún no se pagó. Los días anteriores se pagan con el sueldo de antes.
+- Al dar de baja a alguien se crea su liquidación. Si debe más de lo que cobra, se elige dejarlo pendiente o perdonarlo con un motivo.
+- Cambiar el sueldo de un puesto no cambia lo que ya gana el equipo.
+- Sin animación, si la persona pidió menos movimiento.
+
+## Ya decidido
+
+Sale de tus respuestas del 11 de diciembre y de la [propuesta de planilla](../../../openspec/changes/archive/2026-12-11-planilla/proposal.md):
+
+- **Descansos:** los acuerdan el cajero o el dueño con cada persona, pueden cambiar cada semana y no se pagan. Por eso el sistema no los marca solo: un día sin marcar cuenta para el aviso de dos días sin venir. La casilla "Marcar descanso en los días sin turno" es opcional y empieza apagada.
+- **Quién marca:** el cajero o el dueño, como en la libreta. Los días se proponen desde el horario. No hay reloj ni marcación propia.
+- **De dónde sale el pago:** de la caja, como gasto del día; también del fondo de guardado o por fuera. Con la caja compartida de la sede, la administradora paga desde la caja que esté abierta. Con una caja por usuario, necesita abrir la suya.
+- **AFP, ONP, gratificación, CTS y vacaciones:** no se calculan por ahora. Se guardan el régimen y la pensión de cada persona para un cambio posterior, y la boleta es interna.
+
+## Por definir
+
+- **Feriados trabajados:** no se habló de ellos. Por ahora se pagan como un día normal, y un extra se agrega como bono.
+
+**Vista del cajero:** en el control "Prototipo" se elige el rol. El cajero ve solo la asistencia de su sede y marca los días. No ve turnos, pagos, equipo ni cuánto gana cada persona. En la libreta sí ve lo que cada uno tiene por descontar y el día en que cobró. Un día que ya está en un pago no lo puede cambiar: se lo pide a la administradora. En el backend falta separar ese permiso: `PERSONAL:VER`, que hace falta para ver la libreta, también permite consultar las condiciones de pago de cada empleado.
+
+Sin diseñar: la vista de cada trabajador, permisos y vacaciones pedidos con anticipación, copiar el horario de una semana a otra, planilla oficial y reportes de personal. Las personas y los montos son de ejemplo.
