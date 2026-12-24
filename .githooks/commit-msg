@@ -1,0 +1,10 @@
+#!/bin/sh
+# Regla de oro: ningún commit atribuye coautoría ni autoría a Claude o a una IA.
+# Se activa con:  git config core.hooksPath .githooks
+mensaje="$1"
+if grep -Eiq '^(co-authored-by|generated-by|assisted-by):.*(claude|anthropic|noreply@anthropic\.com)|generated with \[?claude|claude-session:' "$mensaje"; then
+  echo "Commit rechazado: el mensaje atribuye coautoría o autoría a Claude." >&2
+  echo "Regla de oro del proyecto (ver CLAUDE.md): quite esa línea y vuelva a intentarlo." >&2
+  exit 1
+fi
+exit 0

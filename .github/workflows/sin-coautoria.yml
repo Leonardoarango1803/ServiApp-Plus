@@ -1,0 +1,52 @@
+name: Sin coautoría de IA
+
+# Regla de oro (ver CLAUDE.md): ningún commit ni pull request atribuye coautoría
+# o autoría a Claude o a otra IA. Este control falla si alguno lo hace.
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  revisar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Revisar los mensajes de los commits
+        env:
+          ANTES: ${{ github.event.before }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+          CABEZA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          if [ -n "$BASE" ]; then
+            rango="$BASE..$CABEZA"
+          elif [ -n "$ANTES" ] && [ "$ANTES" != "0000000000000000000000000000000000000000" ] \
+               && git cat-file -e "$ANTES^{commit}" 2>/dev/null; then
+            rango="$ANTES..$CABEZA"
+          else
+            rango="$CABEZA"
+          fi
+          patron='^(co-authored-by|generated-by|assisted-by):.*(claude|anthropic|noreply@anthropic\.com)|generated with \[?claude|claude-session:'
+          malos=$(git log --format='%H %s%n%b%n---' "$rango" | grep -Ei "$patron" || true)
+          if [ -n "$malos" ]; then
+            echo "::error::Hay commits que atribuyen coautoría a Claude:"
+            echo "$malos"
+            exit 1
+          fi
+          echo "Ningún commit atribuye coautoría a Claude."
+
+      - name: Revisar la descripción del pull request
+        if: github.event_name == 'pull_request'
+        env:
+          CUERPO: ${{ github.event.pull_request.body }}
+        run: |
+          if printf '%s' "$CUERPO" | grep -Eiq 'generated with \[?claude|co-authored-by:.*(claude|anthropic)'; then
+            echo "::error::La descripción del pull request atribuye autoría a Claude."
+            exit 1
+          fi

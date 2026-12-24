@@ -1,0 +1,21 @@
+# Compilación de Maven
+target/
+
+# Secretos y configuración local
+.env
+.env.*
+*.pem
+*.key
+*.p12
+*.jks
+.claude/settings.local.json
+
+# Registros
+*.log
+
+# IDE y sistema
+.idea/
+*.iml
+.vscode/
+.DS_Store
+Thumbs.db
