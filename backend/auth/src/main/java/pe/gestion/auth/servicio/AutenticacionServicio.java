@@ -1,0 +1,179 @@
+package pe.gestion.auth.servicio;
+
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
+import java.util.List;
+import java.util.Set;
+import java.util.UUID;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.http.HttpStatus;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import pe.gestion.auth.EmpresaDirectorio;
+import pe.gestion.auth.EmpresaDirectorio.EmpresaResumen;
+import pe.gestion.auth.RolesApi;
+import pe.gestion.auth.control.Membresia;
+import pe.gestion.auth.control.MembresiaRepositorio;
+import pe.gestion.auth.control.TokenRenovacion;
+import pe.gestion.auth.control.TokenRenovacionRepositorio;
+import pe.gestion.auth.control.Usuario;
+import pe.gestion.auth.control.UsuarioRepositorio;
+import pe.gestion.auth.seguridad.PropiedadesSeguridad;
+import pe.gestion.compartido.auditoria.RegistroAuditoria;
+import pe.gestion.compartido.contexto.ContextoEmpresa;
+import pe.gestion.compartido.error.ErrorNegocio;
+import pe.gestion.compartido.persistencia.ConfiguracionPersistencia;
+import pe.gestion.compartido.persistencia.TrasCommit;
+
+/** Inicio de sesión, selección de empresa, renovación y cierre de sesión. */
+@Service
+public class AutenticacionServicio {
+
+    private static final org.slf4j.Logger log = LoggerFactory.getLogger(AutenticacionServicio.class);
+
+    public record Sesion(String tokenAcceso, String tokenRenovacion, long expiraEnSegundos, UUID empresaId,
+                         Set<String> permisos, List<EmpresaResumen> empresas) {}
+
+    private final UsuarioRepositorio usuarios;
+    private final MembresiaRepositorio membresias;
+    private final TokenRenovacionRepositorio tokens;
+    private final EmpresaDirectorio directorio;
+    private final RolesApi roles;
+    private final EmisorTokens emisor;
+    private final PasswordEncoder encoder;
+    private final PropiedadesSeguridad.Auth propiedades;
+    private final String hashFicticio;
+    private final RegistroIntentos intentos;
+    private final ObjectProvider<RegistroAuditoria> auditoria;
+
+    AutenticacionServicio(UsuarioRepositorio usuarios, MembresiaRepositorio membresias, TokenRenovacionRepositorio tokens,
+                          EmpresaDirectorio directorio, RolesApi roles, EmisorTokens emisor, PasswordEncoder encoder,
+                          PropiedadesSeguridad.Auth propiedades, RegistroIntentos intentos,
+                          ObjectProvider<RegistroAuditoria> auditoria) {
+        this.auditoria = auditoria;
+        this.usuarios = usuarios;
+        this.membresias = membresias;
+        this.tokens = tokens;
+        this.directorio = directorio;
+        this.roles = roles;
+        this.emisor = emisor;
+        this.encoder = encoder;
+        this.propiedades = propiedades;
+        this.hashFicticio = encoder.encode("clave-ficticia-para-tiempo-constante");
+        this.intentos = intentos;
+    }
+
+    private static ErrorNegocio credencialesInvalidas() {
+        return ErrorNegocio.noAutorizado("Credenciales inválidas");
+    }
+
+    @Transactional(transactionManager = ConfiguracionPersistencia.TX_CONTROL, noRollbackFor = ErrorNegocio.class)
+    public Sesion iniciarSesion(String correo, String clave) {
+        Usuario usuario = usuarios.buscarPorCorreo(correo).orElse(null);
+        if (usuario == null) {
+            encoder.matches(clave, hashFicticio); // mismo tiempo de respuesta exista o no el correo
+            throw credencialesInvalidas();
+        }
+        if (intentos.bloqueada(usuario)) {
+            // La misma respuesta que un correo sin cuenta: un 423 revelaría qué correos existen.
+            encoder.matches(clave, hashFicticio);
+            throw credencialesInvalidas();
+        }
+        if (!encoder.matches(clave, usuario.getHashClave())) {
+            intentos.registrarFallo(usuario.getId());
+            throw credencialesInvalidas();
+        }
+        if (!usuario.isActivo()) {
+            throw credencialesInvalidas();
+        }
+        intentos.registrarExito(usuario);
+        return emitir(usuario, null, Set.of(), 0, UUID.randomUUID());
+    }
+
+    @Transactional(transactionManager = ConfiguracionPersistencia.TX_CONTROL)
+    public Sesion seleccionarEmpresa(UUID usuarioId, UUID empresaId) {
+        Usuario usuario = usuarios.findById(usuarioId).filter(Usuario::isActivo)
+                .orElseThrow(() -> ErrorNegocio.noAutorizado("Usuario no válido"));
+        Membresia membresia = membresias.findById(new Membresia.Clave(usuarioId, empresaId))
+                .filter(Membresia::isActivo).orElse(null);
+        if (membresia == null) {
+            throw ErrorNegocio.accesoDenegado("EMPRESA_AJENA", "No tiene acceso a la empresa indicada");
+        }
+        // La versión se lee antes que los permisos: si cambian en medio, el token sale con la versión vieja y se
+        // rechaza, nunca con permisos viejos y la versión nueva.
+        int version = membresia.getVersion();
+        EmpresaResumen empresa = directorio.buscar(empresaId)
+                .orElseThrow(() -> ErrorNegocio.accesoDenegado("EMPRESA_AJENA", "No tiene acceso a la empresa indicada"));
+        if (!empresa.seleccionable()) {
+            throw ErrorNegocio.conflicto("La empresa no está disponible (estado " + empresa.estado() + ")")
+                    .con("estadoEmpresa", empresa.estado());
+        }
+        Set<String> permisos = permisosEn(usuarioId, empresaId);
+        Sesion sesion = emitir(usuario, empresaId, permisos, version, UUID.randomUUID());
+        // Al confirmarse la sesión queda en la auditoría de la empresa (las renovaciones no se registran).
+        auditoria.ifAvailable(a -> TrasCommit.ejecutar(() -> a.sesionIniciada(empresaId, usuarioId)));
+        return sesion;
+    }
+
+    @Transactional(transactionManager = ConfiguracionPersistencia.TX_CONTROL, noRollbackFor = ErrorNegocio.class)
+    public Sesion renovar(String tokenRenovacion) {
+        TokenRenovacion actual = tokens.findByHash(EmisorTokens.hash(tokenRenovacion))
+                .orElseThrow(() -> ErrorNegocio.noAutorizado("Token de renovación inválido"));
+        if (actual.isUsado() || actual.isRevocado()) {
+            tokens.revocarFamilia(actual.getFamilia());
+            throw new ErrorNegocio(HttpStatus.UNAUTHORIZED, "TOKEN_REUTILIZADO",
+                    "El token de renovación ya fue usado; se cerraron las sesiones asociadas");
+        }
+        if (actual.getExpiraEn().isBefore(OffsetDateTime.now())) {
+            throw ErrorNegocio.noAutorizado("Token de renovación vencido");
+        }
+        actual.marcarUsado();
+        Usuario usuario = usuarios.findById(actual.getUsuarioId()).filter(Usuario::isActivo).orElse(null);
+        UUID empresaId = actual.getEmpresaId();
+        Membresia membresia = empresaId == null ? null
+                : membresias.findById(new Membresia.Clave(actual.getUsuarioId(), empresaId))
+                        .filter(Membresia::isActivo).orElse(null);
+        if (usuario == null || (empresaId != null && membresia == null)) {
+            tokens.revocarFamilia(actual.getFamilia());
+            throw ErrorNegocio.noAutorizado("La sesión ya no es válida");
+        }
+        // Versión antes que permisos (ver seleccionarEmpresa).
+        int version = membresia == null ? 0 : membresia.getVersion();
+        Set<String> permisos = empresaId == null ? Set.of() : permisosEn(usuario.getId(), empresaId);
+        return emitir(usuario, empresaId, permisos, version, actual.getFamilia());
+    }
+
+    @Transactional(transactionManager = ConfiguracionPersistencia.TX_CONTROL)
+    public void cerrarSesion(String tokenRenovacion) {
+        tokens.findByHash(EmisorTokens.hash(tokenRenovacion)).ifPresent(t -> tokens.revocarFamilia(t.getFamilia()));
+    }
+
+    private Set<String> permisosEn(UUID usuarioId, UUID empresaId) {
+        try {
+            return ContextoEmpresa.ejecutarComo(empresaId, () -> roles.permisosDe(usuarioId));
+        } catch (ErrorNegocio e) {
+            throw e;
+        } catch (RuntimeException e) {
+            log.warn("No se pudieron cargar los permisos en la empresa {}", empresaId, e);
+            throw ErrorNegocio.noDisponible("EMPRESA_NO_DISPONIBLE",
+                    "La base de datos de la empresa no está disponible en este momento");
+        }
+    }
+
+    private Sesion emitir(Usuario usuario, UUID empresaId, Set<String> permisos, int version, UUID familia) {
+        String acceso = emisor.acceso(usuario, empresaId, permisos, version);
+        String renovacion = EmisorTokens.tokenAleatorio();
+        tokens.save(new TokenRenovacion(usuario.getId(), empresaId, EmisorTokens.hash(renovacion), familia,
+                emisor.expiracionRenovacion().atOffset(ZoneOffset.UTC)));
+        List<EmpresaResumen> empresas = membresias.findByUsuarioIdAndActivoTrue(usuario.getId()).stream()
+                .map(m -> directorio.buscar(m.getEmpresaId()))
+                .flatMap(java.util.Optional::stream)
+                .toList();
+        return new Sesion(acceso, renovacion, emisor.segundosAcceso(), empresaId, permisos, empresas);
+    }
+}

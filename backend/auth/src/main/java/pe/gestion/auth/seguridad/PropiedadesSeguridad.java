@@ -1,0 +1,28 @@
+package pe.gestion.auth.seguridad;
+
+import java.time.Duration;
+
+import org.springframework.boot.context.properties.ConfigurationProperties;
+import org.springframework.boot.context.properties.bind.DefaultValue;
+
+/** Propiedades de seguridad (app.jwt, app.auth, app.plataforma.operador). */
+public final class PropiedadesSeguridad {
+
+    private PropiedadesSeguridad() {}
+
+    @ConfigurationProperties("app.jwt")
+    public record Jwt(
+            @DefaultValue("") String clavePrivada,
+            @DefaultValue("") String clavePublica,
+            @DefaultValue("15m") Duration duracionAcceso,
+            @DefaultValue("7d") Duration duracionRenovacion) {}
+
+    @ConfigurationProperties("app.auth")
+    public record Auth(
+            @DefaultValue("5") int maxIntentos,
+            @DefaultValue("15m") Duration bloqueo,
+            @DefaultValue("30") int solicitudesPorMinutoIp) {}
+
+    @ConfigurationProperties("app.plataforma.operador")
+    public record Operador(@DefaultValue("") String correo, @DefaultValue("") String clave) {}
+}
