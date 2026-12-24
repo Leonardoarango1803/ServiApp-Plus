@@ -19,6 +19,7 @@ Referencias para el diseño del frontend, separadas por plataforma y módulo. Ca
 - [Finanzas](diseno/08-finanzas/DISENO.md): dinero por cuenta, calendario de pagos, préstamos, gastos fijos y alquileres, en escritorio y celular.
 - [Personal y planilla](diseno/09-personal-y-planilla/DISENO.md): asistencia, turnos, adelantos, sueldos y boletas, en escritorio y celular.
 - [Reportes](diseno/10-reportes/DISENO.md): ventas, ganancia, comparación de sedes y reportes que arma cada empresa, en escritorio y celular.
+- [Facturación](diseno/11-facturacion/DISENO.md): comprobantes, envío a SUNAT, bajas, registro del mes, cuenta y series, en escritorio y celular.
 
 ## Referencias
 

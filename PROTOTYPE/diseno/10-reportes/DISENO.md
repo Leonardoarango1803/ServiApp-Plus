@@ -62,7 +62,7 @@ El menú Reportes aparece si la persona puede abrir al menos una. Los planes de 
 
 ## Falta en el backend
 
-- **Ventas por hora:** al elegir un solo día, el gráfico va por hora. El resumen de ventas llega solo hasta el día. Hay que agregarlo, o quitar ese gráfico.
+- **Ventas por hora:** al elegir un solo día, el gráfico va por hora. El resumen de ventas llega solo hasta el día. Se agregará con el cambio [ventas-por-hora](../../../openspec/changes/ventas-por-hora/proposal.md), que ya está propuesto.
 
 El total por día, medio de pago y canal, la ganancia y la comparación de sedes ya existen. El período anterior se obtiene con una segunda consulta.
 
