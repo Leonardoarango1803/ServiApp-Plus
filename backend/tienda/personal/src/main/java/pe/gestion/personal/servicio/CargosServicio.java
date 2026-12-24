@@ -1,0 +1,132 @@
+package pe.gestion.personal.servicio;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import java.util.stream.Collectors;
+
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import pe.gestion.compartido.api.CargosPersonal;
+import pe.gestion.compartido.error.ErrorNegocio;
+import pe.gestion.personal.datos.Cargo;
+import pe.gestion.personal.datos.DetallePeriodo;
+import pe.gestion.personal.datos.Empleado;
+import pe.gestion.personal.datos.RepositoriosPersonal.CargoRepositorio;
+import pe.gestion.personal.datos.RepositoriosPersonal.DescuentoCargoRepositorio;
+import pe.gestion.personal.datos.RepositoriosPersonal.EmpleadoRepositorio;
+
+/** Cargos al personal: adelantos entregados desde la caja y consumos con descuento por planilla. */
+@Service
+public class CargosServicio implements CargosPersonal {
+
+    public static final Set<String> TIPOS = Set.of(ADELANTO, CONSUMO);
+    public static final Set<String> ESTADOS = Set.of(Cargo.PENDIENTE, Cargo.DESCONTADO, Cargo.CONDONADO, Cargo.ANULADO);
+
+    public record Descuento(UUID periodoId, BigDecimal monto) {}
+
+    public record CargoVista(UUID id, String tipo, LocalDate fecha, BigDecimal monto, BigDecimal saldo, String estado,
+                             String descripcion, String origen, UUID referenciaId, UUID movimientoCajaId,
+                             String motivoCondonacion, List<Descuento> descuentos) {}
+
+    public record CargosEmpleado(UUID empleadoId, List<CargoVista> cargos, BigDecimal totalPendiente) {}
+
+    public record AdelantosEmpleado(UUID empleadoId, List<CargoVista> adelantos, BigDecimal totalPendiente) {}
+
+    private final CargoRepositorio cargos;
+    private final EmpleadoRepositorio empleados;
+    private final DescuentoCargoRepositorio descuentos;
+
+    CargosServicio(CargoRepositorio cargos, EmpleadoRepositorio empleados, DescuentoCargoRepositorio descuentos) {
+        this.cargos = cargos;
+        this.empleados = empleados;
+        this.descuentos = descuentos;
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public void verificarActivo(UUID empleadoId, String campo) {
+        Empleado e = empleados.findById(empleadoId)
+                .orElseThrow(() -> ErrorNegocio.validacion(campo, "Empleado no encontrado"));
+        if (!e.activo()) {
+            throw ErrorNegocio.regla("EMPLEADO_CESADO", "El empleado " + e.nombreCompleto() + " está cesado")
+                    .con("empleadoId", empleadoId);
+        }
+    }
+
+    @Override
+    @Transactional
+    public UUID registrarCargo(String tipo, UUID empleadoId, LocalDate fecha, BigDecimal monto, String descripcion,
+                               String origen, UUID referenciaId) {
+        if (!TIPOS.contains(tipo)) {
+            throw new IllegalArgumentException("Tipo de cargo no válido: " + tipo);
+        }
+        verificarActivo(empleadoId, "empleadoId");
+        return cargos.save(new Cargo(tipo, empleadoId, fecha, monto, descripcion, origen, referenciaId)).getId();
+    }
+
+    @Override
+    @Transactional
+    public void anularCargo(UUID cargoId) {
+        Cargo c = cargos.findById(cargoId).orElseThrow(() -> ErrorNegocio.noEncontrado("Cargo no encontrado"));
+        if (Cargo.ANULADO.equals(c.getEstado())) {
+            return;
+        }
+        if (descuentos.existsByCargoIdAndVigenteTrue(cargoId) || !c.pendiente()) {
+            throw ErrorNegocio.regla("CONSUMO_DESCONTADO",
+                    "El cargo ya se descontó en una planilla; anule primero el periodo que lo descontó")
+                    .con("cargoId", cargoId);
+        }
+        c.anular();
+    }
+
+    @Transactional(readOnly = true)
+    public BigDecimal pendiente(UUID empleadoId) {
+        return pendiente(empleadoId, null);
+    }
+
+    private BigDecimal pendiente(UUID empleadoId, String tipo) {
+        return cargos.pendientes(empleadoId).stream().filter(c -> tipo == null || tipo.equals(c.getTipo()))
+                .map(Cargo::getSaldo).reduce(BigDecimal.ZERO, BigDecimal::add);
+    }
+
+    private List<CargoVista> lista(UUID empleadoId, String tipo, String estado) {
+        if (!empleados.existsById(empleadoId)) {
+            throw ErrorNegocio.noEncontrado("Empleado no encontrado");
+        }
+        if (tipo != null && !TIPOS.contains(tipo)) {
+            throw ErrorNegocio.validacion("tipo", "Tipo de cargo no válido; use uno de " + TIPOS);
+        }
+        if (estado != null && !ESTADOS.contains(estado)) {
+            throw ErrorNegocio.validacion("estado", "Estado de cargo no válido; use uno de " + ESTADOS);
+        }
+        List<Cargo> lista = cargos.findByEmpleadoIdOrderByFechaAscCreadoEnAsc(empleadoId).stream()
+                .filter(c -> tipo == null || tipo.equals(c.getTipo()))
+                .filter(c -> estado == null || estado.equals(c.getEstado())).toList();
+        Map<UUID, List<Descuento>> porCargo = descuentos.findByCargoIdInAndVigenteTrue(
+                        lista.stream().map(Cargo::getId).toList()).stream()
+                .collect(Collectors.groupingBy(DetallePeriodo.DescuentoCargo::getCargoId,
+                        Collectors.mapping(d -> new Descuento(d.getPeriodoId(), d.getMonto()), Collectors.toList())));
+        return lista.stream().map(c -> vista(c, porCargo.getOrDefault(c.getId(), List.of()))).toList();
+    }
+
+    static CargoVista vista(Cargo c, List<Descuento> descuentos) {
+        return new CargoVista(c.getId(), c.getTipo(), c.getFecha(), c.getMonto(), c.getSaldo(), c.getEstado(),
+                c.getDescripcion(), c.getOrigen(), c.getReferenciaId(),
+                "CAJA".equals(c.getOrigen()) ? c.getReferenciaId() : null, c.getMotivoCondonacion(), descuentos);
+    }
+
+    @Transactional(readOnly = true)
+    public CargosEmpleado deEmpleado(UUID empleadoId, String tipo, String estado) {
+        return new CargosEmpleado(empleadoId, lista(empleadoId, tipo, estado), pendiente(empleadoId, tipo));
+    }
+
+    @Transactional(readOnly = true)
+    public AdelantosEmpleado adelantos(UUID empleadoId) {
+        return new AdelantosEmpleado(empleadoId, lista(empleadoId, ADELANTO, null), pendiente(empleadoId, ADELANTO));
+    }
+}
