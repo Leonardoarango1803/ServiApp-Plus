@@ -20,6 +20,7 @@ Referencias para el diseño del frontend, separadas por plataforma y módulo. Ca
 - [Personal y planilla](diseno/09-personal-y-planilla/DISENO.md): asistencia, turnos, adelantos, sueldos y boletas, en escritorio y celular.
 - [Reportes](diseno/10-reportes/DISENO.md): ventas, ganancia, comparación de sedes y reportes que arma cada empresa, en escritorio y celular.
 - [Facturación](diseno/11-facturacion/DISENO.md): comprobantes, envío a SUNAT, bajas, registro del mes, cuenta y series, en escritorio y celular.
+- [Ajustes](diseno/12-ajustes/DISENO.md): personas, roles, sedes, reglas, historial, plan y datos, en escritorio y celular.
 
 ## Referencias
 
