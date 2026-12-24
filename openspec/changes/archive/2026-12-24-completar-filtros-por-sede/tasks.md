@@ -71,8 +71,8 @@
 
   Agregar `completar-filtros-por-sede` a la lista de cambios cubiertos por las pruebas. En las secciones de ventas, reportes diarios y promociones, anotar el 403 de la anulación, los 404 del detalle y el uso de promociones por sede. Verificar leyendo las secciones.
 - [x] 5.2 Correr las pruebas del área, sin otro Maven en el árbol: `ReportesPorSedeTest`, `VentasPorSedeTest`, `VentasTest`, `DevolucionesTest`, `CajaOperacionTest`, `PromocionesTest`, `VentasPromocionesTest`, `ReportesTest`, `CatalogoFuentesTest`, `MotorReportesTest`, `EjecucionReportesTest`, `ExportacionReportesTest`, `ExportacionTest`, `FuentesVentasTest`, `FuentesOperacionTest`, `ReportesModuloTest`, `ReportesExtremoAExtremoTest`, `SedeEnConsultasTest` y `ArquitecturaModulosTest`. Todas en verde.
-- [ ] 5.3 Correr la suite completa con `mvn -o verify` en segundo plano. Debe terminar con 0 fallos.
-  - Pendiente: el dueño pidió hacer el commit antes y correr la suite completa después (2026-12-24). Las pruebas del área (5.2) pasaron: 33 clases, 188 pruebas, 0 fallos.
+- [x] 5.3 Correr la suite completa con `mvn -o verify` en segundo plano. Debe terminar con 0 fallos.
+  - El dueño pidió hacer el commit antes y correr la suite completa después (2026-12-24). La suite completa pasó después del commit `1ec3174`: 936 pruebas, 0 fallos, 3 omitidas (2 h 36 min).
 - [x] 5.4 Hacer la revisión de seguridad del diff con la skill `security-audit` en modo revisión de un cambio, con aprobación previa del dueño. Anotar el resultado en `docs/seguridad/REGISTRO-AUDITORIA.md`, y corregir o abrir un issue por cada hallazgo.
   - Resultado (2026-12-24): sin hallazgos; anotado en `docs/seguridad/REGISTRO-AUDITORIA.md`.
 
