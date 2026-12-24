@@ -72,6 +72,8 @@ Los cambios están en `openspec/changes/archive/2026-12-22-corregir-hallazgos-*`
 
 ### Pendiente de esta corrida
 
+Seguimiento en [#8](https://github.com/Leonardoarango1803/ServiApp-Plus/issues/8).
+
 - Correr los pasos que no corrieron, en especial la búsqueda de variantes (18 hallazgos la piden) y la consulta de dependencias.
 - Auditar los módulos que quedaron fuera del alcance: catálogo, almacenes, inventario, ventas, personal, caja, compras, finanzas, notificaciones, precios, simuladores, reportes, mesa de ayuda y facturación.
 
@@ -80,13 +82,13 @@ Los cambios están en `openspec/changes/archive/2026-12-22-corregir-hallazgos-*`
 | Fecha | Cambio | Resultado |
 |---|---|---|
 | 2026-12-22 | `corregir-hallazgos-altos-seguridad` | Sin hallazgos |
-| 2026-12-22 | `corregir-hallazgos-medios-seguridad` | 1 hallazgo bajo que no bloquea: el tope diario de registros públicos es uno solo para todos, así que una sola fuente puede agotarlo. **Abierto** (ver issues) |
+| 2026-12-22 | `corregir-hallazgos-medios-seguridad` | 1 hallazgo bajo que no bloquea: el tope diario de registros públicos es uno solo para todos, así que una sola fuente puede agotarlo. **Abierto** ([#5](https://github.com/Leonardoarango1803/ServiApp-Plus/issues/5)) |
 | 2026-12-22 | `corregir-hallazgos-bajos-seguridad` | Sin hallazgos |
 | 2026-12-22 | `auditoria-y-observabilidad` | Sin hallazgos |
 | 2026-12-23 | `facturacion-electronica-sunat`, parte de configuración | Sin hallazgos |
 | 2026-12-23 | `facturacion-electronica-sunat`, parte de emisión | 1 hallazgo alto (número con exponente enorme en la emisión manual). Corregido en el cambio |
 | 2026-12-23 | `facturacion-electronica-sunat`, parte de resúmenes | 1 hallazgo bajo (un usuario limitado a sedes armaba el resumen de toda la empresa). Corregido en el cambio |
-| 2026-12-23 | `facturacion-electronica-sunat`, parte de ventas | Incompleta: 73 líneas de `VentasServicio` no entraron al paquete del revisor. **Abierto** (ver issues) |
+| 2026-12-23 | `facturacion-electronica-sunat`, parte de ventas | Incompleta: 73 líneas de `VentasServicio` no entraron al paquete del revisor. **Abierto** ([#7](https://github.com/Leonardoarango1803/ServiApp-Plus/issues/7)) |
 | 2026-12-23 | `visor-3d-ubicaciones` | Sin hallazgos. Se reordenó una comprobación de sede por recomendación del revisor |
 
-Observación anotada por los revisores, anterior a estos cambios: las fuentes de los reportes personalizados no filtran por sede. **Abierto** (ver issues).
+Observación anotada por los revisores, anterior a estos cambios: las fuentes de los reportes personalizados no filtran por sede. **Abierto** ([#6](https://github.com/Leonardoarango1803/ServiApp-Plus/issues/6)).
