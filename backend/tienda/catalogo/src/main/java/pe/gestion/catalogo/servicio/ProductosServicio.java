@@ -1,0 +1,537 @@
+package pe.gestion.catalogo.servicio;
+
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.text.Normalizer;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Comparator;
+import java.util.Collection;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.Specification;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import pe.gestion.catalogo.CatalogoApi;
+import pe.gestion.catalogo.datos.Atributo;
+import pe.gestion.catalogo.datos.AtributoValor;
+import pe.gestion.catalogo.datos.Categoria;
+import pe.gestion.catalogo.datos.Modelo;
+import pe.gestion.catalogo.datos.PrecioHistorial;
+import pe.gestion.catalogo.datos.Presentacion;
+import pe.gestion.catalogo.datos.Producto;
+import pe.gestion.catalogo.datos.RepositoriosCatalogo.AtributoRepositorio;
+import pe.gestion.catalogo.datos.RepositoriosCatalogo.AtributoValorRepositorio;
+import pe.gestion.catalogo.datos.RepositoriosCatalogo.CategoriaRepositorio;
+import pe.gestion.catalogo.datos.RepositoriosCatalogo.ModeloRepositorio;
+import pe.gestion.catalogo.datos.RepositoriosCatalogo.PrecioHistorialRepositorio;
+import pe.gestion.catalogo.datos.RepositoriosCatalogo.PresentacionRepositorio;
+import pe.gestion.catalogo.datos.RepositoriosCatalogo.ProductoRepositorio;
+import pe.gestion.compartido.api.ListasValores;
+import pe.gestion.compartido.api.Pagina;
+import pe.gestion.compartido.api.VerificadorLimites;
+import pe.gestion.compartido.api.VerificadorUsoLista;
+import pe.gestion.compartido.error.ErrorNegocio;
+import pe.gestion.compartido.seguridad.UsuarioActual;
+
+/** Productos, códigos de barras, presentaciones y búsqueda. */
+@Service
+public class ProductosServicio implements CatalogoApi, VerificadorUsoLista {
+
+    public static final String MARGEN_NEGATIVO = "MARGEN_NEGATIVO";
+
+    /**
+     * Datos de alta o edición. {@code afectacionIgv} es GRAVADO, EXONERADO o INAFECTO: nula, GRAVADO al crear y la
+     * actual al editar.
+     */
+    public record Datos(String codigo, String nombre, String descripcion, UUID categoriaId, String unidad,
+                        BigDecimal costo, BigDecimal precio, BigDecimal stockMinimo, String rubro,
+                        List<String> codigosBarras, String afectacionIgv) {
+
+        public Datos(String codigo, String nombre, String descripcion, UUID categoriaId, String unidad,
+                     BigDecimal costo, BigDecimal precio, BigDecimal stockMinimo, String rubro,
+                     List<String> codigosBarras) {
+            this(codigo, nombre, descripcion, categoriaId, unidad, costo, precio, stockMinimo, rubro, codigosBarras,
+                    null);
+        }
+    }
+
+    private static final Set<String> AFECTACIONES = Set.of(CatalogoApi.GRAVADO, CatalogoApi.EXONERADO,
+            CatalogoApi.INAFECTO);
+
+    public record PresentacionVista(UUID id, String nombre, BigDecimal factor) {}
+
+    public record ProductoVista(UUID id, String codigo, String nombre, String descripcion, UUID categoriaId,
+                                String unidad, BigDecimal costo, BigDecimal precio, BigDecimal margen,
+                                BigDecimal margenPorcentaje, BigDecimal stockMinimo, String rubro, boolean activo,
+                                List<String> codigosBarras, List<PresentacionVista> presentaciones,
+                                List<String> advertencias, UUID modeloId, List<ValorVariante> atributos,
+                                boolean precioPropio, String afectacionIgv) {}
+
+    /** Atributos y valores de la empresa, cargados una vez para armar varias vistas. */
+    record Diccionario(Map<UUID, Atributo> atributos, Map<UUID, AtributoValor> valores) {
+        static final Diccionario VACIO = new Diccionario(Map.of(), Map.of());
+    }
+
+    private final ProductoRepositorio productos;
+    private final CategoriaRepositorio categorias;
+    private final PresentacionRepositorio presentaciones;
+    private final ListasValores listas;
+    private final VerificadorLimites limites;
+    private final PrecioHistorialRepositorio historial;
+    private final ModeloRepositorio modelos;
+    private final AtributoRepositorio atributos;
+    private final AtributoValorRepositorio valores;
+
+    ProductosServicio(ProductoRepositorio productos, CategoriaRepositorio categorias,
+                      PresentacionRepositorio presentaciones, ListasValores listas, VerificadorLimites limites,
+                      PrecioHistorialRepositorio historial, ModeloRepositorio modelos, AtributoRepositorio atributos,
+                      AtributoValorRepositorio valores) {
+        this.historial = historial;
+        this.modelos = modelos;
+        this.atributos = atributos;
+        this.valores = valores;
+        this.productos = productos;
+        this.categorias = categorias;
+        this.presentaciones = presentaciones;
+        this.listas = listas;
+        this.limites = limites;
+    }
+
+    // ---------- Vistas ----------
+
+    Diccionario diccionario(Collection<Producto> lista) {
+        if (lista.stream().allMatch(p -> p.getValores().isEmpty())) {
+            return Diccionario.VACIO;
+        }
+        return new Diccionario(atributos.findAll().stream().collect(Collectors.toMap(Atributo::getId, a -> a)),
+                valores.findAll().stream().collect(Collectors.toMap(AtributoValor::getId, v -> v)));
+    }
+
+    /** Valores de la variante en el orden del modelo (el de su combinación). */
+    static List<ValorVariante> atributosDe(Producto p, Diccionario d) {
+        if (p.getValores().isEmpty()) {
+            return List.of();
+        }
+        List<String> orden = p.getCombinacion() == null ? List.of()
+                : Arrays.stream(p.getCombinacion().split(";")).map(x -> x.split("=")[0]).toList();
+        List<ValorVariante> lista = new ArrayList<>();
+        p.getValores().forEach((atributoId, valorId) -> {
+            Atributo a = d.atributos().get(atributoId);
+            AtributoValor v = d.valores().get(valorId);
+            if (a != null && v != null) {
+                lista.add(new ValorVariante(a.getCodigo(), v.getCodigo(), v.getNombre()));
+            }
+        });
+        lista.sort(Comparator.comparingInt(x -> {
+            int i = orden.indexOf(x.atributo());
+            return i < 0 ? Integer.MAX_VALUE : i;
+        }));
+        return lista;
+    }
+
+    ProductoVista vista(Producto p, boolean conPresentaciones) {
+        return vista(p, conPresentaciones, diccionario(List.of(p)));
+    }
+
+    ProductoVista vista(Producto p, boolean conPresentaciones, Diccionario d) {
+        BigDecimal margen = p.getPrecio().subtract(p.getCosto());
+        BigDecimal porcentaje = p.getCosto().signum() > 0
+                ? margen.multiply(BigDecimal.valueOf(100)).divide(p.getCosto(), 2, RoundingMode.HALF_UP)
+                : null;
+        List<PresentacionVista> pres = conPresentaciones
+                ? presentaciones.findByProductoIdOrderByFactorAsc(p.getId()).stream()
+                        .map(x -> new PresentacionVista(x.getId(), x.getNombre(), x.getFactor())).toList()
+                : null;
+        List<String> advertencias = margen.signum() < 0 ? List.of(MARGEN_NEGATIVO) : null;
+        return new ProductoVista(p.getId(), p.getCodigo(), p.getNombre(), p.getDescripcion(), p.getCategoriaId(),
+                p.getUnidad(), p.getCosto(), p.getPrecio(), margen, porcentaje, p.getStockMinimo(), p.getRubro(),
+                p.isActivo(), List.copyOf(p.getCodigosBarras()), pres, advertencias, p.getModeloId(),
+                atributosDe(p, d), p.isPrecioPropio(), p.getAfectacionIgv());
+    }
+
+    static ProductoInfo info(Producto p, Diccionario d) {
+        return new ProductoInfo(p.getId(), p.getCodigo(), p.getNombre(), p.getUnidad(), p.getCosto(), p.getPrecio(),
+                p.getStockMinimo(), p.isActivo(), p.getCategoriaId(), p.getModeloId(), atributosDe(p, d),
+                p.getAfectacionIgv());
+    }
+
+    List<ProductoInfo> infos(Collection<Producto> lista) {
+        Diccionario d = diccionario(lista);
+        return lista.stream().map(p -> info(p, d)).toList();
+    }
+
+    private ProductoInfo info(Producto p) {
+        return info(p, diccionario(List.of(p)));
+    }
+
+    /** Texto sin tildes y en minúsculas, como la columna {@code busqueda}. */
+    public static String normalizar(String texto) {
+        return Normalizer.normalize(texto, Normalizer.Form.NFD).replaceAll("\\p{M}", "").toLowerCase();
+    }
+
+    private Producto entidad(UUID id) {
+        return productos.findById(id).orElseThrow(() -> ErrorNegocio.noEncontrado("Producto no encontrado"));
+    }
+
+    // ---------- CRUD ----------
+
+    @Transactional
+    public ProductoVista crear(Datos d) {
+        if (productos.existsByCodigo(d.codigo())) {
+            throw ErrorNegocio.conflicto("Ya existe un producto con el código " + d.codigo()).con("codigo", d.codigo());
+        }
+        limites.verificar(VerificadorLimites.PRODUCTOS, () -> productos.count());
+        Producto p = new Producto(d.codigo());
+        aplicar(p, d);
+        return vista(productos.saveAndFlush(p), true);
+    }
+
+    @Transactional
+    public ProductoVista actualizar(UUID id, Datos d) {
+        Producto p = entidad(id);
+        if (d.codigo() != null && !d.codigo().equals(p.getCodigo())) {
+            throw ErrorNegocio.validacion("codigo", "El código interno no se puede modificar");
+        }
+        BigDecimal anterior = p.getPrecio();
+        aplicar(p, d);
+        if (p.getModeloId() != null) {
+            // Una variante toma del modelo su nombre, descripción, categoría y unidad; un precio distinto es propio.
+            Modelo m = modelos.findById(p.getModeloId()).orElseThrow();
+            p.setNombre(ModelosServicio.nombreVariante(m, atributosDe(p, diccionario(List.of(p)))));
+            p.setDescripcion(m.getDescripcion());
+            p.setCategoriaId(m.getCategoriaId());
+            p.setUnidad(m.getUnidad());
+            if (p.getPrecio().compareTo(m.getPrecio()) != 0) {
+                p.setPrecioPropio(true);
+            }
+        }
+        if (anterior.compareTo(p.getPrecio()) != 0) {
+            historial.save(new PrecioHistorial(p.getId(), anterior, p.getPrecio(), ORIGEN_CATALOGO, null,
+                    UsuarioActual.id().orElse(null)));
+        }
+        return vista(productos.saveAndFlush(p), true);
+    }
+
+    private void aplicar(Producto p, Datos d) {
+        if (d.costo() != null && d.costo().signum() < 0) {
+            throw ErrorNegocio.validacion("costo", "El costo no puede ser negativo");
+        }
+        if (d.precio() != null && d.precio().signum() < 0) {
+            throw ErrorNegocio.validacion("precio", "El precio no puede ser negativo");
+        }
+        if (d.stockMinimo() != null && d.stockMinimo().signum() < 0) {
+            throw ErrorNegocio.validacion("stockMinimo", "El stock mínimo no puede ser negativo");
+        }
+        if (d.categoriaId() != null && !categorias.existsById(d.categoriaId())) {
+            throw ErrorNegocio.validacion("categoriaId", "Categoría no válida");
+        }
+        listas.activoRequerido(ListasValores.UNIDAD_MEDIDA, d.unidad(), "unidad");
+        String afectacion = afectacion(d.afectacionIgv());
+        p.setNombre(d.nombre());
+        p.setDescripcion(d.descripcion());
+        p.setCategoriaId(d.categoriaId());
+        p.setUnidad(d.unidad());
+        p.setCosto(d.costo() == null ? BigDecimal.ZERO : d.costo());
+        p.setPrecio(d.precio() == null ? BigDecimal.ZERO : d.precio());
+        p.setStockMinimo(d.stockMinimo() == null ? BigDecimal.ZERO : d.stockMinimo());
+        p.setRubro(d.rubro());
+        if (afectacion != null) {
+            // Solo cambia el producto: los comprobantes ya emitidos guardan su propia afectación.
+            p.setAfectacionIgv(afectacion);
+        }
+        if (d.codigosBarras() != null) {
+            Set<String> nuevos = new HashSet<>();
+            for (String cb : d.codigosBarras()) {
+                if (cb == null || cb.isBlank()) continue;
+                String codigo = cb.trim();
+                productos.porCodigoBarras(codigo).filter(o -> !o.getId().equals(p.getId())).ifPresent(o -> {
+                    throw ErrorNegocio.conflicto("El código de barras " + codigo + " ya pertenece al producto "
+                            + o.getCodigo()).con("codigoBarras", codigo);
+                });
+                if (productos.findByCodigo(codigo).filter(o -> !o.getId().equals(p.getId())).isPresent()) {
+                    throw ErrorNegocio.conflicto("El código de barras " + codigo + " coincide con el código de otro producto");
+                }
+                nuevos.add(codigo);
+            }
+            p.getCodigosBarras().retainAll(nuevos);
+            p.getCodigosBarras().addAll(nuevos);
+        }
+    }
+
+    /** Afectación al IGV validada (nula si no se indicó); otro valor responde 400 en {@code afectacionIgv}. */
+    static String afectacion(String valor) {
+        if (valor == null || valor.isBlank()) {
+            return null;
+        }
+        String v = valor.trim();
+        if (!AFECTACIONES.contains(v)) {
+            throw ErrorNegocio.validacion("afectacionIgv", "La afectación al IGV es GRAVADO, EXONERADO o INAFECTO");
+        }
+        return v;
+    }
+
+    @Transactional(readOnly = true)
+    public ProductoVista consultar(UUID id) {
+        return vista(entidad(id), true);
+    }
+
+    @Transactional
+    public ProductoVista cambiarEstado(UUID id, boolean activo) {
+        Producto p = entidad(id);
+        if (activo && p.getModeloId() != null && !modelos.findById(p.getModeloId()).map(Modelo::isActivo).orElse(true)) {
+            throw ErrorNegocio.regla("MODELO_INACTIVO", "El modelo de la variante está desactivado");
+        }
+        p.setActivo(activo);
+        return vista(p, true);
+    }
+
+    /** Búsqueda paginada por texto (código, nombre o código de barras), categoría con subcategorías y estado. */
+    @Transactional(readOnly = true)
+    public Pagina<ProductoVista> buscar(String texto, UUID categoriaId, Boolean activo, int pagina, int tamano) {
+        return buscar(texto, categoriaId, activo, null, pagina, tamano);
+    }
+
+    /**
+     * Búsqueda paginada: cada palabra del texto debe estar en el código o el nombre (sin tildes ni mayúsculas, que
+     * en una variante incluye el modelo y sus valores), o el texto completo es un código de barras.
+     */
+    @Transactional(readOnly = true)
+    public Pagina<ProductoVista> buscar(String texto, UUID categoriaId, Boolean activo, UUID modeloId, int pagina,
+                                        int tamano) {
+        Specification<Producto> spec = (root, q, cb) -> cb.conjunction();
+        if (texto != null && !texto.isBlank()) {
+            String t = texto.trim();
+            List<String> palabras = Arrays.stream(normalizar(t).split("\\s+")).filter(x -> !x.isBlank())
+                    .map(x -> "%" + x.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%")
+                    .toList();
+            spec = spec.and((root, q, cb) -> {
+                var sub = q.subquery(UUID.class);
+                var p2 = sub.from(Producto.class);
+                var barras = p2.join("codigosBarras");
+                sub.select(p2.get("id")).where(cb.equal(barras, t));
+                var todas = cb.and(palabras.stream().map(w -> cb.like(root.get("busqueda"), w, '\\'))
+                        .toArray(jakarta.persistence.criteria.Predicate[]::new));
+                return cb.or(todas, root.get("id").in(sub));
+            });
+        }
+        if (modeloId != null) {
+            spec = spec.and((root, q, cb) -> cb.equal(root.get("modeloId"), modeloId));
+        }
+        if (categoriaId != null) {
+            Set<UUID> ids = descendientes(categoriaId);
+            spec = spec.and((root, q, cb) -> root.get("categoriaId").in(ids));
+        }
+        if (activo != null) {
+            spec = spec.and((root, q, cb) -> cb.equal(root.get("activo"), activo));
+        }
+        int t = Math.min(Math.max(tamano, 1), 200);
+        var resultado = productos.findAll(spec, PageRequest.of(Math.max(pagina, 0), t, Sort.by("nombre", "codigo")));
+        Diccionario d = diccionario(resultado.getContent());
+        return Pagina.de(resultado, p -> vista(p, false, d));
+    }
+
+    private Set<UUID> descendientes(UUID raiz) {
+        if (!categorias.existsById(raiz)) {
+            throw ErrorNegocio.validacion("categoriaId", "Categoría no válida");
+        }
+        Map<UUID, List<UUID>> hijos = categorias.findAll().stream().filter(c -> c.getPadreId() != null)
+                .collect(Collectors.groupingBy(Categoria::getPadreId,
+                        Collectors.mapping(Categoria::getId, Collectors.toList())));
+        Set<UUID> resultado = new HashSet<>();
+        List<UUID> pendientes = new ArrayList<>(List.of(raiz));
+        while (!pendientes.isEmpty()) {
+            UUID actual = pendientes.removeLast();
+            if (resultado.add(actual)) {
+                pendientes.addAll(hijos.getOrDefault(actual, List.of()));
+            }
+        }
+        return resultado;
+    }
+
+    // ---------- Presentaciones ----------
+
+    @Transactional
+    public PresentacionVista agregarPresentacion(UUID productoId, String nombre, BigDecimal factor) {
+        entidad(productoId);
+        if (factor == null || factor.signum() <= 0) {
+            throw ErrorNegocio.validacion("factor", "El factor de conversión debe ser mayor que cero");
+        }
+        if (presentaciones.existsByProductoIdAndNombreIgnoreCase(productoId, nombre)) {
+            throw ErrorNegocio.conflicto("El producto ya tiene la presentación " + nombre);
+        }
+        Presentacion p = presentaciones.save(new Presentacion(productoId, nombre, factor));
+        return new PresentacionVista(p.getId(), p.getNombre(), p.getFactor());
+    }
+
+    @Transactional
+    public void eliminarPresentacion(UUID productoId, UUID presentacionId) {
+        Presentacion p = presentaciones.findById(presentacionId).filter(x -> x.getProductoId().equals(productoId))
+                .orElseThrow(() -> ErrorNegocio.noEncontrado("Presentación no encontrada"));
+        presentaciones.delete(p);
+    }
+
+    // ---------- CatalogoApi ----------
+
+    @Override
+    @Transactional(readOnly = true)
+    public Optional<ProductoInfo> producto(UUID id) {
+        return productos.findById(id).map(this::info);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public ProductoInfo activoRequerido(UUID id, String campo) {
+        if (id == null) {
+            throw ErrorNegocio.validacion(campo, "El producto es obligatorio");
+        }
+        Producto p = productos.findById(id)
+                .orElseThrow(() -> ErrorNegocio.validacion(campo, "Producto no encontrado: " + id));
+        if (!p.isActivo()) {
+            throw ErrorNegocio.regla("PRODUCTO_INACTIVO", "El producto " + p.getCodigo() + " está desactivado")
+                    .con("productoId", id);
+        }
+        return info(p);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Optional<ProductoInfo> porCodigo(String codigo) {
+        if (codigo == null || codigo.isBlank()) {
+            return Optional.empty();
+        }
+        String c = codigo.trim();
+        return productos.findByCodigo(c).or(() -> productos.porCodigoBarras(c)).map(this::info);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Map<UUID, ProductoInfo> productos(Collection<UUID> ids) {
+        return infos(productos.findAllById(ids)).stream()
+                .collect(Collectors.toMap(ProductoInfo::id, Function.identity()));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<ProductoInfo> conStockMinimo() {
+        return infos(productos.conStockMinimo());
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public BigDecimal factorPresentacion(UUID productoId, UUID presentacionId) {
+        if (presentacionId == null) {
+            return BigDecimal.ONE;
+        }
+        return presentaciones.findById(presentacionId).filter(x -> x.getProductoId().equals(productoId))
+                .map(Presentacion::getFactor)
+                .orElseThrow(() -> ErrorNegocio.validacion("presentacionId", "Presentación no válida para el producto"));
+    }
+
+    @Override
+    @Transactional
+    public void actualizarCosto(UUID productoId, BigDecimal costo) {
+        productos.findById(productoId).ifPresent(p -> p.setCosto(costo));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<ProductoInfo> activos() {
+        return infos(productos.findByActivoTrueOrderByNombreAsc());
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<CategoriaInfo> categorias() {
+        return categorias.findAll().stream()
+                .map(c -> new CategoriaInfo(c.getId(), c.getNombre(), c.getPadreId(), c.isActivo())).toList();
+    }
+
+    @Override
+    @Transactional
+    public boolean cambiarPrecio(UUID productoId, BigDecimal precio, String origen, String motivo) {
+        if (precio == null || precio.signum() < 0) {
+            throw ErrorNegocio.validacion("precio", "El precio no puede ser negativo");
+        }
+        Producto p = entidad(productoId);
+        BigDecimal nuevo = precio.setScale(2, RoundingMode.HALF_UP);
+        BigDecimal anterior = p.getPrecio();
+        if (anterior.compareTo(nuevo) == 0) {
+            return false;
+        }
+        p.setPrecio(nuevo);
+        if (p.getModeloId() != null && !ORIGEN_MODELO.equals(origen)) {
+            p.setPrecioPropio(true);
+        }
+        historial.save(new PrecioHistorial(productoId, anterior, nuevo, origen, motivo, UsuarioActual.id().orElse(null)));
+        return true;
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Optional<ModeloInfo> modelo(UUID id) {
+        return modelos.findById(id).map(m -> {
+            List<AtributoInfo> attrs = m.atributoIds().stream().map(atributos::findById).flatMap(Optional::stream)
+                    .map(a -> new AtributoInfo(a.getId(), a.getCodigo(), a.getNombre(),
+                            valores.findByAtributoIdOrderByOrdenAscNombreAsc(a.getId()).stream()
+                                    .map(v -> new ValorInfo(v.getId(), v.getCodigo(), v.getNombre(), v.getOrden(),
+                                            v.isActivo()))
+                                    .toList()))
+                    .toList();
+            return new ModeloInfo(m.getId(), m.getCodigo(), m.getNombre(), m.isActivo(), attrs,
+                    infos(productos.findByModeloIdOrderByCodigoAsc(id)));
+        });
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Set<UUID> modelosExistentes(Collection<UUID> ids) {
+        if (ids == null || ids.isEmpty()) {
+            return Set.of();
+        }
+        return modelos.findByIdIn(ids).stream().map(Modelo::getId).collect(Collectors.toSet());
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<CambioPrecio> historialPrecio(UUID productoId) {
+        return historial.findByProductoIdOrderByRegistradoEnDesc(productoId).stream().map(ProductosServicio::cambio)
+                .toList();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<CambioPrecio> historialPrecio(UUID productoId, UUID sedeId) {
+        return historial.findByProductoIdAndSedeIdOrderByRegistradoEnDesc(productoId, sedeId).stream()
+                .map(ProductosServicio::cambio).toList();
+    }
+
+    private static CambioPrecio cambio(PrecioHistorial h) {
+        return new CambioPrecio(h.getId(), h.getAnterior(), h.getNuevo(), h.getOrigen(), h.getMotivo(),
+                h.getUsuarioId(), h.getRegistradoEn(), h.getSedeId());
+    }
+
+    @Override
+    @Transactional
+    public void registrarCambioPrecioSede(UUID productoId, UUID sedeId, BigDecimal anterior, BigDecimal nuevo,
+                                          String origen, String motivo) {
+        historial.save(new PrecioHistorial(productoId, sedeId, anterior, nuevo, origen, motivo,
+                UsuarioActual.id().orElse(null)));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public boolean enUso(String lista, String codigo) {
+        return ListasValores.UNIDAD_MEDIDA.equals(lista) && productos.existsByUnidad(codigo);
+    }
+}
