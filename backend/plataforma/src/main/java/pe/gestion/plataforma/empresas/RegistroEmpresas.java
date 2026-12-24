@@ -1,0 +1,226 @@
+package pe.gestion.plataforma.empresas;
+
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.security.SecureRandom;
+import java.time.Duration;
+import java.time.OffsetDateTime;
+import java.util.Base64;
+import java.util.HexFormat;
+import java.util.UUID;
+
+import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
+
+import pe.gestion.auth.CuentasApi;
+import pe.gestion.compartido.api.Parametros;
+import pe.gestion.compartido.error.ErrorNegocio;
+import pe.gestion.compartido.persistencia.ConfiguracionPersistencia;
+import pe.gestion.compartido.persistencia.TransaccionControl;
+import pe.gestion.compartido.tiempo.Fechas;
+import pe.gestion.plataforma.control.Empresa;
+import pe.gestion.plataforma.control.EmpresaModulo;
+import pe.gestion.plataforma.control.Plan;
+import pe.gestion.plataforma.control.Repositorios.EmpresaModuloRepositorio;
+import pe.gestion.plataforma.control.Repositorios.EmpresaRepositorio;
+import pe.gestion.plataforma.control.Repositorios.PlanRepositorio;
+import pe.gestion.plataforma.control.Repositorios.RubroRepositorio;
+import pe.gestion.plataforma.control.Repositorios.TrabajoRepositorio;
+import pe.gestion.plataforma.control.TrabajoAprovisionamiento;
+
+/** Registro de empresas: valida, contrata los módulos del plan y encola el aprovisionamiento. */
+@Service
+public class RegistroEmpresas {
+
+    public static final String PLAN_PRUEBA = "PRUEBA";
+    /** Parámetro global: empresas que se pueden registrar por el registro público en 24 horas. */
+    public static final String REGISTROS_PUBLICOS_POR_DIA = "REGISTROS_PUBLICOS_POR_DIA";
+    static final int PRIORIDAD_ALTA = 10;
+
+    public record Solicitud(String ruc, String razonSocial, String rubro, String correoContacto, String telefono,
+                            String adminCorreo, String adminNombre, String adminClave) {}
+
+    /** Estados que ve quien consulta su registro: no muestran el estado de vida de la empresa. */
+    public static final String EN_PROCESO = "EN_PROCESO";
+    public static final String LISTA = "LISTA";
+    public static final String FALLIDA = "FALLIDA";
+    /** Mensaje fijo de un aprovisionamiento fallido: el error interno solo lo ven los operadores. */
+    public static final String MENSAJE_FALLIDA =
+            "No pudimos preparar la empresa. El equipo de la plataforma ya fue avisado.";
+    /** Tiempo desde la activación durante el que el token del registro sigue sirviendo para consultar el estado. */
+    static final Duration CONSULTA_TRAS_ACTIVACION = Duration.ofHours(24);
+
+    /** Respuesta del registro público: {@code tokenEstado} se envía en {@code X-Token-Registro} para consultar. */
+    public record RegistroAceptado(UUID empresaId, String estado, OffsetDateTime registradoEn, String tokenEstado) {}
+
+    /** Estado del registro: {@code EN_PROCESO}, {@code LISTA} o {@code FALLIDA}, con un mensaje solo al fallar. */
+    public record EstadoRegistro(UUID empresaId, String estado, OffsetDateTime registradoEn, String mensaje) {}
+
+    private static final SecureRandom ALEATORIO = new SecureRandom();
+
+    private final EmpresaRepositorio empresas;
+    private final PlanRepositorio planes;
+    private final RubroRepositorio rubros;
+    private final EmpresaModuloRepositorio contrataciones;
+    private final TrabajoRepositorio trabajos;
+    private final CuentasApi cuentas;
+    private final HistorialEmpresas historial;
+    private final TransactionTemplate tx;
+    private final Parametros parametros;
+
+    RegistroEmpresas(EmpresaRepositorio empresas, PlanRepositorio planes, RubroRepositorio rubros,
+                     EmpresaModuloRepositorio contrataciones, TrabajoRepositorio trabajos, CuentasApi cuentas,
+                     HistorialEmpresas historial, Parametros parametros,
+                     @Qualifier(ConfiguracionPersistencia.TX_CONTROL) PlatformTransactionManager txControl) {
+        this.historial = historial;
+        this.parametros = parametros;
+        this.tx = new TransactionTemplate(txControl);
+        this.empresas = empresas;
+        this.planes = planes;
+        this.rubros = rubros;
+        this.contrataciones = contrataciones;
+        this.trabajos = trabajos;
+        this.cuentas = cuentas;
+    }
+
+    static String tipoContribuyente(String ruc) {
+        if (ruc == null || !ruc.matches("\\d{11}")) {
+            throw ErrorNegocio.validacion("ruc", "El RUC debe tener exactamente 11 dígitos");
+        }
+        if (ruc.startsWith("10")) return "PERSONA_NATURAL";
+        if (ruc.startsWith("20")) return "PERSONA_JURIDICA";
+        throw ErrorNegocio.validacion("ruc", "El RUC debe empezar en 10 (persona natural) o 20 (persona jurídica)");
+    }
+
+    /**
+     * Registra la empresa desde la plataforma, con el RUC verificado. Si el correo del administrador ya tiene cuenta,
+     * primero comprueba su clave con el bloqueo por intentos del inicio de sesión, en una transacción propia, para que
+     * el fallo quede contado aunque el registro se revierta; recién entonces registra en otra transacción.
+     */
+    public Empresa registrar(Solicitud s, String planCodigo, boolean prioritaria) {
+        String tipo = tipoContribuyente(s.ruc());
+        cuentas.comprobarClaveDeRegistro(s.adminCorreo(), s.adminClave());
+        return tx.execute(estado -> registrarEnTransaccion(s, tipo, planCodigo, prioritaria, Empresa.ORIGEN_PLATAFORMA,
+                true, null));
+    }
+
+    /**
+     * Registro público con el plan de prueba: el RUC queda sin verificar y la respuesta lleva el token para consultar
+     * el estado. Además respeta el tope global de registros públicos en 24 horas. El tope se cuenta con un bloqueo de
+     * transacción, así que registros en paralelo no lo superan.
+     */
+    public RegistroAceptado registrarPublico(Solicitud s) {
+        String tipo = tipoContribuyente(s.ruc());
+        cuentas.comprobarClaveDeRegistro(s.adminCorreo(), s.adminClave());
+        String token = tokenAleatorio();
+        Empresa e = tx.execute(estado -> {
+            exigirCupoPublico();
+            return registrarEnTransaccion(s, tipo, PLAN_PRUEBA, false, Empresa.ORIGEN_REGISTRO, false, huella(token));
+        });
+        return new RegistroAceptado(e.getId(), EN_PROCESO, e.getCreadoEn(), token);
+    }
+
+    private void exigirCupoPublico() {
+        empresas.bloquearRegistrosPublicos();
+        int tope = parametros.entero(REGISTROS_PUBLICOS_POR_DIA, null, 50);
+        OffsetDateTime ahora = OffsetDateTime.now();
+        OffsetDateTime desde = ahora.minusHours(24);
+        if (empresas.registrosPublicosDesde(desde) >= tope) {
+            OffsetDateTime primero = empresas.primerRegistroPublicoDesde(desde);
+            long segundos = primero == null ? 60
+                    : Math.max(1, java.time.Duration.between(ahora, primero.plusHours(24)).toSeconds() + 1);
+            throw new ErrorNegocio(org.springframework.http.HttpStatus.TOO_MANY_REQUESTS, "DEMASIADOS_REGISTROS",
+                    "Se alcanzó el máximo de registros de empresas por día; intente más tarde")
+                    .con(ErrorNegocio.REINTENTAR_EN, segundos);
+        }
+    }
+
+    private Empresa registrarEnTransaccion(Solicitud s, String tipo, String planCodigo, boolean prioritaria,
+                                           String origen, boolean rucVerificado, String hashTokenRegistro) {
+        // Solo un RUC verificado reserva el RUC: uno sin verificar no impide que el dueño legítimo se registre.
+        if (empresas.existsByRucAndRucVerificadoTrueAndEstadoNot(s.ruc(), Empresa.Estado.ELIMINADA)) {
+            throw ErrorNegocio.conflicto("Ya existe una empresa registrada con ese RUC");
+        }
+        if (s.rubro() == null || !rubros.existsById(s.rubro())) {
+            throw ErrorNegocio.validacion("rubro", "Rubro no válido: " + s.rubro());
+        }
+        Plan plan = planes.findByCodigo(planCodigo).filter(Plan::isActivo)
+                .orElseThrow(() -> ErrorNegocio.validacion("plan", "Plan no válido: " + planCodigo));
+
+        UUID administrador = cuentas.obtenerOCrear(s.adminCorreo(), s.adminNombre(), s.adminClave(), true);
+        Empresa nueva = new Empresa(s.ruc(), s.razonSocial(), tipo, s.rubro(), s.correoContacto(), s.telefono(),
+                plan.getId(), prioritaria);
+        nueva.setOrigen(origen);
+        nueva.setRucVerificado(rucVerificado);
+        nueva.setHashTokenRegistro(hashTokenRegistro);
+        Empresa empresa = empresas.save(nueva);
+        for (String modulo : plan.getModulos()) {
+            contrataciones.save(new EmpresaModulo(empresa.getId(), modulo, EmpresaModulo.ORIGEN_PLAN, Fechas.hoy(), null));
+        }
+        int prioridad = (!plan.isEsPrueba() || prioritaria) ? PRIORIDAD_ALTA : 0;
+        trabajos.save(new TrabajoAprovisionamiento(empresa.getId(), prioridad, administrador));
+        historial.registrar(empresa.getId(), HistorialEmpresas.REGISTRO, HistorialEmpresas.detalle(
+                "plan", plan.getCodigo(), "rubro", s.rubro(), "prioritaria", prioritaria));
+        return empresa;
+    }
+
+    /**
+     * Estado del registro para quien tiene su token. Responde el mismo 404 si la empresa no existe, si el token falta o
+     * no corresponde, si la empresa está ELIMINADA o si pasaron más de 24 horas desde que quedó activa.
+     */
+    @TransaccionControl(readOnly = true)
+    public EstadoRegistro estado(UUID empresaId, String tokenEstado) {
+        Empresa e = empresas.findById(empresaId)
+                .filter(x -> tokenCorresponde(x, tokenEstado))
+                .orElseThrow(RegistroEmpresas::registroNoEncontrado);
+        if (e.getEstado() == Empresa.Estado.ELIMINADA) {
+            throw registroNoEncontrado();
+        }
+        if (e.getActivadaEn() != null) {
+            if (e.getActivadaEn().plus(CONSULTA_TRAS_ACTIVACION).isBefore(OffsetDateTime.now())) {
+                throw registroNoEncontrado();
+            }
+            return new EstadoRegistro(e.getId(), LISTA, e.getCreadoEn(), null);
+        }
+        return switch (e.getEstado()) {
+            case PENDIENTE -> new EstadoRegistro(e.getId(), EN_PROCESO, e.getCreadoEn(), null);
+            case ERROR_APROVISIONAMIENTO -> new EstadoRegistro(e.getId(), FALLIDA, e.getCreadoEn(), MENSAJE_FALLIDA);
+            // Sin activación no hay otro estado propio de un registro en curso.
+            default -> throw registroNoEncontrado();
+        };
+    }
+
+    private static ErrorNegocio registroNoEncontrado() {
+        return new ErrorNegocio(HttpStatus.NOT_FOUND, "REGISTRO_NO_ENCONTRADO", "Registro no encontrado");
+    }
+
+    /** Compara las huellas en tiempo constante; una empresa sin huella (registrada por la plataforma) no coincide. */
+    static boolean tokenCorresponde(Empresa e, String token) {
+        if (token == null || token.isBlank() || e.getHashTokenRegistro() == null) {
+            return false;
+        }
+        return MessageDigest.isEqual(huella(token).getBytes(StandardCharsets.US_ASCII),
+                e.getHashTokenRegistro().getBytes(StandardCharsets.US_ASCII));
+    }
+
+    /** Token aleatorio de 32 bytes en base64url, igual que los tokens de {@code auth}. */
+    static String tokenAleatorio() {
+        byte[] bytes = new byte[32];
+        ALEATORIO.nextBytes(bytes);
+        return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
+    }
+
+    /** SHA-256 en hexadecimal; solo se guarda la huella, nunca el token. */
+    static String huella(String token) {
+        try {
+            MessageDigest md = MessageDigest.getInstance("SHA-256");
+            return HexFormat.of().formatHex(md.digest(token.getBytes(StandardCharsets.UTF_8)));
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+}
