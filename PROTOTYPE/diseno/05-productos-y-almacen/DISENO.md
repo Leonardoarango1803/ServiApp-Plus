@@ -79,7 +79,6 @@ Falta en el backend:
 - **Precio por opción:** el cambio de varios precios acepta una lista de variantes, pero solo con un porcentaje o al sugerido. Para poner un precio fijo a "las de manga larga" hay que enviarlas una por una.
 - **Pérdidas por fechas:** el sistema solo entrega las de traslados. Falta sumar las bajas y los faltantes de conteo, con su costo. La consulta de traslados devuelve el costo a quien solo puede ver el inventario.
 - **Productos por archivo:** solo existe la carga de ingresos. Crear productos desde un archivo no está en la especificación.
-- **Decimales con coma en el archivo:** el sistema separa por coma y por punto y coma a la vez, así que `ACE-01;7,5` se lee como cantidad 7 y costo 5, sin avisar. Debería usar un solo separador por archivo.
 - **Pegar desde Excel:** las celdas llegan separadas por tabulaciones, que el sistema no acepta. La pantalla las convierte antes de enviar.
 - **Tono del color:** las opciones guardan código y nombre, no el tono.
 - **Solo algunas combinaciones:** el sistema crea todas las que se cruzan. La pantalla tendría que enviar una petición por combinación, y si una falla quedan a medias.

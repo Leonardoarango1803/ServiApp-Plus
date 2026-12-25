@@ -14,6 +14,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 import org.springframework.dao.DataIntegrityViolationException;
@@ -245,7 +246,7 @@ public class MovimientosServicio implements InventarioApi {
             int n = numeros == null ? i + 1 : numeros.get(i);
             Optional<ProductoInfo> p = catalogo.porCodigo(l.codigo());
             if (p.isEmpty()) {
-                errores.add(new ErrorLinea(n, "codigo", "Código inexistente: " + l.codigo()));
+                errores.add(new ErrorLinea(n, "codigo", "Código inexistente: " + recortar(l.codigo())));
             } else if (!p.get().activo()) {
                 errores.add(new ErrorLinea(n, "codigo", "El producto " + p.get().codigo() + " está desactivado"));
             }
@@ -260,9 +261,57 @@ public class MovimientosServicio implements InventarioApi {
         return convertidas;
     }
 
+    /** El código como se devuelve en un error: el archivo puede traer cualquier texto. */
+    private static String recortar(String codigo) {
+        return codigo == null || codigo.length() <= 60 ? codigo : codigo.substring(0, 60) + "…";
+    }
+
+    /** Decimales que se guardan de una cantidad y de un costo: con más, entraría otro valor. */
+    private static final int DECIMALES_CANTIDAD = 3;
+    private static final int DECIMALES_COSTO = MotorInventario.ESCALA_COSTO;
+
+    private static boolean sobranDecimales(BigDecimal v, int decimales) {
+        return v != null && v.stripTrailingZeros().scale() > decimales;
+    }
+
+    /** Un número con coma decimal, y uno cuya coma también podría separar miles. */
+    private static final Pattern CON_COMA = Pattern.compile("[+-]?\\d*,\\d+");
+    private static final Pattern DUDOSO = Pattern.compile("[+-]?0*[1-9]\\d*,\\d{3}");
+    /** Con punto solo es dudoso si el mismo archivo escribe otros decimales con coma. */
+    private static final Pattern DUDOSO_CON_PUNTO = Pattern.compile("[+-]?0*[1-9]\\d*\\.\\d{3}");
+
     /**
-     * Ingreso desde CSV con columnas {@code codigo,cantidad[,costo]} (separador coma o punto y coma,
-     * cabecera opcional). Los errores se informan con el número de línea del archivo.
+     * Un número del archivo. La coma decimal solo se acepta si las columnas se separan con punto y coma, y nunca si
+     * también podría separar miles: {@code 1,234} no se adivina.
+     */
+    private static BigDecimal numeroCsv(String texto, String separador) {
+        String t = texto.trim();
+        boolean coma = ";".equals(separador) && CON_COMA.matcher(t).matches() && !DUDOSO.matcher(t).matches();
+        return NumerosAcotados.leer(coma ? t.replace(',', '.') : t);
+    }
+
+    private static String mensajeNumero(String texto) {
+        String t = texto.trim();
+        return DUDOSO.matcher(t).matches() ? mensajeDudoso(t) : "Número no válido";
+    }
+
+    /** El cero final deja claro que son decimales, en cualquier archivo con punto y coma. */
+    private static String mensajeDudoso(String t) {
+        return "\"" + t + "\" se puede leer de dos formas. Escriba " + t.replaceAll("[.,]", "") + " o "
+                + t.replace('.', ',') + "0";
+    }
+
+    /** Columnas con datos: las vacías del final no cuentan, porque Excel las agrega. */
+    private static int columnas(String[] campos) {
+        int n = campos.length;
+        while (n > 0 && campos[n - 1].isBlank()) n--;
+        return n;
+    }
+
+    /**
+     * Ingreso desde CSV con columnas {@code codigo,cantidad[,costo]} y cabecera opcional. Todo el archivo usa un
+     * separador: punto y coma si está en la primera línea con texto, y coma si no. Los errores se informan con el
+     * número de línea del archivo.
      */
     @Transactional
     public Resultado ingresarCsv(Cabecera c, InputStream archivo, String clave) {
@@ -276,34 +325,73 @@ public class MovimientosServicio implements InventarioApi {
         try (BufferedReader lector = new BufferedReader(new InputStreamReader(archivo, StandardCharsets.UTF_8))) {
             String texto;
             int n = 0;
+            String separador = null;
+            int maximo = 3;
+            boolean decimalesConComa = false;
+            List<ErrorLinea> dudososConPunto = new ArrayList<>();
             while ((texto = lector.readLine()) != null) {
                 n++;
                 if (n == 1 && texto.startsWith("﻿")) {
                     texto = texto.substring(1);
                 }
                 if (texto.isBlank()) continue;
-                String[] campos = texto.split("[,;]", -1);
-                if (lineas.isEmpty() && errores.isEmpty() && campos[0].trim().equalsIgnoreCase("codigo")) continue;
-                if (campos.length < 2) {
-                    errores.add(new ErrorLinea(n, null, "Se esperan las columnas codigo,cantidad[,costo]"));
+                boolean primera = separador == null;
+                if (primera) separador = texto.contains(";") ? ";" : ",";
+                String[] campos = texto.split(separador, -1);
+                int columnas = columnas(campos);
+                if (primera && campos[0].trim().equalsIgnoreCase("codigo")) {
+                    if (columnas < 2 || columnas > 3 || !campos[1].trim().equalsIgnoreCase("cantidad")
+                            || columnas > 2 && !campos[2].trim().equalsIgnoreCase("costo")) {
+                        // Con otro orden se cruzarían la cantidad y el costo.
+                        errores.add(new ErrorLinea(n, null, "La cabecera debe ser codigo" + separador + "cantidad o codigo"
+                                + separador + "cantidad" + separador + "costo, en ese orden"));
+                        throw errores(errores);
+                    }
+                    maximo = columnas;
+                    continue;
+                }
+                if (lineas.size() + errores.size() >= MAX_LINEAS) {
+                    throw ErrorNegocio.validacion("archivo", "Máximo " + MAX_LINEAS + " líneas por archivo");
+                }
+                if (campos.length < 2 || columnas > maximo) {
+                    errores.add(new ErrorLinea(n, null, "Se esperan las columnas " + (maximo == 2
+                            ? "codigo" + separador + "cantidad"
+                            : "codigo" + separador + "cantidad[" + separador + "costo]")));
                     continue;
                 }
                 String campo = "cantidad";
+                String valor = campos[1];
+                if (";".equals(separador)) {
+                    for (int i = 1; i < columnas; i++) {
+                        String t = campos[i].trim();
+                        decimalesConComa |= CON_COMA.matcher(t).matches();
+                        if (DUDOSO_CON_PUNTO.matcher(t).matches() && t.length() <= NumerosAcotados.MAXIMO_TEXTO) {
+                            dudososConPunto.add(new ErrorLinea(n, i == 1 ? "cantidad" : "costo", mensajeDudoso(t)));
+                        }
+                    }
+                }
                 try {
-                    BigDecimal cantidad = NumerosAcotados.leer(campos[1]);
+                    BigDecimal cantidad = numeroCsv(valor, separador);
                     campo = "costo";
-                    BigDecimal costo = campos.length > 2 && !campos[2].isBlank() ? NumerosAcotados.leer(campos[2]) : null;
+                    valor = campos.length > 2 ? campos[2] : "";
+                    BigDecimal costo = valor.isBlank() ? null : numeroCsv(valor, separador);
+                    if (sobranDecimales(cantidad, DECIMALES_CANTIDAD)) {
+                        errores.add(new ErrorLinea(n, "cantidad", "Máximo " + DECIMALES_CANTIDAD + " decimales"));
+                        continue;
+                    }
+                    if (sobranDecimales(costo, DECIMALES_COSTO)) {
+                        errores.add(new ErrorLinea(n, "costo", "Máximo " + DECIMALES_COSTO + " decimales"));
+                        continue;
+                    }
                     lineas.add(new LineaCodigo(campos[0].trim(), cantidad, costo));
                     numeros.add(n);
                 } catch (NumeroFueraDeLimite e) {
                     errores.add(new ErrorLinea(n, campo, NumeroFueraDeLimite.MENSAJE));
                 } catch (NumberFormatException e) {
-                    errores.add(new ErrorLinea(n, campo, "Número no válido"));
-                }
-                if (lineas.size() + errores.size() > MAX_LINEAS) {
-                    throw ErrorNegocio.validacion("archivo", "Máximo " + MAX_LINEAS + " líneas por archivo");
+                    errores.add(new ErrorLinea(n, campo, mensajeNumero(valor)));
                 }
             }
+            if (decimalesConComa) errores.addAll(dudososConPunto);
         } catch (IOException e) {
             throw ErrorNegocio.validacion("archivo", "No se pudo leer el archivo");
         }

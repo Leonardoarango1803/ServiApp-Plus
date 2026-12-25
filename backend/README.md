@@ -242,6 +242,19 @@ Las vistas de una sola sede (lista de faltantes, grilla de asistencia, planilla 
 - Reactivarla respeta el límite `SEDES` del plan (422 `LIMITE_PLAN`). Sus almacenes siguen inactivos y nadie la recibe asignada.
 - Un almacén no se crea, reactiva ni muda a una sede inactiva (409 `SEDE_INACTIVA`), y un almacén con stock no cambia de sede (409: primero se traslada la mercadería).
 
+## Ingreso por archivo (módulo `INVENTARIO`)
+
+`POST /api/v1/inventario/ingresos/csv` recibe un CSV en UTF-8 con las columnas `codigo,cantidad[,costo]` y cabecera opcional. Es todo o nada: con un error responde 422 con `errores: [{linea, campo, mensaje}]` y no carga ninguna línea.
+
+- **Separador:** punto y coma si aparece en la primera línea con texto; si no, coma. Todo el archivo usa el mismo.
+- **Decimales:** con punto y coma valen `7.5` y `7,5`. Con coma, solo `7.5`.
+- **Números dudosos:** en un archivo con punto y coma, `1,234` da error, porque podría ser 1234 o 1.234. También `1.234,50` y `1,234.50`. `1.234` vale 1.234, salvo que el archivo use coma decimal en otro número: entonces también da error. Para escribirlo sin duda: `1234` o `1,2340`.
+- **Precisión:** hasta 3 decimales en la cantidad y 4 en el costo. Con más da error, porque se guardaría redondeado.
+- **Cabecera:** `codigo`, `cantidad` y, si está, `costo`, en ese orden. Con otro orden o nombre da error, para no cruzar la cantidad y el costo.
+- **Columnas:** dos o tres, y no más que las de la cabecera. Las vacías al final se aceptan.
+
+En un archivo con coma no se distingue una coma decimal de un separador: `ACE-01,7,5` es una línea válida de tres columnas, cantidad 7 y costo 5. Con la cabecera `codigo,cantidad` da error.
+
 ## Traslados entre sedes (módulo `INVENTARIO`)
 
 Llevan mercadería de una sede a otra con seguimiento. Entre almacenes de una misma sede se sigue usando `POST /api/v1/inventario/transferencias`; entre sedes distintas esa transferencia responde 409 `TRASLADO_REQUERIDO`.
