@@ -379,7 +379,7 @@ ${e?'':`<button class="ln" data-ed="abre">${I('look')}Personalizar</button>`}</d
 ${e?bandeja():''}<div class="panes ${e?'edit':''}">${k.map(tarjeta).join('')||`<div class="dots glass" style="--w:12;--t:12"><h2>Tu inicio está vacío</h2><p class="mute">Agrega las tarjetas que más uses.</p></div>`}</div>`}
 
 const POS={manana:['26%','46px'],tarde:['64%','14px'],atardecer:['66%','50px'],noche:['72%','14px']};
-const ajustes=()=>`<div class="aj"><h1>${st.rol=='admin'?'Tu inicio':'Ajustes'}</h1><section class="pane glass"><div class="opt"><div><h2 id="l-auto">Cambiar el paisaje con la hora</h2><p class="mute">El sol se mueve durante el día y el tema pasa a oscuro de noche.</p></div><button class="sw" role="switch" id="auto" aria-checked="${!MO[G.tema]}" aria-labelledby="l-auto"></button></div>
+const ajustes=()=>`<div class="aj"><h1>${st.rol=='admin'?'Tu inicio':'Ajustes'}</h1>${['caja','alma','enc'].includes(st.rol)?`<section class="pane glass"><div class="opt"><div><h2>Tu trabajo</h2><p class="mute">Tus turnos, los días que viniste y lo que cobras.</p></div><button class="ln" data-mio>Ver lo tuyo</button></div></section>`:''}<section class="pane glass"><div class="opt"><div><h2 id="l-auto">Cambiar el paisaje con la hora</h2><p class="mute">El sol se mueve durante el día y el tema pasa a oscuro de noche.</p></div><button class="sw" role="switch" id="auto" aria-checked="${!MO[G.tema]}" aria-labelledby="l-auto"></button></div>
 <div class="temas" role="radiogroup" aria-label="Tema fijo">${Object.keys(MO).map(k=>`<button role="radio" data-tema="${k}" aria-checked="${G.tema==k}"><span class="mini" data-m="${k}" style="--l:${POS[k][0]};--p:${POS[k][1]}"><i></i><u></u><b></b></span>${MO[k][0]}</button>`).join('')}</div>
 <div class="opt" style="margin-top:16px"><p class="mute">${MO[G.tema]?`Tema fijo: ${MO[G.tema][0].toLowerCase()}. No cambia con la hora.`:`Ahora se ve: ${MO[st.m][0].toLowerCase()}. Elige un tema para dejarlo fijo.`}</p><button class="ln" id="dia">${I('play')}Ver un día completo</button></div></section>
 <section class="pane glass opt"><div><h2>Tarjetas y accesos del inicio</h2><p class="mute">Elige qué ves al entrar, en qué orden y de qué tamaño.</p></div><button class="go" data-ed="abre">${I('look')}Personalizar</button></section>
@@ -443,6 +443,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(e.ta
 if(!b){if(!e.target.closest('#fly'))cierra();return}const d=b.dataset;
 if(d.area)return abre(b);
 if('close' in d)b.closest('dialog').close();
+if('mio' in d)return location.href=`../09-personal-y-planilla/index.html?rol=yo&de=${st.rol}${st.emp?'&emp='+encodeURIComponent(st.emp):''}${st.tocado||qs.get('m')?'&m='+st.m:''}${dentro?'&dentro=1':''}#mi-semana`;
 if(d.toast){b.closest('dialog')?.close();toast(d.toast)}
 if(d.open){cierra();$('#'+d.open).showModal()}
 if(d.go=='CONFIGURACION'&&['admin','per','enc'].includes(st.rol)&&b.id!='perfil')return location.href=`../12-ajustes/index.html?rol=${st.rol}${st.emp?'&emp='+encodeURIComponent(st.emp):''}${st.tocado||qs.get('m')?'&m='+st.m:''}${dentro?'&dentro=1':''}`;

@@ -59,6 +59,8 @@ Sale de tus respuestas del 11 de diciembre y de la [propuesta de planilla](../..
 ## Por definir
 
 - **Feriados trabajados:** no se habló de ellos. Por ahora se pagan como un día normal, y un extra se agrega como bono.
+- **Medio día con sueldo fijo:** si el turno del sábado es de medio día, a quien tiene sueldo fijo se le descuenta medio día, aunque haya cumplido su turno. Conviene descontar solo lo que faltó de su turno.
+- **Ver el monto antes de cobrar:** el prototipo lo muestra y avisa que puede cambiar. La alternativa es mostrarlo recién al confirmar el pago.
 
 ## Quién ve qué
 
@@ -71,6 +73,23 @@ Sale de tus respuestas del 11 de diciembre y de la [propuesta de planilla](../..
 
 Solo quien administra ve cuánto gana cada persona. La encargada de sede ve en la libreta lo que cada uno tiene por descontar, igual que el cajero, porque los adelantos salen de su caja. La encargada de personal no ve ningún monto: al crear a alguien, la administradora completa cuánto gana, y al darlo de baja, paga su liquidación.
 
+## Lo tuyo
+
+Cada persona consulta lo suyo desde el celular. Solo mira: no marca, no cambia y no ve lo de nadie más.
+
+| Pantalla | Qué muestra |
+|---|---|
+| Tus turnos | Si trabaja hoy y mañana, su semana y quién más tiene turno hoy en su sede |
+| Tus días | Su mes en calendario y los totales. Al tocar un día salen su turno, su asistencia y cuándo se pagó |
+| Tus pagos | Cuándo cobra, cuánto lleva, lo que gana, lo que se descuenta y las boletas anteriores |
+
+- Quien no usa ningún módulo entra directo aquí. En el control "Prototipo" es el rol Trabajador, con Leonardo de ejemplo.
+- El cajero, la almacenera y la encargada de sede llegan desde su perfil, con "Ver lo tuyo". Conservan su menú.
+- A quien gana por día se le muestra lo que lleva hasta hoy. A quien tiene sueldo fijo, lo que recibirá.
+- Si falta marcar un día, se le avisa para que lo pida antes del pago.
+
+Falta en el backend: rutas para que cada persona consulte solo sus turnos, su asistencia, sus pagos y su boleta. Hoy todo pide permisos de Personal o Planilla, que muestran a todo el equipo.
+
 **Vista del cajero:** en el control "Prototipo" se elige el rol. El cajero ve solo la asistencia de su sede y marca los días. No ve turnos, pagos, equipo ni cuánto gana cada persona. En la libreta sí ve lo que cada uno tiene por descontar y el día en que cobró. Un día que ya está en un pago no lo puede cambiar: se lo pide a la administradora. En el backend falta separar ese permiso: `PERSONAL:VER`, que hace falta para ver la libreta, también permite consultar las condiciones de pago de cada empleado. Lo mismo pasa con las dos encargadas.
 
-Sin diseñar: la vista de cada trabajador, permisos y vacaciones pedidos con anticipación, copiar el horario de una semana a otra, planilla oficial y reportes de personal. Las personas y los montos son de ejemplo.
+Sin diseñar: permisos y vacaciones pedidos con anticipación, copiar el horario de una semana a otra, planilla oficial y reportes de personal. Las personas y los montos son de ejemplo.
