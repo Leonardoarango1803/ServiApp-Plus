@@ -42,6 +42,7 @@ En celular, el menú de abajo cambia a estas pantallas.
 - Un cambio de varios precios se muestra completo antes de aplicarlo.
 - No puede haber dos cambios programados del mismo producto para el mismo día y la misma sede.
 - Se avisa si el precio queda por debajo del costo, pero se permite guardar.
+- El almacenero crea productos sin costo ni precio, también por archivo. No se venden hasta que quien administra los complete. Aparecen primero en Precios, con quién los creó.
 - Un producto puede tener hasta tres características: talla, color y una más, como manga o material. La tercera se elige de las que ya usa la empresa o se crea ahí mismo, y queda para los demás productos.
 - Se crea un producto por cada combinación de lo que se marcó, con su propio stock y código. Antes de crear se dice cuántos serán.
 - Las características no cambian mientras el producto tenga variantes. Solo se agregan más opciones, y las combinaciones que ya existen no se repiten.
@@ -66,7 +67,7 @@ En celular, el menú de abajo cambia a estas pantallas.
 
 | Rol | Alcance |
 |---|---|
-| Almacenero | Su sede. No ve precios de compra ni ganancias en las fichas, ni acomoda el plano. Maneja categorías, opciones, códigos y cajas. En Pérdidas ve cantidades, no dinero |
+| Almacenero | Su sede. Crea productos sin costo ni precio. No ve precios de compra ni ganancias en las fichas, ni acomoda el plano. Maneja categorías, opciones, códigos y cajas. En Pérdidas ve cantidades, no dinero |
 | Encargada de sede | Su sede. Ingresa, mueve, cuenta, pide y envía a otra sede. No cambia la ficha, no da de baja ni revierte, y tampoco ve costos ni ganancias. Ingresa por archivo o por tabla e imprime etiquetas. En Pérdidas ve cantidades, no dinero |
 | Administrador | Todas las sedes, precios, metas, plano y almacenes |
 
@@ -76,6 +77,7 @@ Falta en el backend:
 
 - **Costo visible:** quien puede ver el inventario recibe también el costo y la ganancia. La pantalla los oculta al almacenero, pero el sistema debería no enviarlos. También afecta al cajero, que necesita ese permiso para buscar productos.
 
+- **Producto sin precio:** falta poder crearlo sin costo ni precio, impedir que se venda y listar los que esperan precio.
 - **Precio por opción:** el cambio de varios precios acepta una lista de variantes, pero solo con un porcentaje o al sugerido. Para poner un precio fijo a "las de manga larga" hay que enviarlas una por una.
 - **Pérdidas por fechas:** el sistema solo entrega las de traslados. Falta sumar las bajas y los faltantes de conteo, con su costo. La consulta de traslados devuelve el costo a quien solo puede ver el inventario.
 - **Productos por archivo:** solo existe la carga de ingresos. Crear productos desde un archivo no está en la especificación.
@@ -91,15 +93,18 @@ Necesita tu decisión:
 
 - **Mover dentro de la sede:** el rol de ejemplo Encargado de sede no incluía ese permiso. Se agregó, porque sin él no podría llevar mercadería del depósito a la tienda.
 - **Compras para la encargada:** no entra a Compras. Si un producto no está en ninguna sede, la pantalla le dice que Compras lo ve como sugerido.
-- **Quién crea productos:** el prototipo deja que el almacenero los cree con costo y precio de venta. La alternativa es que los cree sin precio y el administrador lo complete.
-- **Cuánto reponer:** el prototipo propone llegar al doble del mínimo.
 - **Pedir a otra sede:** se propone solo si a la otra sede le queda más que el mínimo. Si no, se propone comprar.
 - **Metas de ganancia:** los porcentajes son de ejemplo.
 - **Costo del sugerido:** el prototipo empieza con el promedio, como dice la especificación. Con la última compra, el sugerido sube apenas sube el proveedor.
 - **Quién cambia tallas, colores y categorías:** el almacenero puede, porque también crea productos.
 - **Qué es una pérdida:** el uso del negocio no se cuenta. Si quieres verlo, sería una línea aparte.
 - **Papel de las etiquetas:** hay hoja A4 de 24, hoja A4 de 65 y rollo de 50 × 25 mm. Falta saber qué impresora usas.
-- **Subcategorías:** la pantalla llega a dos niveles. El sistema acepta más.
+
+Ya decidido, el 25 de diciembre de 2026:
+
+- **Quién crea productos:** el almacenero los crea sin costo ni precio, y quien administra los completa.
+- **Cuánto reponer:** hasta el doble del mínimo.
+- **Subcategorías:** dos niveles, aunque el sistema acepta más.
 
 Las promociones, los cupones y las campañas están en [Promociones](../15-promociones/DISENO.md).
 

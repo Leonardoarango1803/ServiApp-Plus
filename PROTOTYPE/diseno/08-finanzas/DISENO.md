@@ -1,6 +1,6 @@
 # Finanzas
 
-Prototipo navegable: abrir [index.html](index.html) en el navegador, o entrar desde [Inicio y menú](../01-inicio-y-menu/index.html) con Dinero o "Disponible". El botón "Prototipo" no es parte del producto: cambia la hora y muestra la vista de celular. Los datos vuelven al inicio al recargar la página.
+Prototipo navegable: abrir [index.html](index.html) en el navegador, o entrar desde [Inicio y menú](../01-inicio-y-menu/index.html) con Dinero o "Disponible". El botón "Prototipo" no es parte del producto: cambia el rol y la hora, y muestra la vista de celular. Los datos vuelven al inicio al recargar la página.
 
 ## Idea
 
@@ -52,12 +52,16 @@ En celular, el menú de abajo cambia a estas pantallas y el calendario muestra m
 - La mora se cuenta pasados los días de espera y hasta el día del pago. Un pago cubre primero la mora, después los cargos y al final el alquiler. Se perdona con una nota.
 - El alquiler cambia desde un mes que todavía no tenga pagos, con una nota.
 - Al terminar un contrato, la garantía cubre primero la deuda y después los daños. Lo que sobra se devuelve. Si no alcanza, la deuda queda por cobrar.
+- Al terminar un contrato se elige cómo se cobra el último mes: completo o por los días usados. Si ya se había pagado de más, esa parte se devuelve junto con la garantía.
 - Un contrato se anula solo si no tiene pagos ni garantía. Si ya los tiene, se termina.
 - En Impuestos se ven las fechas, no los montos. Una declaración se marca desde que termina su mes, y si pasó la fecha queda fuera de plazo.
 - El régimen cambia desde el primer mes sin presentar. Una empresa con RUC 20 no puede estar en el Nuevo RUS.
 - Sin animación, si la persona pidió menos movimiento.
 
-Solo el administrador entra a Finanzas.
+| Rol | Alcance |
+|---|---|
+| Administrador | Todo |
+| Contadora | Solo ve. Lo único que puede marcar son las declaraciones presentadas, porque su rol de ejemplo ya lleva ese permiso |
 
 ## Por definir
 
@@ -68,17 +72,20 @@ Falta en el backend:
 - **Editar un contrato:** no se puede corregir el teléfono, la mora ni la fecha de fin después de registrarlo.
 - **Dinero por sede:** la consulta suma las cuentas de toda la empresa en cada sede. La pantalla las separa.
 - **Interés antes de reprogramar:** el servidor recibe las cuotas ya armadas. La comparación con las de antes la hace la pantalla.
+- **Alquiler por días:** el sistema cobra el último mes completo. Falta calcularlo por días y devolver lo pagado de más.
 
 Necesita tu decisión:
 
 - **Pagar un impuesto:** al marcar una declaración no se registra el pago, porque el sistema no calcula montos. Se puede ofrecer anotar el gasto en ese momento.
-- **Último mes de un alquiler:** al terminar un contrato, el mes se cobra completo. La alternativa es cobrarlo por días.
-- **Quién usa los apartados:** la caja puede moverlos según el sistema. Aquí solo lo hace el administrador.
 
-- **Qué cuenta la proyección:** suma lo que ya tiene fecha y supone que lo vencido se paga y se cobra hoy. No incluye ventas nuevas, sueldos ni impuestos. La alternativa es sumar un promedio de ventas, que se acerca más a la realidad pero no es seguro.
-- **Ver Finanzas sin ser administrador:** el sistema separa ver, pagar y configurar. Un contador, por ejemplo, podría entrar solo a ver.
+Ya decidido, el 25 de diciembre de 2026:
 
-Ya decidido: también se paga desde la caja, como gasto del día. Con la caja compartida de la sede, la administradora usa la que esté abierta. La caja solo acepta la fecha de hoy y no puede quedar en negativo. Al anular, el dinero vuelve a la caja. Los préstamos y los cobros de alquiler también pueden entrar a ella.
+- **Último mes de un alquiler:** se elige al terminar, completo o por días.
+- **Finanzas para la contadora:** entra solo a ver.
+- **Apartados:** los mueve solo quien administra. El sistema hoy también se lo permite a la caja.
+- **Proyección:** suma lo que ya tiene fecha y supone que lo vencido se paga y se cobra hoy. No incluye ventas nuevas, sueldos ni impuestos.
+
+De antes: también se paga desde la caja, como gasto del día. Con la caja compartida de la sede, la administradora usa la que esté abierta. La caja solo acepta la fecha de hoy y no puede quedar en negativo. Al anular, el dinero vuelve a la caja. Los préstamos y los cobros de alquiler también pueden entrar a ella.
 
 Fuera de alcance, según las propuestas aprobadas:
 

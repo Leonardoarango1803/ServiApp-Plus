@@ -25,11 +25,13 @@ Cada rol entra viendo lo que le toca hacer, no solo cifras. Debajo del saludo, "
 | Rol | Paisaje | Lo primero que ve | Accesos |
 |---|---|---|---|
 | Administrador | Una calle con seis locales | Ventas de todas las sedes, cómo va cada una y lo que espera su visto bueno | Nueva venta, Recibir pedido, Registrar gasto |
-| Cajero | Un mostrador con seis bolsas | Cuánto debe haber en su cajón, y los pedidos y mensajes que lo esperan | Nueva venta, Registrar cobro, Cerrar caja |
+| Cajero | Un mostrador con seis bolsas | Desde qué hora está abierta su caja, y los pedidos y mensajes que lo esperan | Nueva venta, Registrar cobro, Cerrar caja |
 | Almacenero | Un estante con seis espacios | Lo que llega, lo que sale y lo que falta reponer | Recibir pedido, Nuevo traslado, Agregar producto |
 | Encargado de sede | Su local, con seis ventanas y puertas | Las ventas de su sede, quién vino hoy y lo que falta reponer | Nueva venta, Marcar asistencia, Cerrar caja |
 | Encargado de personal | Seis personas del equipo | Quién vino hoy y lo que falta resolver con el equipo | Marcar asistencia, Ver turnos, Invitar persona |
 | Contadora | Seis archivadores | Los comprobantes por resolver, con su vencimiento, y el registro del mes | Registro del mes, Ver comprobantes, Ver reportes |
+| Dos roles, como cajero y almacenero | El del primer rol que se le dio | El inicio de ese primer rol, con las tareas y los módulos de los dos | Los del primer rol |
+| Rol propio de la empresa | La calle con seis locales | El resumen, las tareas y la agenda, con lo que permiten sus módulos | Los que permitan sus módulos |
 
 **Quién lo arma:** hay tres capas.
 
@@ -38,6 +40,8 @@ Cada rol entra viendo lo que le toca hacer, no solo cifras. Debajo del saludo, "
 3. El de cada persona. Lo cambia con "Personalizar" y puede volver al de su rol.
 
 Cambiar el inicio de un rol no toca el de quien ya lo personalizó.
+
+Quien tiene varios roles puede agregar a su inicio las tarjetas de todos.
 
 ## Marca según el plan (propuesta)
 
@@ -94,6 +98,8 @@ La campana reúne lo que vence: por cobrar, proveedores, gastos fijos, alquilere
 - El menú muestra solo los módulos con acceso efectivo. El backend los da en `modulos/disponibles`. Un área con un solo módulo entra directo.
 - Una tarjeta nueva se ofrece solo a quien le sirve. "Esperan tu visto bueno", por ejemplo, es para quien administra.
 - Quien trabaja en una sola sede ve esa sede y no la puede cambiar.
+- Las tareas y la agenda se calculan de los otros módulos. No hay una lista aparte.
+- El cajero no ve cuánto debe haber en su cajón. La encargada de sede sí.
 - Todos los roles, menos Administrador, son ejemplos: el sistema solo crea el rol Administrador, y cada empresa define los demás.
 - El menú flotante pasa a barra inferior desde 860 px de ancho.
 - El vidrio se vuelve casi opaco si la persona pidió menos transparencia, y el movimiento se apaga si pidió menos animación.
@@ -101,10 +107,7 @@ La campana reúne lo que vence: por cobrar, proveedores, gastos fijos, alquilere
 ## Por definir
 
 - **Logo y nombre de la empresa:** el backend ya los guarda (`GET /api/v1/marca` y `GET /api/v1/marca/logo`). Falta conectarlos al construir la aplicación.
-- **Tareas de hoy:** no hay una lista de tareas en las especificaciones. Hay que decidir si se calculan de otros módulos o se crea esa función.
-- **Agenda:** los vencimientos están repartidos en varios módulos; falta definir de dónde se lee la semana completa.
-- **Persona con varios roles:** falta decidir con qué inicio empieza. Se propone el del primer rol que se le dio, con las tarjetas de todos para agregar.
-- **Rol creado por la empresa:** falta decidir con qué empieza. Se propone el resumen, las tareas y la agenda, con lo que permitan sus módulos.
-- **Paisaje de un rol propio:** se propone la calle con locales.
+- **Tareas de hoy y agenda:** ya está decidido que salen de los otros módulos. Falta una consulta que las junte, porque hoy están repartidas.
+- **Orden de los roles:** no se revisó si el backend guarda cuál se le dio primero a cada persona. El inicio lo necesita.
 - **Dónde se guarda:** no se revisó si el backend ya tiene dónde guardar el inicio de un rol y el de una persona.
 - **Pantallas de cada módulo:** Ventas y Caja abren [su diseño](../04-ventas-y-caja/DISENO.md); Inventario, Almacenes y Precios, [el suyo](../05-productos-y-almacen/DISENO.md); Compras, [el suyo](../06-compras/DISENO.md); Mesa de ayuda, [el suyo](../07-clientes-y-mesa-de-ayuda/DISENO.md); Finanzas, [el suyo](../08-finanzas/DISENO.md); Personal y Planilla, [el suyo](../09-personal-y-planilla/DISENO.md); Reportes, [el suyo](../10-reportes/DISENO.md); Facturación, [el suyo](../11-facturacion/DISENO.md); Tienda web, [el suyo](../13-tienda-web/DISENO.md); Simuladores, [el suyo](../14-simuladores/DISENO.md); Promociones, [el suyo](../15-promociones/DISENO.md); Pagos en línea, [el suyo](../16-pagos-en-linea/DISENO.md); y Ajustes, [el suyo](../12-ajustes/DISENO.md), que abre quien administra. El círculo del perfil abre los ajustes personales: el paisaje y las tarjetas del inicio. Quien está en Personal también ve ahí sus turnos, días y pagos. En los demás aparece un aviso de que aún no están diseñados.

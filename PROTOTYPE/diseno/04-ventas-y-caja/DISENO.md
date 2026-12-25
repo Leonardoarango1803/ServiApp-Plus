@@ -20,7 +20,7 @@ Vender es armar una bolsa: el estante a un lado y la venta siempre a la vista al
 | Ventas | Ver lo vendido hoy por medio de pago, abrir una venta, devolver productos o anularla |
 | Cambiar un producto | Recibir algo vendido, entregar otra talla o uno o varios productos distintos, y cobrar o devolver la diferencia, en un solo paso |
 | Por cobrar | Ver quién debe, cuánto y desde cuándo, y registrar el cobro. Abajo quedan los cobros hechos, con su recibo, y se puede anular uno |
-| Caja | Abrir, ver cuánto debe haber en el cajón y registrar ingresos, egresos y dinero guardado |
+| Caja | Abrir, registrar ingresos, egresos y dinero guardado. Quien dirige la sede ve además cuánto debe haber en el cajón |
 | Cerrar caja | Contar por billetes o escribir el total, comparar, y decidir cuánto se guarda y cuánto queda |
 
 En celular, la venta queda resumida en una barra y se abre a pantalla completa. El menú de abajo cambia a las pantallas de venta.
@@ -49,6 +49,9 @@ En celular, la venta queda resumida en una barra y se abre a pantalla completa. 
 - El cambio de talla compara los precios de hoy. Si las dos prendas valen lo mismo no se cobra nada, aunque el cliente haya comprado con descuento. Nunca se devuelve más de lo que pagó.
 - En el cambio por otro producto, lo devuelto vale lo que el cliente pagó, con sus descuentos. Lo nuevo se cobra al precio de hoy, con su promoción, o con el descuento de personal si la venta lo tuvo.
 - Lo que se vende por peso no se cambia. Se puede devolver.
+- Cada empresa pone en [Ajustes](../12-ajustes/DISENO.md) cuántos días hay para cambiar y qué categorías no se cambian. Empieza en 7 días. El plazo se cuenta desde la primera venta, aunque ya haya habido otro cambio.
+- El descuento a mano pide un permiso aparte. El de personal lo sigue dando el cajero.
+- Si lo cargado al sueldo pasa del próximo pago, la pantalla lo avisa y deja seguir. No dice cuánto gana la persona.
 - Lo que vuelve con una falla queda aparte y no regresa a la venta. En ese caso se puede entregar una igual.
 - El cambio queda como una venta nueva unida a la anterior, y no cuenta como otra venta del día. Solo suma o resta la diferencia.
 - Una venta con cambios no se anula. Se puede devolver lo que queda o volver a cambiarlo.
@@ -59,17 +62,19 @@ En celular, la venta queda resumida en una barra y se abre a pantalla completa. 
 - Si la sede permite cobrar sin caja abierta, el efectivo queda anotado aparte, en "Efectivo fuera de caja", y la venta sale marcada. Con Yape o tarjeta nunca hace falta una caja.
 - La cámara sigue abierta después de cada lectura y cada código agrega uno. Si no se puede leer, se escribe.
 - Solo el administrador agrega, renombra o desactiva cajas. Una caja abierta no se desactiva. El código no se repite en la sede ni se cambia después.
-- Del fondo guardado se saca para depositar, pagar mercadería, un gasto, el dueño o la caja. Se anota quién lo lleva, la fecha y el motivo. Un depósito pide la cuenta y el número de operación.
+- Del fondo guardado, el cajero saca para pagar mercadería o un gasto. Quien dirige la sede saca además para depositar, para la caja o para el dueño. Se anota quién lo lleva, la fecha y el motivo. Un depósito pide la cuenta y el número de operación.
 - Cuando el dueño retira un apartado que cumplió su meta, el apartado se cierra.
 - Una venta a cuenta con cobros no se anula hasta anular esos cobros. El aviso los muestra para abrirlos desde ahí.
 - Al cerrar se cuenta primero y se compara después, para no copiar el monto esperado.
+- El cajero no ve cuánto debe haber en el cajón, ni en Caja ni en un aviso, hasta que cuenta. Si corrige después de comparar, queda guardado también su primer conteo.
+- Tampoco ve el total vendido hoy, pero sí cada venta y cada movimiento. Sumándolos podría calcularlo.
 - Si falta más que la tolerancia, hay que explicar qué pasó. Lo que sobra se puede marcar como ventas sin registro.
 - Lo que queda en el cajón es el fondo sugerido de la siguiente apertura. Si se abre con otro monto, la diferencia queda registrada.
 - Sin animación, si la persona pidió menos movimiento.
 
 | Rol | Alcance |
 |---|---|
-| Cajero | Su sede y su caja. No anula ventas ni cobros, ni devuelve. Cambia un producto si no hay que devolver dinero |
+| Cajero | Su sede y su caja. No anula ventas ni cobros, ni devuelve, ni da descuentos a mano sin permiso. Cambia un producto si no hay que devolver dinero |
 | Encargada de sede | Todas las cajas de su sede, anulaciones, devoluciones y cierres anteriores |
 | Administrador | Todas las sedes, anulaciones, devoluciones y cierres anteriores |
 
@@ -90,23 +95,30 @@ Falta en el backend:
 - **Cambio de un producto:** no existe. Hoy serían una devolución y una venta aparte, sin unir, y la caja movería el importe completo en vez de la diferencia.
 - **Permiso para cambiar:** devolver exige el permiso de anular ventas, que el cajero no tiene. El cambio sin salida de dinero necesita uno propio.
 - **Caja de un cobro anulado:** el efectivo sale de la caja de quien anula, aunque haya entrado en otra. Con varias cajas abiertas, una quedaría con faltante y la otra con sobrante.
-- **Permiso para anular cobros:** hoy lo puede hacer cualquiera que cobre. En el prototipo solo quien dirige la sede.
+- **Permiso para anular cobros:** hoy lo puede hacer cualquiera que cobre. Debe pedir el permiso de anular.
+- **Permiso para el descuento a mano:** no existe. Hoy lo da cualquiera que venda.
+- **Permisos del fondo:** el retiro del dueño, el depósito y el paso a la caja deben pedir el permiso de supervisar cajas. Hoy basta con operar una.
+- **Monto esperado:** el servidor se lo envía al cajero. No debería hacerlo hasta que cuente, y debe guardar el primer conteo.
+- **Plazo y categorías del cambio:** faltan las dos reglas. El plazo se cuenta desde la venta original.
+- **Aviso de deuda con el sueldo:** falta una consulta que diga si pasa del próximo pago, sin entregar el sueldo.
 - **Efectivo fuera de caja:** la venta se guarda sin caja, pero ninguna consulta suma ese efectivo.
 - **Del fondo a la caja:** hoy son dos registros sueltos, una salida del fondo y un ingreso en la caja.
 - **Prenda con falla:** la devolución siempre regresa el stock a un almacén. Falta poder apartarla.
 
 Necesita tu decisión:
 
-- **Quién saca del fondo:** hoy puede hacerlo cualquiera que opere una caja, también el retiro del dueño. Puedes reservarlo a quien dirige la sede.
-- **Quién anula un cobro:** el prototipo se lo deja a quien dirige la sede, igual que anular una venta. Si el cajero también puede, conviene limitarlo a los cobros de su caja del día.
-- **Qué se puede cambiar:** el prototipo permite todo lo que no se vende por peso, también alimentos. Puedes dejar fuera algunas categorías.
-- **Plazo para cambiar:** el prototipo no pone un límite de días. Puedes fijar uno, y la pantalla avisaría cuando ya pasó.
-- **Comprobante del cambio:** el prototipo emite una nota de crédito y una boleta nueva, aunque no haya diferencia. Confírmalo con tu contador.
-- **Monto esperado:** el cajero lo ve en Caja durante el día. Ocultárselo haría el conteo más confiable.
+- **Comprobante del cambio:** el prototipo emite una nota de crédito y una boleta nueva, aunque no haya diferencia. Falta confirmarlo con el contador.
 - **Devolver un pago con Yape o tarjeta:** el sistema no devuelve ese dinero. La pantalla avisa que se hace a mano.
-- **Descuento manual:** hoy lo puede dar cualquiera que venda, porque el backend no tiene un permiso aparte.
-- **Tope para cargar al sueldo:** hoy no hay uno. Lo que no alcanza en un pago pasa al siguiente, así que alguien podría deber varios pagos.
-- **Descuento de personal:** el prototipo usa 10 % como ejemplo. En Ajustes empieza en 0 y cada sede pone el suyo.
-- **Tolerancia:** cada empresa define la suya. El prototipo usa S/ 5.00 como ejemplo.
+
+Ya decidido, el 25 de diciembre de 2026:
+
+- **Fondo:** el cajero saca para mercadería y gastos. El retiro del dueño, solo quien dirige la sede.
+- **Anular un cobro:** solo quien dirige la sede.
+- **Monto esperado:** oculto para el cajero hasta que cuenta.
+- **Descuento a mano:** con permiso aparte.
+- **Compras cargadas al sueldo:** se avisa si pasan del próximo pago, sin bloquear.
+- **Cambios:** cada empresa pone el plazo y las categorías. Empieza en 7 días.
+
+De antes: el descuento de personal y la tolerancia los pone cada empresa. El prototipo usa 10 % y S/ 5.00 como ejemplo.
 
 "Imprimir" solo muestra un aviso. La cámara es una simulación.

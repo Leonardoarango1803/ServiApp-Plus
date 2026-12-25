@@ -28,6 +28,7 @@ En celular, el menú de abajo cambia a estas pantallas y la conversación ocupa 
 ## Reglas
 
 - Quien atiende ve sus conversaciones y las que no tiene nadie. El administrador ve todas y las reasigna.
+- Con los casos es igual: cada quien ve los suyos y los que nadie tomó. Al pasar un caso a otra persona, sale de su lista.
 - Responder una conversación sin asignar la deja a cargo de quien respondió.
 - En WhatsApp se puede escribir libremente hasta 24 horas después del último mensaje del cliente. Después solo se envía una plantilla aprobada.
 - Las notas internas y los comentarios de un caso nunca llegan al cliente.
@@ -50,8 +51,8 @@ En celular, el menú de abajo cambia a estas pantallas y la conversación ocupa 
 
 | Rol | Alcance |
 |---|---|
-| Cajero | Sus mensajes y los que no tiene nadie, todos los casos, los clientes y sus estados de cuenta. No cambia límites de crédito |
-| Administrador | Todos los mensajes, reasignar, borrar datos personales, límites de crédito, tiempos de atención, WhatsApp y configuración |
+| Cajero | Sus mensajes y casos y los que no tiene nadie, los clientes y sus estados de cuenta. No cambia límites de crédito |
+| Administrador | Todos los mensajes y casos, reasignar, borrar datos personales, límites de crédito, tiempos de atención, WhatsApp y configuración |
 
 ## Por definir
 
@@ -60,15 +61,16 @@ Falta en el backend:
 - **Límite de crédito:** el mismo permiso sirve para crear clientes y para cambiar cuánto se les fía. El prototipo separa las dos cosas: el cajero crea clientes y solo el administrador cambia el límite.
 - **Texto de las plantillas:** el servidor guarda el nombre, el idioma, una descripción y cuántos datos lleva, pero no el texto ni qué va en cada dato. Sin eso no se puede mostrar cómo le llega al cliente.
 - **Estado de cuenta:** entrega identificadores internos. Faltan el número de la venta y del cobro, y el motivo de la anulación.
+- **Casos por persona:** hoy el servidor entrega los de todo el equipo. Debe limitarlos como las conversaciones, salvo con el permiso de supervisar.
 - **Comparar personas y categorías:** los tiempos se piden de una en una. Hace falta una consulta que los traiga juntos.
 - **Errores de Meta:** llegan en inglés, tal como los manda Meta.
 - **Quitar un número apagado:** no se puede, así que queda en la lista.
 - **El número a la vista:** el servidor no lo guarda aparte; se usa el nombre que se le puso al canal.
 
-Necesita tu decisión:
+Ya decidido, el 25 de diciembre de 2026:
 
-- **Minutos de espera en rojo:** el prototipo marca la espera desde los 30 minutos. El sistema todavía no tiene ese valor para las conversaciones, solo para los casos.
-- **Quién ve los casos:** hoy, quien atiende ve los casos de todo el equipo, aunque no vea las conversaciones ajenas.
+- **Minutos de espera en rojo:** desde los 30. El sistema todavía no tiene ese valor para las conversaciones, solo para los casos.
+- **Quién ve los casos:** cada quien los suyos y los que nadie tomó. Quien supervisa, todos.
 
 ## Fuera de alcance
 

@@ -68,6 +68,7 @@ El prototipo muestra tres casos: quien administra ve todo, la encargada de perso
 - Un rol propio que permite editar roles solo lo da un Administrador, y solo él devuelve el acceso a quien lo tiene. Quien gestiona usuarios sí puede quitar ese rol o el acceso. En el prototipo, el ejemplo es el rol Gerente y Julia Campos, que está sin acceso.
 - Al borrar un rol se cierran sus puertas, su nombre queda libre y el historial guarda qué permitía. El de Administrador no se borra.
 - Una regla de sede manda sobre la de la empresa.
+- El plazo para cambiar un producto empieza en 7 días y, con 0, solo se cambia el mismo día. Las categorías que no se cambian se marcan en una lista.
 - Si la empresa no puso la suya, rige la de ServiApp Plus. Cuando esa cambia, aparece en los cambios de la regla.
 - El aviso de fechas especiales acepta de 0 a 365 días. Con 0 avisa el mismo día.
 - Lo que trae el sistema en las listas se apaga. Lo que agregó la empresa también se borra.
@@ -85,6 +86,8 @@ Proteger a la última persona administradora, borrar un rol, elegirlo sin poder 
 - **Cambios hechos por ServiApp Plus:** el historial de una regla entrega solo los de la empresa y sus sedes, aunque la especificación pide también los globales.
 - **Volver a la regla de la empresa:** ninguna ruta borra la regla propia de una sede. Tampoco está en el diseño.
 - **Tope de días del aviso de fechas especiales:** el servidor no tiene uno.
+- **Permisos nuevos:** faltan "Dar descuentos a mano", en Ventas, y "Ver costos y ganancia", en Reportes. El prototipo ya los muestra: el primero lo tiene la encargada de sede y el segundo, la contadora.
+- **Reglas para cambiar productos:** faltan el plazo y las categorías que no se cambian.
 - **Dar la llave de ver junto con las demás:** el servidor acepta un rol que puede vender y no puede ver las ventas. Aquí lo resuelve la pantalla.
 - **Pedir al menos un rol:** el servidor acepta dejar a una persona sin ninguno. La pantalla lo impide.
 
