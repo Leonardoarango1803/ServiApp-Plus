@@ -12,6 +12,7 @@ Vender es armar una bolsa: el estante a un lado y la venta siempre a la vista al
 |---|---|
 | Vender | Buscar por nombre o código, leer el código de barras, armar la venta y cobrar en el mismo panel |
 | Elegir talla | Al tocar un producto con tallas y colores, elegir la variante en una tabla. Un toque la agrega a la venta |
+| En espera | Guardar la venta de un cliente que vuelve luego, atender a otro y retomarla |
 | Ventas | Ver lo vendido hoy por medio de pago, abrir una venta, devolver productos o anularla |
 | Cambiar talla o color | Recibir una prenda vendida, entregar otra del mismo producto y cobrar o devolver la diferencia, en un solo paso |
 | Por cobrar | Ver quién debe, cuánto y desde cuándo, y registrar el cobro |
@@ -31,6 +32,10 @@ En celular, la venta queda resumida en una barra y se abre a pantalla completa. 
 - En una línea de la venta se puede cambiar la talla, el color o la tercera característica sin perder la cantidad.
 - Sin una caja abierta no se cobra en efectivo. Los otros medios sí.
 - Una devolución descuenta primero la deuda del cliente y el resto sale en efectivo.
+- Una venta en espera la ven todas las cajas de la sede, y cualquiera puede retomarla. Se le puede poner un nombre para reconocerla.
+- La espera no aparta stock ni fija el precio. Al retomarla se avisa si algo ya se vendió, y se quita o se reduce.
+- Si se retoma una venta con otra a medias, la que estaba a medias queda en espera.
+- Al cerrar la última caja de la sede se descartan las que siguen en espera. La pantalla lo avisa antes.
 - Una venta de otro día se busca con el número de venta o de comprobante que está en el papel del cliente.
 - El cambio de talla compara los precios de hoy. Si las dos prendas valen lo mismo no se cobra nada, aunque el cliente haya comprado con descuento. Nunca se devuelve más de lo que pagó.
 - Lo que vuelve con una falla queda aparte y no regresa a la venta. En ese caso se puede entregar una igual.
@@ -58,6 +63,7 @@ Falta en el backend:
 - **Lista de ventas:** se puede pedir una venta o el resumen, pero no la lista del día. La pantalla Ventas la necesita.
 - **Efectivo recibido y vuelto:** no se guardan. La pantalla los calcula y se pierden al terminar.
 - **Buscar productos:** exige el permiso de ver inventario, así que el rol de cajero también debe tenerlo.
+- **Venta en espera:** no existe. Si se guardara solo en el equipo, otra caja no podría retomarla.
 - **Cambio de talla:** no existe. Hoy serían una devolución y una venta aparte, sin unir, y la caja movería el importe completo en vez de la diferencia.
 - **Permiso para cambiar:** devolver exige el permiso de anular ventas, que el cajero no tiene. El cambio sin salida de dinero necesita uno propio.
 - **Prenda con falla:** la devolución siempre regresa el stock a un almacén. Falta poder apartarla.
@@ -71,4 +77,4 @@ Necesita tu decisión:
 - **Descuento manual:** hoy lo puede dar cualquiera que venda, porque el backend no tiene un permiso aparte.
 - **Tolerancia:** cada empresa define la suya. El prototipo usa S/ 5.00 como ejemplo.
 
-Sin diseñar: cambiar por un producto distinto, descuento por planilla, consumo del personal, venta en espera, anular un cobro, elegir entre varias cajas abiertas, venta sin caja obligatoria, leer códigos con la cámara, configurar cajas y mover el fondo guardado. "Imprimir" solo muestra un aviso.
+Sin diseñar: cambiar por un producto distinto, descuento por planilla, consumo del personal, anular un cobro, elegir entre varias cajas abiertas, venta sin caja obligatoria, leer códigos con la cámara, configurar cajas y mover el fondo guardado. "Imprimir" solo muestra un aviso.
