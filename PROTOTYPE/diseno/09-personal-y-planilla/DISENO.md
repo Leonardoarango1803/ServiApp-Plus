@@ -94,6 +94,17 @@ Cada persona consulta lo suyo desde el celular. No marca asistencia, no cambia n
 
 Falta en el backend: rutas para que cada persona consulte solo sus turnos, su asistencia, sus pagos y su boleta. Hoy todo pide permisos de Personal o Planilla, que muestran a todo el equipo.
 
+## Resumen del mes
+
+Se abre desde Equipo y desde Tus reportes. Muestra el mes de cada persona como una fila de cuadritos, igual que en la libreta, y los totales junto a los del mes anterior. Si el mes no ha terminado, se compara hasta el mismo día.
+
+- Quien administra ve además cuánto pagó: los pagos entregados más los adelantos, por persona y por sede. Cuenta lo entregado en el mes, aunque sea por días del mes anterior. Lo que falta pagar va aparte.
+- Las compras a cuenta no se suman, porque no es dinero que salió. Ya están descontadas de los pagos.
+- Las encargadas ven los días, sin montos. La descarga tampoco los trae. El cajero no entra.
+- No hay tardanzas, porque la libreta no guarda la hora de llegada.
+
+Falta en el backend: un resumen por mes y sede, y datos de personal para armar reportes propios.
+
 ## Permisos y vacaciones
 
 - La persona elige permiso, salud o vacaciones, los días y el motivo. En un permiso el motivo es obligatorio. Puede cancelar el pedido mientras no le respondan.
@@ -115,4 +126,4 @@ Falta en el backend: los pedidos y sus respuestas, y marcar una falta justificad
 
 Falta en el backend: copiar una semana de turnos y la lista de feriados. En el prototipo los feriados son de ejemplo.
 
-Sin diseñar: avisar la respuesta por WhatsApp, planilla oficial y reportes de personal. Las personas y los montos son de ejemplo.
+Sin diseñar: avisar la respuesta por WhatsApp, planilla oficial. Las personas y los montos son de ejemplo.

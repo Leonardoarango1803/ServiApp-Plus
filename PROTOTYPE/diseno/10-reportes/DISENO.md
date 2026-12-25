@@ -13,7 +13,7 @@ La ganancia se ve como un billete de S/ 100 cortado en dos: la parte que paga la
 | Ventas | Ver cuánto se vendió, compararlo con el período anterior, y saber cómo pagaron, qué día se vende más y qué salió más |
 | Ganancia | Ver cuánto queda de cada S/ 100 y qué producto o categoría deja más |
 | Sedes | Comparar ventas, ganancia, venta promedio, mercadería, diferencias de caja y traslados |
-| Tus reportes | Buscar y abrir los reportes que armó la empresa |
+| Tus reportes | Buscar y abrir los reportes que armó la empresa. Quien administra y la encargada de sede también abren el [resumen del mes del personal](../09-personal-y-planilla/index.html) |
 | Reporte | Ver el gráfico y la tabla con totales, cambiar las fechas y descargar |
 | Armar un reporte | Elegir los datos, juntar filas, y poner columnas, cálculos, filtros, orden y gráfico, viendo cómo queda |
 
