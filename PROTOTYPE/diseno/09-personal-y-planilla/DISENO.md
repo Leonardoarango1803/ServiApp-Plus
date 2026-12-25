@@ -27,7 +27,7 @@ En celular, el menú de abajo cambia a estas pantallas y los turnos muestran sol
 
 Asistencia y turnos:
 
-- Un día se marca como completo, medio día, descanso, falta justificada o falta sin aviso. En un día futuro solo se puede marcar un descanso.
+- Un día se marca como completo, medio día, descanso, falta justificada o falta sin aviso. En un día futuro solo se puede marcar un descanso, o aceptar un permiso.
 - Si alguien de medio día sale más tarde, hay que elegir: contar el día completo o pagar horas extra.
 - "Marcar según el horario" muestra primero la lista. Quien lleva días sin venir sale desmarcado, y lo que ya estaba marcado no cambia.
 - Con dos días seguidos sin venir sale un aviso, hasta anotar qué pasó.
@@ -37,6 +37,7 @@ Asistencia y turnos:
 Pagos:
 
 - Se cobra por día trabajado o con sueldo fijo; cada día, semana, quincena, mes o al terminar.
+- Con sueldo fijo se descuenta solo lo que faltó del turno. Un turno de medio día cumplido no se descuenta. Falta revisar que el servidor calcule igual.
 - No se paga si falta marcar un día.
 - Los adelantos y las compras se descuentan solos, sin dejar el pago en negativo. Lo que no alcanza pasa al siguiente.
 - El descuento de un adelanto o una compra se puede bajar. Un bono u otro descuento pide su concepto.
@@ -59,8 +60,6 @@ Sale de tus respuestas del 11 de diciembre y de la [propuesta de planilla](../..
 ## Por definir
 
 - **Feriados trabajados:** no se habló de ellos. Por ahora se pagan como un día normal, y un extra se agrega como bono.
-- **Medio día con sueldo fijo:** si el turno del sábado es de medio día, a quien tiene sueldo fijo se le descuenta medio día, aunque haya cumplido su turno. Conviene descontar solo lo que faltó de su turno.
-- **Ver el monto antes de cobrar:** el prototipo lo muestra y avisa que puede cambiar. La alternativa es mostrarlo recién al confirmar el pago.
 
 ## Quién ve qué
 
@@ -75,13 +74,14 @@ Solo quien administra ve cuánto gana cada persona. La encargada de sede ve en l
 
 ## Lo tuyo
 
-Cada persona consulta lo suyo desde el celular. Solo mira: no marca, no cambia y no ve lo de nadie más.
+Cada persona consulta lo suyo desde el celular. No marca asistencia, no cambia nada y no ve lo de nadie más. Lo único que puede hacer es pedir un permiso o vacaciones.
 
 | Pantalla | Qué muestra |
 |---|---|
 | Tus turnos | Si trabaja hoy y mañana, su semana y quién más tiene turno hoy en su sede |
 | Tus días | Su mes en calendario y los totales. Al tocar un día salen su turno, su asistencia y cuándo se pagó |
-| Tus pagos | Cuándo cobra, cuánto lleva, lo que gana, lo que se descuenta y las boletas anteriores |
+| Tus pagos | Cuándo cobra, cuánto lleva, lo que gana, lo que se descuenta y las boletas anteriores. El monto se ve antes de cobrar, con el aviso de que puede cambiar |
+| Permisos | Pedir un permiso o vacaciones, y ver la respuesta |
 
 - Quien no usa ningún módulo entra directo aquí. En el control "Prototipo" es el rol Trabajador, con Leonardo de ejemplo.
 - El cajero, la almacenera y la encargada de sede llegan desde su perfil, con "Ver lo tuyo". Conservan su menú.
@@ -90,6 +90,23 @@ Cada persona consulta lo suyo desde el celular. Solo mira: no marca, no cambia y
 
 Falta en el backend: rutas para que cada persona consulte solo sus turnos, su asistencia, sus pagos y su boleta. Hoy todo pide permisos de Personal o Planilla, que muestran a todo el equipo.
 
+## Permisos y vacaciones
+
+- La persona elige permiso, salud o vacaciones, los días y el motivo. En un permiso el motivo es obligatorio. Puede cancelar el pedido mientras no le respondan.
+- El pedido aparece en Asistencia. Responden el administrador, la encargada de esa sede y la encargada de personal. El cajero lo ve, pero no responde ni quita permisos. Nadie responde su propio pedido.
+- Antes de responder se ve quién queda con turno y qué horas no cubre nadie.
+- Para no aceptar hay que escribir por qué.
+- Al aceptar, sus turnos de esos días salen del horario y no se le puede asignar otro. Si se quita el permiso, los turnos vuelven. No se puede quitar si algún día ya está en un pago.
+- A quien cobra por día no se le pagan esos días. A quien tiene sueldo fijo, quien responde elige si se descuentan los días que le tocaba venir.
+- Se piden como máximo 30 días seguidos y desde hoy.
+- Lo que se acuerda de palabra se registra en Turnos, con "Anotar".
+
+Por definir:
+
+- **Días de vacaciones que le quedan:** no se muestran, porque ya se decidió no calcular vacaciones por ahora.
+
+Falta en el backend: los pedidos y sus respuestas, y marcar una falta justificada en un día futuro. Hoy un día futuro solo admite descanso.
+
 **Vista del cajero:** en el control "Prototipo" se elige el rol. El cajero ve solo la asistencia de su sede y marca los días. No ve turnos, pagos, equipo ni cuánto gana cada persona. En la libreta sí ve lo que cada uno tiene por descontar y el día en que cobró. Un día que ya está en un pago no lo puede cambiar: se lo pide a la administradora. En el backend falta separar ese permiso: `PERSONAL:VER`, que hace falta para ver la libreta, también permite consultar las condiciones de pago de cada empleado. Lo mismo pasa con las dos encargadas.
 
-Sin diseñar: permisos y vacaciones pedidos con anticipación, copiar el horario de una semana a otra, planilla oficial y reportes de personal. Las personas y los montos son de ejemplo.
+Sin diseñar: avisar la respuesta por WhatsApp, copiar el horario de una semana a otra, planilla oficial y reportes de personal. Las personas y los montos son de ejemplo.
