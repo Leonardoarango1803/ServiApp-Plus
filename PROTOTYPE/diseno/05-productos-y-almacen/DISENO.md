@@ -13,7 +13,7 @@ El almacén se ve como es: un plano en perspectiva con sus estantes, y cada repi
 | Productos | Buscar por nombre o código, filtrar, crear productos e ingresar mercadería |
 | Por reponer | Ver qué falta en la tienda y de dónde traerlo: del almacén, de otra sede o de compras |
 | Ficha | Fotos, datos, dónde está, precio y movimientos de un producto |
-| Tallas y colores | Ver el stock de cada variante en una tabla y agregar combinaciones |
+| Producto con variantes | Ver el stock por talla y color, con una tabla por cada valor de la tercera característica si la hay, y agregar combinaciones |
 | Precios | Ver qué gana menos que la meta, subirlo al sugerido, cambiar varios a la vez o programar un cambio |
 | Almacén | Ver el plano, saber qué hay en cada estante, contar y acomodar |
 | Traslados | Enviar a otra sede, recibir, pedir y atender pedidos |
@@ -33,6 +33,10 @@ En celular, el menú de abajo cambia a estas pantallas.
 - Un cambio de varios precios se muestra completo antes de aplicarlo.
 - No puede haber dos cambios programados del mismo producto para el mismo día y la misma sede.
 - Se avisa si el precio queda por debajo del costo, pero se permite guardar.
+- Un producto puede tener hasta tres características: talla, color y una más, como manga o material. La tercera se elige de las que ya usa la empresa o se crea ahí mismo, y queda para los demás productos.
+- Se crea un producto por cada combinación de lo que se marcó, con su propio stock y código. Antes de crear se dice cuántos serán.
+- Las características no cambian mientras el producto tenga variantes. Solo se agregan más opciones, y las combinaciones que ya existen no se repiten.
+- El precio se cambia a todas las variantes, a las que comparten una opción, como las de manga larga, o a una sola. Cambiarlo a todas no toca las que tienen precio propio.
 - Cada producto lleva hasta 5 fotos JPG, PNG o WebP de 2 MB como máximo. La primera es la principal.
 - Los estantes también se mueven con las flechas del teclado.
 - Sin animación, si la persona pidió menos movimiento.
@@ -49,6 +53,8 @@ Falta en el backend:
 
 - **Costo visible:** quien puede ver el inventario recibe también el costo y la ganancia. La pantalla los oculta al almacenero, pero el sistema debería no enviarlos. También afecta al cajero, que necesita ese permiso para buscar productos.
 
+- **Precio por opción:** el cambio de varios precios acepta una lista de variantes, pero solo con un porcentaje o al sugerido. Para poner un precio fijo a "las de manga larga" hay que enviarlas una por una.
+
 Necesita tu decisión:
 
 - **Mover dentro de la sede:** el rol de ejemplo Encargado de sede no incluía ese permiso. Se agregó, porque sin él no podría llevar mercadería del depósito a la tienda.
@@ -60,4 +66,4 @@ Necesita tu decisión:
 
 Las promociones, los cupones y las campañas están en [Promociones](../15-promociones/DISENO.md).
 
-Sin diseñar: compras, carga masiva por archivo, crear almacenes, subcategorías, varios códigos de barras por producto, crear presentaciones, meta de ganancia por producto, elegir si el sugerido usa el costo promedio o el de la última compra, imprimir etiquetas, leer códigos con la cámara y el reporte de pérdidas por fechas.
+Sin diseñar: agregar un color nuevo, ordenar o desactivar las opciones de una característica, crear un producto con solo algunas combinaciones, ingresar mercadería de todas las variantes en una sola tabla, compras, carga masiva por archivo, crear almacenes, subcategorías, varios códigos de barras por producto, crear presentaciones, meta de ganancia por producto, elegir si el sugerido usa el costo promedio o el de la última compra, imprimir etiquetas, leer códigos con la cámara y el reporte de pérdidas por fechas.
