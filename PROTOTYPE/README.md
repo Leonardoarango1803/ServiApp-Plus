@@ -23,6 +23,7 @@ Referencias para el diseño del frontend, separadas por plataforma y módulo. Ca
 - [Ajustes](diseno/12-ajustes/DISENO.md): personas, roles, sedes, reglas, historial, plan y datos, en escritorio y celular.
 - [Tienda web](diseno/13-tienda-web/DISENO.md): pedidos, vitrina, entregas y configuración, y la tienda que ve el cliente, en escritorio y celular.
 - [Simuladores](diseno/14-simuladores/DISENO.md): probar promociones, precios y campañas antes de hacerlos, y comparar con lo que pasó, en escritorio y celular.
+- [Promociones](diseno/15-promociones/DISENO.md): promociones, cupones con código y campañas para las fechas del año, en escritorio y celular.
 
 ## Referencias
 

@@ -55,4 +55,6 @@ Necesita tu decisión:
 - **Pedir a otra sede:** se propone solo si a la otra sede le queda más que el mínimo. Si no, se propone comprar.
 - **Metas de ganancia:** los porcentajes son de ejemplo.
 
-Sin diseñar: promociones, cupones y campañas, compras, carga masiva por archivo, crear almacenes, subcategorías, varios códigos de barras por producto, crear presentaciones, meta de ganancia por producto, elegir si el sugerido usa el costo promedio o el de la última compra, imprimir etiquetas, leer códigos con la cámara y el reporte de pérdidas por fechas.
+Las promociones, los cupones y las campañas están en [Promociones](../15-promociones/DISENO.md).
+
+Sin diseñar: compras, carga masiva por archivo, crear almacenes, subcategorías, varios códigos de barras por producto, crear presentaciones, meta de ganancia por producto, elegir si el sugerido usa el costo promedio o el de la última compra, imprimir etiquetas, leer códigos con la cámara y el reporte de pérdidas por fechas.

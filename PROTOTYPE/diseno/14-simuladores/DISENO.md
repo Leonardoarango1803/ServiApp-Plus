@@ -35,7 +35,7 @@ En una simulación que ya empezó, la balanza compara lo que esperabas con lo qu
 | Antes de empezar no se puede comparar | Dice desde qué día se podrá |
 | Un reporte del total del día no tiene productos | Explica que hacen falta ventas con sus productos |
 
-La ganancia por producto está en [Reportes](../10-reportes/DISENO.md), aunque la entrega este módulo.
+Las promociones, los cupones y las campañas se manejan en [Promociones](../15-promociones/DISENO.md). La ganancia por producto está en [Reportes](../10-reportes/DISENO.md), aunque la entrega este módulo.
 
 ## Quién ve qué
 
@@ -65,6 +65,5 @@ El módulo viene en los planes de prueba y Profesional. Sin él, no aparece en e
 
 - Elegir las fechas exactas de las ventas usadas, que el servidor acepta.
 - Las promociones por horario y los modelos con tallas o colores.
-- La gestión de promociones, cupones y campañas, que falta en [Productos y almacén](../05-productos-y-almacen/DISENO.md). La campaña del ejemplo ya está registrada.
 - La descarga en Excel. El prototipo descarga solo CSV.
 - Los productos sin costo registrado, que salen sin ganancia. En el ejemplo todos lo tienen.
