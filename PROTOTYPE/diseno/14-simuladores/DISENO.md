@@ -19,6 +19,8 @@ El título dice el resultado en una frase: "Ganarías S/ 448.18 menos".
 
 Un producto con tallas y colores se elige una sola vez, entero o solo algunas de sus tallas. Si se prueba solo, el detalle va talla por talla. Junto a otros productos ocupa una fila que se abre.
 
+Una promoción puede valer solo unas horas. Unas barras muestran cuánto se vende en cada hora y se arrastra sobre ellas para elegir el horario, o se escribe. También ofrece probar las tres horas seguidas con menos ventas.
+
 En una simulación que ya empezó, la balanza compara lo que esperabas con lo que ganaste.
 
 ## Contraste con lo ya decidido
@@ -31,6 +33,7 @@ En una simulación que ya empezó, la balanza compara lo que esperabas con lo qu
 | El descuento se aplica a cada compra pasada | Un lleva 3 y paga 2 casi no cambia nada si pocos llevan de a 3, y la pantalla lo dice |
 | Si no queda ganancia por unidad, no hay empate | "Ninguna venta extra lo compensa" |
 | Un límite de unidades puede agotarse antes | Dice en qué fecha |
+| Fuera de su horario una promoción no rige, y la hora final no entra | La balanza compara solo las ventas de esas horas |
 | El resultado guardado no se recalcula | Se avisa al guardar |
 | Una simulación crea una sola promoción | Después el botón desaparece |
 | Una simulación de precio o de campaña no crea promociones | No ofrece el botón |
@@ -55,6 +58,9 @@ El módulo viene en los planes de prueba y Profesional. Sin él, no aparece en e
 - La ganancia es la venta menos el costo de los productos. No incluye gastos fijos.
 - El aumento de ventas se aplica por igual a todas las tallas. Una talla sin ventas en esos días lo dice y no suma.
 - El empate de un producto con tallas se muestra si todas tienen el mismo precio y el mismo costo.
+- Con horario, se puede indicar cuántos clientes de otras horas esperarían la oferta. Compran lo mismo, pero con descuento: eso sube el empate y gasta el límite de unidades. Empieza en 0 %.
+- Si en ese horario se vendieron menos de 10 unidades en los días usados, avisa que el resultado es solo una idea.
+- Si el aumento se aprendió de una promoción que valió todo el día, lo dice.
 - El aumento de una promoción va de −100 a 1000 %. El control llega a 200 %; más allá se escribe.
 - El cambio de precio se prueba con las ventas de los mismos días usados como base.
 - Lo esperado de una promoción en curso cuenta solo los días que ya pasaron.
@@ -65,13 +71,16 @@ El módulo viene en los planes de prueba y Profesional. Sin él, no aparece en e
 
 - **Empate de varios precios a la vez:** el servidor da cuánto pueden cambiar las ventas producto por producto, no para el total. Por eso la marca del empate aparece solo al probar un producto.
 - **Probar un precio nuevo para un producto con tallas:** el servidor lo acepta en promociones, pero para un precio pide talla por talla.
+- **El horario en la simulación:** el servidor lo acepta, pero calcula con las ventas de todo el día. El resultado sale mucho más grande de lo real. Debe usar solo las ventas de esas horas, también al aprender del historial y al comparar.
+- **Ventas por hora de los productos elegidos:** hacen falta para dibujar las barras.
+- **Clientes de otras horas que esperarían la oferta:** no existe ese dato en la simulación.
 - **Resultado agrupado:** el servidor devuelve cada talla como un producto aparte, sin decir de cuál es. Hace falta para juntarlas en una fila.
 - **Empate de una campaña:** tampoco lo entrega. La pantalla no muestra la marca.
 
 ## Sin diseñar
 
 - Elegir las fechas exactas de las ventas usadas, que el servidor acepta.
-- Las promociones por horario.
+- Las promociones por horario dentro de una campaña. Hoy ninguna de ejemplo lo tiene.
 - Un precio distinto para cada talla en una misma prueba. Se prueba eligiendo solo esa talla.
 - La descarga en Excel. El prototipo descarga solo CSV.
 - Los productos sin costo registrado, que salen sin ganancia. En el ejemplo todos lo tienen.
