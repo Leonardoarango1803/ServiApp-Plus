@@ -14,7 +14,7 @@ Las dos caras comparten los datos: un pedido hecho como cliente aparece en la ba
 
 | Pantalla | Qué se hace |
 |---|---|
-| Pedidos | Ver tres repisas, por confirmar, preparando y listos, y buscar los terminados |
+| Pedidos | Ver tres repisas, por confirmar, preparando y listos, quiénes están pagando en línea, y buscar los terminados |
 | Un pedido | Confirmarlo, ajustarlo, marcar lo que ya está en la bolsa, entregarlo y cobrarlo, o cancelarlo |
 | Vitrina | Encender lo que se muestra, producto por producto o por categoría, describirlo y ponerlo en portada |
 | Entregas | Habilitar el recojo por sede y las zonas de envío con su costo y mínimo |
@@ -28,7 +28,8 @@ Una tienda recién creada muestra qué falta para abrirla.
 |---|---|
 | Portada | Buscar, elegir una categoría y poner productos en la bolsa |
 | Producto | Ver el precio, la oferta y si quedan pocos |
-| Tu bolsa | Cambiar cantidades, elegir la entrega, dejar los datos, usar un cupón y pedir |
+| Tu bolsa | Cambiar cantidades, elegir la entrega, dejar los datos, usar un cupón, y pagar en línea o pedir |
+| Pagar | La página de la pasarela, con botones para probar otros finales |
 | Mi pedido | Ver en qué va, cancelarlo si aún no se confirma, o encontrarlo con su número y código |
 
 ## Contraste con lo ya decidido
@@ -41,6 +42,13 @@ Una tienda recién creada muestra qué falta para abrirla.
 | Un pedido solo se ajusta hacia abajo y con motivo | El motivo se muestra al cliente |
 | La entrega registra la venta, baja el stock y suma a la caja | Se dice antes de entregar, y se elige cómo pagó y el comprobante |
 | El cliente cancela solo mientras está por confirmar | Después el botón desaparece |
+| Un pedido con pago en línea no se confirma: al pagarse pasa directo a prepararse | Llega a la repisa Preparando con la cápsula "Pagado" prendida a la bolsa |
+| Mientras el cliente paga, los productos quedan apartados | La tienda lo ve en "Esperando el pago", con su cuenta regresiva. No hay nada que hacer hasta que pague |
+| Si no paga a tiempo, el pedido vence y suelta sus productos | El cliente puede pedir lo mismo otra vez con un botón |
+| Un pago tardío puede encontrar el stock agotado | La bolsa dice "Falta stock", y se aparta cuando haya o se cancela y se devuelve |
+| Cancelar un pedido pagado devuelve el dinero | El diálogo dice cuánto. Quien no puede devolver pagos no puede cancelarlo |
+| Al entregar un pedido pagado, el dinero no entra a la caja | "Ya pagó" en vez de "Cobra" |
+| El pago en línea solo funciona en la página | Al elegirlo se va el botón de WhatsApp. No se puede apagar la página mientras esté encendido |
 | Los precios del pedido no cambian | El pedido guarda los suyos |
 | El seguimiento pide número y código | Un dato equivocado no dice cuál falló |
 | Un teléfono bloqueado no puede pedir | El mensaje no le dice que está bloqueado |
@@ -52,12 +60,13 @@ Una tienda recién creada muestra qué falta para abrirla.
 |---|---|---|
 | `TIENDA_WEB:PEDIDOS` | Cajero | Atender los pedidos de su sede y bloquear teléfonos |
 | `TIENDA_WEB:PEDIDOS` y `VENTAS:CREAR` | Cajero | Además, entregar |
+| `PAGOS_EN_LINEA:REEMBOLSAR` | Administrador | Además, cancelar un pedido ya pagado |
 | `TIENDA_WEB:CONFIGURAR` | Administrador | Vitrina, entregas y tienda |
 
 ## Reglas
 
 - Los pedidos salen del más antiguo al más reciente. Sin respuesta, vencen a las 24 horas.
-- Para abrir hacen falta dirección y nombre, un canal, un medio de pago, una forma de entrega y un producto. Mientras está abierta no se puede quitar el último de cada uno.
+- Para abrir hacen falta dirección y nombre, un canal, un medio de pago, una forma de entrega y un producto. Mientras está abierta no se puede quitar el último de cada uno. El pago en línea cuenta como medio de pago.
 - La dirección tiene de 3 a 40 letras, números o guiones. Al cambiarla, la anterior deja de funcionar.
 - Cada forma de entrega usa el stock de una sede. Al cambiarla, la bolsa avisa si algo ya no alcanza.
 - El mínimo de la zona se compara con los productos después de descuentos, sin contar el envío.
@@ -67,10 +76,13 @@ Una tienda recién creada muestra qué falta para abrirla.
 ## Falta en el backend
 
 - **Lo que ya está en la bolsa:** las marcas al preparar un pedido no se guardan. Si se recarga la página, se pierden.
+- **Cancelar un pedido pagado que ya está listo:** el servidor lo cancela sin devolver el dinero ni pedir el permiso de reembolso. Solo devuelve en los pedidos pagados que aún se preparan. El prototipo devuelve en los dos casos.
+- **Entregar después de una devolución parcial:** el servidor pide cobrar de nuevo lo que se devolvió, porque el total del pedido no baja. Un pedido pagado tampoco se puede ajustar.
+
+Los cobros, las devoluciones y la conexión de la pasarela están en [Pagos en línea](../16-pagos-en-linea/DISENO.md). Los pedidos 119 a 127 son los mismos en los dos prototipos, pero cada uno guarda sus propios cambios.
 
 ## Sin diseñar
 
-- El pago en línea, con sus estados: esperando pago, pagado, expirado, pagado sin stock y reembolsado. Va con el módulo Pagos en línea.
 - Los productos con tallas y colores, y excluir una variante.
 - Las campañas, las ofertas con hora de fin o cupo, y los precios distintos por canal.
 - El orden manual de los productos y la fecha de los anuncios que todavía no empiezan.
