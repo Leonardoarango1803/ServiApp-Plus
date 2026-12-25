@@ -1,6 +1,6 @@
 # Tienda web
 
-Prototipo navegable: abrir [index.html](index.html) en el navegador, o entrar desde [Inicio y menú](../01-inicio-y-menu/index.html) con Vender > Tienda web. El botón "Prototipo" no es parte del producto: cambia entre la tienda y el cliente, el rol, una tienda abierta o recién creada y la hora, hace que un precio cambie mientras el cliente compra, y muestra la vista de celular. Los datos son de ejemplo y vuelven al inicio al recargar la página.
+Prototipo navegable: abrir [index.html](index.html) en el navegador, o entrar desde [Inicio y menú](../01-inicio-y-menu/index.html) con Vender > Tienda web. El botón "Prototipo" no es parte del producto: cambia entre la tienda y el cliente, el rol, una tienda abierta o recién creada y la hora, hace que un precio cambie mientras el cliente compra, prueba la comprobación contra robots y los estados del chat, y muestra la vista de celular. Los datos son de ejemplo y vuelven al inicio al recargar la página.
 
 ## Idea
 
@@ -14,11 +14,11 @@ Las dos caras comparten los datos: un pedido hecho como cliente aparece en la ba
 
 | Pantalla | Qué se hace |
 |---|---|
-| Pedidos | Ver tres repisas, por confirmar, preparando y listos, quiénes están pagando en línea, y buscar los terminados |
+| Pedidos | Ver tres repisas, por confirmar, preparando y listos, quiénes están pagando en línea, buscar los terminados, y ver cuántos intentos frenó la tienda en 24 horas |
 | Un pedido | Confirmarlo, ajustarlo, marcar lo que ya está en la bolsa, entregarlo y cobrarlo, o cancelarlo |
 | Vitrina | Encender lo que se muestra, producto por producto o por categoría, describirlo, escribir sus medidas, elegir qué tallas y colores se ven, y ordenar los productos arrastrándolos o con su número de puesto |
-| Entregas | Habilitar el recojo por sede y las zonas de envío con su costo y mínimo |
-| Tienda | Abrirla o cerrarla, y cambiar sus datos, canales, medios de pago, aspecto, anuncios con sus fechas, stock y límites, viendo cómo queda |
+| Entregas | Habilitar el recojo por sede y las zonas de envío con su costo y mínimo, y elegir de qué almacén salen los productos de cada una |
+| Tienda | Abrirla o cerrarla, y cambiar sus datos, canales, medios de pago, aspecto, anuncios con su imagen y sus fechas, stock y límites, viendo cómo queda |
 
 Una tienda recién creada muestra qué falta para abrirla.
 
@@ -31,8 +31,12 @@ Una tienda recién creada muestra qué falta para abrirla.
 | Producto con oferta por poco tiempo | Ver en un reloj cuánto falta para que termine, o las unidades que quedan a ese precio, con las de su bolsa atenuadas |
 | Producto con tallas y colores | Elegir el color y la talla en una prenda colgada del puesto, que se tiñe y cambia de tamaño |
 | Producto con un tercer atributo | Elegir también, por ejemplo, manga corta o larga. El dibujo cambia y el precio propio de una opción se lee en su botón |
+| Producto con un solo atributo | Elegir solo, por ejemplo, el aroma de una vela |
+| Pronto en oferta | Ver desde el día anterior a qué hora empieza una oferta con horario y cuánto costará |
 | Guía de medidas | Ver el producto entre dos reglas que crecen con cada talla, y escribir cuánto mide una prenda propia para saber qué talla le queda |
 | Tu bolsa | Cambiar cantidades, cambiar la talla o el color de lo que ya puso, elegir la entrega, dejar los datos, usar un cupón, y pagar en línea o pedir |
+| Comprobación | Pedir y escribir por el chat pasan por una comprobación de que es una persona. Casi siempre pasa sola |
+| Conversación | Escribirle a la tienda, leer las respuestas y seguir desde el mismo equipo. El botón avisa los mensajes nuevos |
 | Pagar | La página de la pasarela, con botones para probar otros finales |
 | Página de una campaña | Llegar desde el enlace compartido, ver hasta cuándo dura, sus ofertas y sus productos, y ponerlos en la bolsa |
 | Mi pedido | Ver en qué va, cancelarlo si aún no se confirma, o encontrarlo con su número y código |
@@ -71,6 +75,11 @@ Una tienda recién creada muestra qué falta para abrirla.
 | Si el total ya no es el que vio el cliente, el pedido no se registra | Un aviso dice qué producto cambió, por qué y el total nuevo. El cliente decide si sigue o vuelve a su bolsa, sin perder sus datos |
 | Cada producto publicado tiene un orden | El número de la tarjeta es su lugar en la tienda. Ordenar es un borrador: nada cambia hasta tocar "Listo" |
 | Hay hasta 5 anuncios, con orden, fechas y un enlace a una categoría o a un modelo | Una tira de seis semanas muestra cuándo sale cada uno y qué días quedan sin anuncio. Se puede ver cómo quedará la portada ese día |
+| Cada sede de recojo y cada zona indica su almacén | Un selector en cada una. La tienda ofrece solo lo que hay ahí |
+| El servidor rechaza un pedido sin la comprobación, también si el servicio no responde | El mensaje no culpa al cliente, conserva lo escrito y le da el WhatsApp de la tienda |
+| El visitante no ve las notas internas ni quién lo atiende | Solo dice "La tienda" o "Mensaje automático" |
+| El chat vence a los 30 días sin mensajes | Lo dice y ofrece empezar otro |
+| La tienda ve cuántos rechazos hubo por motivo, sin direcciones de internet | Un resumen al final de Pedidos, con lo que conviene hacer. Primero van los que pueden ser clientes |
 | La tienda cerrada no se ve, pero un pedido hecho sí | Igual en el prototipo |
 
 ## Quién ve qué
@@ -108,6 +117,11 @@ Una tienda recién creada muestra qué falta para abrirla.
 - Un anuncio sale y se va solo en sus fechas, las dos incluidas. Sin fecha inicial sale ya; sin fecha final queda hasta quitarlo.
 - Si varios anuncios coinciden, salen juntos en su orden y se pasan con el dedo. No giran solos. Uno terminado cuenta dentro de los 5 hasta que se quita.
 - Si dos ofertas alcanzan a un producto, se aplica la que más descuenta.
+- Un modelo en oferta dice qué parte lo está: "20 % menos" si es todo, o "Talla L en oferta". Las tallas de una misma oferta comparten sus unidades.
+- Una oferta que todavía no empieza no cambia el precio: se anuncia aparte y sin color de urgencia.
+- La imagen de un anuncio es JPG, PNG o WebP, de 200 puntos de lado como mínimo y hasta 2 MB. El título va aparte para que se lea en el celular. Sin imagen, se dibujan los productos.
+- Cambiar el almacén vale para los pedidos nuevos. Los ya hechos siguen saliendo de donde estaban.
+- El chat se enciende y se apaga en Atención. Apagado, el botón no sale.
 - Sin animación, si la persona pidió menos movimiento.
 
 ## Falta en el backend
@@ -125,20 +139,24 @@ Una tienda recién creada muestra qué falta para abrirla.
 - **El lugar de un producto recién publicado:** el servidor le pone 0 y sale primero. El prototipo lo pone al final.
 - **La marca "destacado":** el servidor la guarda, pero no cambia el orden. El diseño ya no la usa.
 - **La campaña en la portada:** un anuncio solo lleva a una categoría o a un modelo, y la tienda no informa qué campañas están en curso.
+- **Ofertas que vienen:** la tienda solo recibe las que ya están vigentes, sin la hora de inicio. Tampoco existe la opción de anunciarlas.
+- **Anuncio sin imagen y cambiar su imagen:** el servidor exige una al crearlo y después solo deja cambiar los datos. Para otra imagen hay que quitarlo y crearlo de nuevo.
+- **Ofertas de un modelo:** hay que confirmar que la portada entrega qué tallas o colores están en oferta, y no solo el precio menor.
+- **Mensajes nuevos del chat:** el servidor no lleva la cuenta de los leídos por el visitante; la página la calcula al consultar.
 - **El total por cada canal:** hay que confirmar que la bolsa puede calcular los dos antes de pedir.
 
 La página no muestra los cupones de la campaña: la tienda decide a quién se los da.
 
 Los cobros, las devoluciones y la conexión de la pasarela están en [Pagos en línea](../16-pagos-en-linea/DISENO.md). Los pedidos 119 a 127 son los mismos en los dos prototipos, pero cada uno guarda sus propios cambios.
 
-## Sin diseñar
+## Necesita tu decisión
 
-- Los modelos sin talla o sin color cuyo tercer atributo sea lo único que se elige.
-- Anunciar una oferta con horario antes de que empiece.
-- Las ofertas por poco tiempo en productos con tallas y colores.
-- La imagen propia de cada anuncio. El prototipo la pide, pero dibuja los productos.
-- Elegir el almacén cuando una sede tiene varios. El prototipo usa uno por sede.
-- La verificación contra robots.
-- La conversación del chat: el botón solo envía el primer mensaje, que se responde en [Mesa de ayuda](../07-clientes-y-mesa-de-ayuda/DISENO.md).
-- El resumen de intentos rechazados por abuso.
-- La dirección final de las tiendas. `serviapp.example` es un ejemplo.
+- **La dirección final de las tiendas.** Hoy es `serviapp.example/nombre`, un ejemplo. Falta comprar el dominio y elegir la forma: `dominio.pe/mi-tienda` o `mi-tienda.dominio.pe`. Lo ya construido funciona con la primera, que es la recomendada. En el prototipo se cambia en un solo lugar (`DOM`).
+- **Anunciar ofertas antes de que empiecen.** Vende la visita de mañana, pero alguien puede esperar en vez de comprar hoy. El diseño lo deja a cada tienda; en una tienda nueva viene apagado.
+
+## Fuera de alcance
+
+- **Dominio propio por empresa:** la propuesta de la tienda lo deja para más adelante.
+- **Cuentas de clientes:** el pedido se sigue con su número y código, sin registrarse.
+
+No queda nada más por diseñar en este módulo.
