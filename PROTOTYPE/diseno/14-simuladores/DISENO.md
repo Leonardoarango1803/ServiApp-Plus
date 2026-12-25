@@ -90,7 +90,6 @@ El módulo viene en los planes de prueba y Profesional. Sin él, no aparece en e
 - **Ventas por hora de los productos elegidos:** hacen falta para dibujar las barras.
 - **Clientes de otras horas que esperarían la oferta:** no existe ese dato en la simulación.
 - **Resultado agrupado:** el servidor devuelve cada talla como un producto aparte, sin decir de cuál es. Hace falta para juntarlas en una fila.
-- **Producto sin costo en una campaña:** el servidor suma toda su venta como si fuera ganancia, tanto antes como después. En una promoción sí lo deja fuera. Hay que corregirlo.
 - **Empate de una campaña:** tampoco lo entrega. La pantalla no muestra la marca.
 
 ## Decisiones del dueño
