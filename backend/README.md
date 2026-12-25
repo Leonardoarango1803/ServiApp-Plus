@@ -702,6 +702,7 @@ Una promoción con usos tampoco puede cambiar sus canales, su horario, su precio
 - La venta guarda su `canal`. `POST /api/v1/ventas/calculo` y el cálculo de la tienda web reciben el canal y aplican solo las promociones y cupones de ese canal.
 - Anular una venta libera sus usos de promociones y cupón, y devuelve su cupo.
 - El resumen de ventas (`GET /api/v1/ventas/resumen`) trae `porCanal`; con `?canal=` deja solo las ventas detalladas de ese canal (otro valor da 400).
+- El mismo resumen trae `porHora`: por cada hora de Lima (0 a 23) con ventas o devoluciones, su `total` neto, el número de `ventas` y las `devoluciones`. En varios días, cada hora suma la de todos. Lo que no tiene hora (reportes diarios y ventas sin registro) va en `sinHora`, así que las horas más `sinHora` dan siempre el `total`.
 - El reporte diario acepta `descuentos` (≥ 0, por defecto 0), informativo y fuera del cuadre. El resumen de ventas muestra `descuentos` por día: los del reporte diario si lo hay, o los de línea y cupón de las ventas detalladas no anuladas.
 
 **Campañas** (`/api/v1/campanas`; VER para consultar, PROMOCIONES para cambiar). Una campaña agrupa promociones y cupones de una fecha comercial, con sus canales y productos destacados:

@@ -2,6 +2,7 @@ package pe.gestion.ventas.servicio;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -33,6 +34,8 @@ import pe.gestion.ventas.datos.RepositoriosVentas.DevolucionRepositorio;
  * diarios ni ventas sin registro, que no tienen canal. Las devoluciones parciales restan en la fecha de la devolución
  * (del total detallado, de su canal y de sus medios: lo que bajó el documento por cobrar del medio a cuenta, lo
  * reembolsado del efectivo y lo pendiente del pago en línea); una venta DEVUELTA sigue contando en su fecha.
+ * Las ventas detalladas y las devoluciones se suman también por su hora de Lima; lo que no tiene hora (reportes diarios
+ * y ventas sin registro) queda en {@code sinHora}, así que las horas y {@code sinHora} dan siempre el total.
  */
 @Service
 public class ResumenVentas {
@@ -47,7 +50,15 @@ public class ResumenVentas {
 
     public record Resumen(LocalDate desde, LocalDate hasta, UUID sedeId, BigDecimal total,
                           Map<String, BigDecimal> porMedioPago, List<Dia> dias, BigDecimal descuentos, String canal,
-                          Map<String, BigDecimal> porCanal) {}
+                          Map<String, BigDecimal> porCanal, List<Hora> porHora, BigDecimal sinHora) {}
+
+    /** Lo vendido en una hora de Lima (0 a 23), sumando todos los días del rango; {@code total} es neto. */
+    public record Hora(int hora, BigDecimal total, int ventas, BigDecimal devoluciones) {
+
+        private Hora mas(Hora o) {
+            return new Hora(hora, total.add(o.total), ventas + o.ventas, devoluciones.add(o.devoluciones));
+        }
+    }
 
     private final ReporteDiarioRepositorio reportes;
     private final VentaRepositorio ventas;
@@ -193,7 +204,23 @@ public class ResumenVentas {
             descuentos = descuentos.add(dia.descuentos());
             dia.porMedioPago().forEach((m, monto) -> medios.merge(m, monto, BigDecimal::add));
         }
-        return new Resumen(d, h, sedeId, total, medios, dias, descuentos, canal, canales);
+        List<Hora> horas = porHora(confirmadas, devueltas);
+        BigDecimal sinHora = total.subtract(horas.stream().map(Hora::total).reduce(BigDecimal.ZERO, BigDecimal::add));
+        return new Resumen(d, h, sedeId, total, medios, dias, descuentos, canal, canales, horas, sinHora);
+    }
+
+    /** Horas con ventas o devoluciones, en orden: cada devolución resta en la hora en que se hizo. */
+    private static List<Hora> porHora(List<Venta> confirmadas, List<VentaDevolucion> devueltas) {
+        Map<Integer, Hora> horas = new TreeMap<>();
+        confirmadas.forEach(v -> horas.merge(horaDeLima(v.getFechaHora()),
+                new Hora(horaDeLima(v.getFechaHora()), v.getTotal(), 1, BigDecimal.ZERO), Hora::mas));
+        devueltas.forEach(x -> horas.merge(horaDeLima(x.getFechaHora()),
+                new Hora(horaDeLima(x.getFechaHora()), x.getTotal().negate(), 0, x.getTotal()), Hora::mas));
+        return List.copyOf(horas.values());
+    }
+
+    private static int horaDeLima(OffsetDateTime momento) {
+        return momento.atZoneSameInstant(Fechas.ZONA).getHour();
     }
 
     /**
