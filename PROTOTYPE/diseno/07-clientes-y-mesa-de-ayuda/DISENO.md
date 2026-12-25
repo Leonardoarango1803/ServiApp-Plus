@@ -1,6 +1,6 @@
 # Clientes y mesa de ayuda
 
-Prototipo navegable: abrir [index.html](index.html) en el navegador, o entrar desde [Inicio y menú](../01-inicio-y-menu/index.html) con Clientes o "Mensajes". El botón "Prototipo" no es parte del producto: cambia el rol y la hora, y muestra la vista de celular. Los datos vuelven al inicio al recargar la página.
+Prototipo navegable: abrir [index.html](index.html) en el navegador, o entrar desde [Inicio y menú](../01-inicio-y-menu/index.html) con Clientes o "Mensajes". El botón "Prototipo" no es parte del producto: cambia el rol y la hora, y muestra la vista de celular. También cambia cómo está WhatsApp: conectado, sin conectar o con claves que Meta rechaza. Los datos vuelven al inicio al recargar la página.
 
 ## Idea
 
@@ -19,7 +19,9 @@ En la pantalla, un "caso" es lo que el sistema llama ticket.
 | Casos | Ver primero lo que pasó su plazo, y filtrar por responsable |
 | Caso | Seguir el recorrido, comentar, poner en espera, resolver y reabrir |
 | Clientes | Ver quién debe y desde cuándo, crear y editar clientes, e ir a cobrar |
-| Atención | Ver tiempos de respuesta y a qué hora escriben, y configurar horario, plazos y respuestas |
+| Estado de cuenta | Ver en un cuaderno de fiado lo que debía, compró, pagó y debe entre dos fechas. Se imprime o se le manda al cliente |
+| Atención | Ver tiempos de respuesta y de solución por fechas, canal y persona, a qué hora escriben y los casos por categoría y prioridad. Debajo, configurar canales, horario, etiquetas, categorías, respuestas, plazos y mensajes automáticos |
+| WhatsApp | Conectar el número paso a paso, comprobarlo, cambiar sus claves, apagarlo o cambiar de número, y registrar las plantillas aprobadas |
 
 En celular, el menú de abajo cambia a estas pantallas y la conversación ocupa toda la pantalla.
 
@@ -36,22 +38,41 @@ En celular, el menú de abajo cambia a estas pantallas y la conversación ocupa 
 - Un plazo incumplido queda incumplido, aunque después cambie la prioridad.
 - Resolver un caso exige escribir la solución. Se cierra solo a los 7 días, y cerrado ya no cambia.
 - Borrar los datos de un contacto pide confirmación escrita y no se puede deshacer.
+- El estado de cuenta empieza con lo que ya debía. Un cobro o una venta anulados se ven tachados, con su motivo, y no cuentan.
+- "Mandárselo" deja el resumen escrito en su conversación. No se envía hasta que la persona lo revisa.
+- Los tiempos se muestran como promedio y como el valor del medio, para que un caso raro no engañe.
+- Las etiquetas y las categorías se apagan, no se borran: lo que ya las usa las conserva.
+- Solo hay un número de WhatsApp encendido a la vez. Al encender otro, el anterior se apaga.
+- Las claves de Meta nunca se muestran enteras, solo sus 4 últimos signos. Para cambiarlas se escriben las cuatro otra vez, y se comprueban antes de guardar.
+- Con WhatsApp apagado no se puede responder. Al cajero le dice que avise, y al administrador lo lleva a encenderlo.
+- Una plantilla se aprueba en Meta. Aquí solo se registra con el mismo nombre.
 - Sin animación, si la persona pidió menos movimiento.
 
 | Rol | Alcance |
 |---|---|
-| Cajero | Sus mensajes y los que no tiene nadie, todos los casos y los clientes. No cambia límites de crédito |
-| Administrador | Todos los mensajes, reasignar, borrar datos personales, límites de crédito, tiempos de atención y configuración |
+| Cajero | Sus mensajes y los que no tiene nadie, todos los casos, los clientes y sus estados de cuenta. No cambia límites de crédito |
+| Administrador | Todos los mensajes, reasignar, borrar datos personales, límites de crédito, tiempos de atención, WhatsApp y configuración |
 
 ## Por definir
 
 Falta en el backend:
 
 - **Límite de crédito:** el mismo permiso sirve para crear clientes y para cambiar cuánto se les fía. El prototipo separa las dos cosas: el cajero crea clientes y solo el administrador cambia el límite.
+- **Texto de las plantillas:** el servidor guarda el nombre, el idioma, una descripción y cuántos datos lleva, pero no el texto ni qué va en cada dato. Sin eso no se puede mostrar cómo le llega al cliente.
+- **Estado de cuenta:** entrega identificadores internos. Faltan el número de la venta y del cobro, y el motivo de la anulación.
+- **Comparar personas y categorías:** los tiempos se piden de una en una. Hace falta una consulta que los traiga juntos.
+- **Errores de Meta:** llegan en inglés, tal como los manda Meta.
+- **Quitar un número apagado:** no se puede, así que queda en la lista.
+- **El número a la vista:** el servidor no lo guarda aparte; se usa el nombre que se le puso al canal.
 
 Necesita tu decisión:
 
 - **Minutos de espera en rojo:** el prototipo marca la espera desde los 30 minutos. El sistema todavía no tiene ese valor para las conversaciones, solo para los casos.
 - **Quién ve los casos:** hoy, quien atiende ve los casos de todo el equipo, aunque no vea las conversaciones ajenas.
 
-Sin diseñar: conectar el número de WhatsApp y registrar plantillas, crear etiquetas y categorías, el chat que ve el visitante en la tienda web, tiempos de atención por persona, canal y fechas, estado de cuenta entre fechas, seguimiento de ventas por etapas y campañas. El cobro se hace en [Ventas y caja](../04-ventas-y-caja/DISENO.md). Las cifras de Atención son de ejemplo, salvo los casos a tiempo y los mensajes fuera de horario, que se calculan.
+## Fuera de alcance
+
+- **Seguimiento de ventas por etapas:** la propuesta del CRM no lo contempla.
+- **Campañas masivas por WhatsApp:** la propuesta del CRM las deja para más adelante.
+
+El chat que ve el visitante está en [Tienda web](../13-tienda-web/DISENO.md) y el cobro en [Ventas y caja](../04-ventas-y-caja/DISENO.md). Las cifras de Atención son de ejemplo. No queda nada más por diseñar en este módulo.
