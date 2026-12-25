@@ -31,6 +31,7 @@ Una tienda recién creada muestra qué falta para abrirla.
 | Producto con tallas y colores | Elegir el color y la talla en una prenda colgada del puesto, que se tiñe y cambia de tamaño |
 | Tu bolsa | Cambiar cantidades, elegir la entrega, dejar los datos, usar un cupón, y pagar en línea o pedir |
 | Pagar | La página de la pasarela, con botones para probar otros finales |
+| Página de una campaña | Llegar desde el enlace compartido, ver hasta cuándo dura, sus ofertas y sus productos, y ponerlos en la bolsa |
 | Mi pedido | Ver en qué va, cancelarlo si aún no se confirma, o encontrarlo con su número y código |
 
 ## Contraste con lo ya decidido
@@ -57,6 +58,8 @@ Una tienda recién creada muestra qué falta para abrirla.
 | Publicar un modelo publica todas sus variantes, también las que se generen después, salvo las excluidas | Se enciende el modelo entero. Al abrirlo, una tabla de talla por color marca cuáles se ven |
 | Una variante no se publica sola | No aparece suelta en la vitrina |
 | Cada variante tiene su stock y su precio | El precio y "Últimas unidades" son los de la talla y el color elegidos |
+| La página de una campaña abre solo en sus fechas y si la campaña vende por WhatsApp o por la página | Fuera de eso dice "Esta campaña no está disponible", sin contar por qué, y ofrece la tienda y las campañas en curso |
+| Una oferta puede valer en un solo canal | El precio grande es el de la página. Si por WhatsApp sale menos, lo dicen la tarjeta y la bolsa, con el total de cada camino |
 | La tienda cerrada no se ve, pero un pedido hecho sí | Igual en el prototipo |
 
 ## Quién ve qué
@@ -80,6 +83,9 @@ Una tienda recién creada muestra qué falta para abrirla.
 - Una talla agotada se ve tachada, pero se puede tocar: dice que se agotó y, si la hay en otro color, lo ofrece.
 - Cada talla y color es una línea aparte en la bolsa y en el pedido, para que quien prepara no se confunda.
 - Al menos una variante queda a la vista. Para quitarlas todas se apaga el modelo, y al volver a encenderlo recuerda las que se habían ocultado.
+- Tocar una oferta de la campaña muestra solo sus productos. Tocarla otra vez los muestra todos.
+- Mientras dura una campaña, su lona sale en la portada, encima del anuncio.
+- Si dos ofertas alcanzan a un producto, se aplica la que más descuenta.
 - Sin animación, si la persona pidió menos movimiento.
 
 ## Falta en el backend
@@ -89,13 +95,19 @@ Una tienda recién creada muestra qué falta para abrirla.
 - **Entregar después de una devolución parcial:** el servidor pide cobrar de nuevo lo que se devolvió, porque el total del pedido no baja. Un pedido pagado tampoco se puede ajustar.
 - **Publicar una categoría:** el servidor publica solo los productos sueltos y se salta los modelos con tallas y colores. El prototipo publica los dos.
 
+- **Qué ofrece cada promoción de la campaña:** el servidor entrega el nombre, el tipo y la fecha final, pero no el descuento ni sus productos. Sin eso no se pueden dibujar los carteles.
+- **La campaña en la portada:** un anuncio solo lleva a una categoría o a un modelo, y la tienda no informa qué campañas están en curso.
+- **El total por cada canal:** hay que confirmar que la bolsa puede calcular los dos antes de pedir.
+
+Por definir: mostrar en la página los cupones de la campaña. Por ahora no salen, para que la tienda decida a quién se los da.
+
 Los cobros, las devoluciones y la conexión de la pasarela están en [Pagos en línea](../16-pagos-en-linea/DISENO.md). Los pedidos 119 a 127 son los mismos en los dos prototipos, pero cada uno guarda sus propios cambios.
 
 ## Sin diseñar
 
 - Los modelos con un tercer atributo, una guía de medidas y cambiar la talla desde la bolsa.
 - Los anuncios que llevan a un modelo.
-- Las campañas, las ofertas con hora de fin o cupo, y los precios distintos por canal.
+- Las ofertas con hora de fin o cupo.
 - El orden manual de los productos y la fecha de los anuncios que todavía no empiezan.
 - Elegir el almacén cuando una sede tiene varios. El prototipo usa uno por sede.
 - El aviso "los precios cambiaron" al confirmar la compra, y la verificación contra robots.

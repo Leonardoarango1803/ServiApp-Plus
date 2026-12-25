@@ -18,7 +18,7 @@ Al crear una promoción, un cupón o una campaña, el cartel, el boleto o la lon
 | Una promoción | Ver cuánto se descontó, por sede, y lo que paga el cliente. Pausarla, editarla, terminarla antes o hacer otra igual |
 | Cupones | Ver los vigentes y revisar por qué un código no pasa |
 | Campañas | Ver las fechas del año y las campañas. Agregar una fecha propia u ocultar una sugerida |
-| Una campaña | Ver lo vendido por canal frente a los días previos, sus promociones, cupones y productos, y ponerle una imagen |
+| Una campaña | Copiar el enlace de su [página en la tienda web](../13-tienda-web/DISENO.md) y abrirla, ver lo vendido por canal frente a los días previos, sus promociones, cupones y productos, y ponerle una imagen |
 
 El título de Campañas avisa la próxima fecha sin preparar: "En 19 días es Aniversario de la tienda". Desde su banderín, "Preparar campaña" llega con el nombre y las fechas puestos.
 
@@ -43,7 +43,7 @@ El título de Campañas avisa la próxima fecha sin preparar: "En 19 días es An
 
 | Permiso | Qué puede hacer |
 |---|---|
-| `PRECIOS:VER` | Ver promociones, cupones, campañas y resultados, y revisar un cupón |
+| `PRECIOS:VER` | Ver promociones, cupones, campañas y resultados, revisar un cupón, y abrir o copiar el enlace de una campaña |
 | `PRECIOS:PROMOCIONES` | Además, crear, editar, pausar, terminar, desactivar y cancelar |
 
 Es parte del módulo Precios, que viene en los planes de prueba y Profesional. Sin él, no aparece en el menú.
@@ -68,7 +68,6 @@ La letra de los carteles es Lilita One. Solo se usa en la oferta, los códigos y
 
 ## Sin diseñar
 
-- La página de la campaña en la tienda web, que el servidor ya entrega.
 - Cambiar los 21 días del aviso, que iría en Ajustes.
 - Los usos de un cupón, venta por venta. En el ejemplo, los vigentes todavía no tienen usos.
 - Los resultados por canal de una sola promoción.
