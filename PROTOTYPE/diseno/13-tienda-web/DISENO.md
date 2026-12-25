@@ -16,7 +16,7 @@ Las dos caras comparten los datos: un pedido hecho como cliente aparece en la ba
 |---|---|
 | Pedidos | Ver tres repisas, por confirmar, preparando y listos, quiénes están pagando en línea, y buscar los terminados |
 | Un pedido | Confirmarlo, ajustarlo, marcar lo que ya está en la bolsa, entregarlo y cobrarlo, o cancelarlo |
-| Vitrina | Encender lo que se muestra, producto por producto o por categoría, describirlo y ponerlo en portada |
+| Vitrina | Encender lo que se muestra, producto por producto o por categoría, describirlo, ponerlo en portada y elegir qué tallas y colores se ven |
 | Entregas | Habilitar el recojo por sede y las zonas de envío con su costo y mínimo |
 | Tienda | Abrirla o cerrarla, y cambiar sus datos, canales, medios de pago, aspecto, stock y límites, viendo cómo queda |
 
@@ -28,6 +28,7 @@ Una tienda recién creada muestra qué falta para abrirla.
 |---|---|
 | Portada | Buscar, elegir una categoría y poner productos en la bolsa |
 | Producto | Ver el precio, la oferta y si quedan pocos |
+| Producto con tallas y colores | Elegir el color y la talla en una prenda colgada del puesto, que se tiñe y cambia de tamaño |
 | Tu bolsa | Cambiar cantidades, elegir la entrega, dejar los datos, usar un cupón, y pagar en línea o pedir |
 | Pagar | La página de la pasarela, con botones para probar otros finales |
 | Mi pedido | Ver en qué va, cancelarlo si aún no se confirma, o encontrarlo con su número y código |
@@ -52,6 +53,10 @@ Una tienda recién creada muestra qué falta para abrirla.
 | Los precios del pedido no cambian | El pedido guarda los suyos |
 | El seguimiento pide número y código | Un dato equivocado no dice cuál falló |
 | Un teléfono bloqueado no puede pedir | El mensaje no le dice que está bloqueado |
+| Un modelo es un solo artículo, con el rango de precios de sus variantes | Una sola tarjeta que dice "Desde" cuando alguna talla tiene precio propio |
+| Publicar un modelo publica todas sus variantes, también las que se generen después, salvo las excluidas | Se enciende el modelo entero. Al abrirlo, una tabla de talla por color marca cuáles se ven |
+| Una variante no se publica sola | No aparece suelta en la vitrina |
+| Cada variante tiene su stock y su precio | El precio y "Últimas unidades" son los de la talla y el color elegidos |
 | La tienda cerrada no se ve, pero un pedido hecho sí | Igual en el prototipo |
 
 ## Quién ve qué
@@ -71,6 +76,10 @@ Una tienda recién creada muestra qué falta para abrirla.
 - Cada forma de entrega usa el stock de una sede. Al cambiarla, la bolsa avisa si algo ya no alcanza.
 - El mínimo de la zona se compara con los productos después de descuentos, sin contar el envío.
 - El texto sobre el color del toldo es blanco u oscuro, el que se lea mejor.
+- La tienda no agrega una prenda sin talla. El color ya viene puesto; la talla la elige siempre el cliente.
+- Una talla agotada se ve tachada, pero se puede tocar: dice que se agotó y, si la hay en otro color, lo ofrece.
+- Cada talla y color es una línea aparte en la bolsa y en el pedido, para que quien prepara no se confunda.
+- Al menos una variante queda a la vista. Para quitarlas todas se apaga el modelo, y al volver a encenderlo recuerda las que se habían ocultado.
 - Sin animación, si la persona pidió menos movimiento.
 
 ## Falta en el backend
@@ -78,12 +87,14 @@ Una tienda recién creada muestra qué falta para abrirla.
 - **Lo que ya está en la bolsa:** las marcas al preparar un pedido no se guardan. Si se recarga la página, se pierden.
 - **Cancelar un pedido pagado que ya está listo:** el servidor lo cancela sin devolver el dinero ni pedir el permiso de reembolso. Solo devuelve en los pedidos pagados que aún se preparan. El prototipo devuelve en los dos casos.
 - **Entregar después de una devolución parcial:** el servidor pide cobrar de nuevo lo que se devolvió, porque el total del pedido no baja. Un pedido pagado tampoco se puede ajustar.
+- **Publicar una categoría:** el servidor publica solo los productos sueltos y se salta los modelos con tallas y colores. El prototipo publica los dos.
 
 Los cobros, las devoluciones y la conexión de la pasarela están en [Pagos en línea](../16-pagos-en-linea/DISENO.md). Los pedidos 119 a 127 son los mismos en los dos prototipos, pero cada uno guarda sus propios cambios.
 
 ## Sin diseñar
 
-- Los productos con tallas y colores, y excluir una variante.
+- Los modelos con un tercer atributo, una guía de medidas y cambiar la talla desde la bolsa.
+- Los anuncios que llevan a un modelo.
 - Las campañas, las ofertas con hora de fin o cupo, y los precios distintos por canal.
 - El orden manual de los productos y la fecha de los anuncios que todavía no empiezan.
 - Elegir el almacén cuando una sede tiene varios. El prototipo usa uno por sede.
