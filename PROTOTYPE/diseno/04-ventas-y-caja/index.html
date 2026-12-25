@@ -386,7 +386,7 @@ const EGR=[['GASTO_MENOR','Gasto menor'],['SERVICIOS','Servicios básicos'],['PA
 const ING=[['REPOSICION_FONDO','Reposición de fondo'],['APORTE_DUENO','Aporte del dueño'],['PRESTAMO_RECIBIDO','Préstamo recibido']];
 const APA=['Sin apartado','Alquiler','Proveedores'];
 
-const st={rol:qs.get('rol')=='admin'?'admin':'caja',sede:'centro',modo:'det',cat:0,q:'',caja:{},fil:'',bol:{centro:94,norte:42},fac:{centro:31,norte:9}};
+const st={rol:qs.get('rol')=='admin'?'admin':'caja',sede:qs.get('sede')=='norte'&&qs.get('rol')=='admin'?'norte':'centro',modo:'det',cat:0,q:'',caja:{},fil:'',bol:{centro:94,norte:42},fac:{centro:31,norte:9}};
 let D,T,CI;
 const tot=v=>r2(suma(v.li,l=>l.c*l.pu-l.d)-(v.dc||0)),neto=v=>v.est=='ANULADA'?0:r2(tot(v)-suma(v.dev||[],d=>d.x));
 /* Datos de ejemplo: cuadran con las cifras del inicio */
@@ -592,7 +592,7 @@ $('#sede').onchange=e=>{st.sede=e.target.value;st.masM=0;nueva();CI=null;ruta()=
 $('#rol').onchange=e=>{st.rol=e.target.value;if(!admin())st.sede='centro';st.caja={};CI=null;pinta()};$('#modo').onchange=e=>{st.modo=e.target.value;CI=null;siembra();pinta();entra()};
 if(['manana','tarde','atardecer','noche'].includes(qs.get('m')))$('#hora').value=qs.get('m');$('#hora').onchange=pinta;
 $('#marco').onclick=()=>{const v=$('#phone').hidden;$('#demo').open=false;$('#phone').hidden=!v;$('#all').hidden=v;$('#marco').textContent=v?'Ver en escritorio':'Ver en celular';if(v){const f=document.createElement('iframe');f.title='Vista de celular';f.src=location.pathname+`?dentro=1&rol=${st.rol}&m=${$('#hora').value}${location.hash}`;$('#phone div').replaceChildren(f)}else $('#phone div').replaceChildren()};
-$('#rol').value=st.rol;$('#marca').textContent=(qs.get('emp')||'Mercado Don Julio').slice(0,60);if(dentro){$('#demo').hidden=true;document.body.classList.add('in')}
+$('#rol').value=st.rol;$('#sede').value=st.sede;$('#marca').textContent=(qs.get('emp')||'Mercado Don Julio').slice(0,60);if(dentro){$('#demo').hidden=true;document.body.classList.add('in')}
 $('#stars').innerHTML=Array.from({length:30},(_,i)=>`<circle cx="${i*311%1440}" cy="${i*67%150}" r="${1+i%3*.5}"/>`).join('');
 siembra();pinta();requestAnimationFrame(()=>document.body.classList.add('ya'));setTimeout(()=>document.body.classList.add('ya'),200);
 }

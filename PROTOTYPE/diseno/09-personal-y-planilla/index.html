@@ -655,7 +655,7 @@ const cerr=(e,f)=>PS.find(p=>p.e==e.id&&(p.est=='C'||p.est=='P')&&p.d<=f&&f<=p.h
 /* Dos o más días seguidos sin venir, hasta ayer. El descanso no corta la cuenta */
 const racha=e=>{if(e.ces)return null;let n=0,a,b;for(let f=masD(HOY,-1);!fuera(e,f)&&f>=e.ini;f=masD(f,-1)){const k=e.as[f]?.k;if(k=='D')continue;if(k=='C'||k=='M')break;n++;a=f;b??=f}return n>1&&!e.at[a]?{e,n,a,b}:null};
 
-const st={rol:qs.get('rol')=='caja'?'caja':'admin',se:'todas',d:HOY,w:lunes(HOY),q:'',ce:0,cara:0};
+const st={rol:qs.get('rol')=='caja'?'caja':'admin',se:qs.get('sede')=='norte'&&qs.get('rol')=='admin'?'norte':'todas',d:HOY,w:lunes(HOY),q:'',ce:0,cara:0};
 const toast=t=>{const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(toast.k);toast.k=setTimeout(()=>e.classList.remove('on'),3200)};
 const hd=(n,x='')=>`<div class="hd"><h2>${n}</h2>${x}</div>`,pane=(w,h,x='')=>`<section class="pane glass ${x}" style="--w:${w};--t:${w<5?6:12}">${h}</section>`;
 const op=(n,l,v)=>`<div class="op">${l.map(([k,t])=>`<label><input type="radio" name="${n}" value="${k}" ${k==v?'checked':''}><span>${esc(t)}</span></label>`).join('')}</div>`;
@@ -809,7 +809,7 @@ if(d.area){const era=b.getAttribute('aria-expanded')=='true';cierraF();if(era)re
 if('cierra' in d&&!d.do)return $('#dlg').close();if(d.mod){cierraF();return modulo(d.mod)}if(d.ir)return ir(d.ir);if(d.dia){st.d=d.dia;pinta();$(`[data-dia="${d.dia}"]`)?.focus({preventScroll:true});return camina([...$$('.sit9.on')].map(x=>+x.dataset.sit))}A2[d.do]?.(d)});
 document.addEventListener('input',v=>{if(v.target.id=='pq'){st.q=v.target.value;$('#lp9').innerHTML=listE()}});
 document.addEventListener('keydown',v=>{if(v.key=='Escape'&&!$('#fly').hidden)cierraF()});
-const rolS=()=>{st.se=admin()?'todas':'centro';$('#sede').innerHTML=(admin()?'<option value="todas">Todas las sedes</option>':'')+Object.entries(SED).map(([k,t])=>`<option value="${k}">${t}</option>`).join('');$('#sede').value=st.se;$('#sede').disabled=!admin();$('#perfil').textContent=admin()?'RQ':'LM'};$('#rol').value=st.rol;$('#rol').onchange=e=>{st.rol=e.target.value;rolS();pinta();entra()};rolS();$('#sede').onchange=e=>{st.se=e.target.value;ruta()[2]?ir(ruta()[2]):pinta();};
+const rolS=v=>{st.se=v||(admin()?'todas':'centro');$('#sede').innerHTML=(admin()?'<option value="todas">Todas las sedes</option>':'')+Object.entries(SED).map(([k,t])=>`<option value="${k}">${t}</option>`).join('');$('#sede').value=st.se;$('#sede').disabled=!admin();$('#perfil').textContent=admin()?'RQ':'LM'};$('#rol').value=st.rol;$('#rol').onchange=e=>{st.rol=e.target.value;rolS();pinta();entra()};rolS(admin()&&st.se);$('#sede').onchange=e=>{st.se=e.target.value;ruta()[2]?ir(ruta()[2]):pinta();};
 if(['manana','tarde','atardecer','noche'].includes(qs.get('m')))$('#hora').value=qs.get('m');$('#hora').onchange=pinta;
 $('#marco').onclick=()=>{const v=$('#phone').hidden;$('#demo').open=false;$('#phone').hidden=!v;$('#all').hidden=v;$('#marco').textContent=v?'Ver en escritorio':'Ver en celular';if(v){const f=document.createElement('iframe');f.title='Vista de celular';f.src=location.pathname+`?dentro=1&rol=${st.rol}&m=${$('#hora').value}${location.hash}`;$('#phone div').replaceChildren(f)}else $('#phone div').replaceChildren()};
 $('#marca').textContent=(qs.get('emp')||'Mercado Don Julio').slice(0,60);if(dentro){$('#demo').hidden=true;document.body.classList.add('in')}

@@ -6,7 +6,7 @@ La primera propuesta ([version-1.html](version-1.html)) está **descartada**: lo
 
 ## Idea
 
-Interfaz espacial y minimalista: paneles de vidrio que flotan sobre un paisaje. El paisaje es una calle con seis locales y cada tarea hecha abre uno.
+Interfaz espacial y minimalista: paneles de vidrio que flotan sobre un paisaje. El paisaje muestra el lugar de cada rol, con seis partes, y cada tarea hecha enciende una.
 
 | Decisión | Referencia |
 |---|---|
@@ -17,6 +17,27 @@ Interfaz espacial y minimalista: paneles de vidrio que flotan sobre un paisaje. 
 | Aviso de mejora de plan, dentro de Ajustes | [Aviso de mejora de plan](../../escritorio/backoffice-plataforma/REFERENCIAS.md) |
 | En celular, la acción habitual con botón grande | [Lo habitual primero](../../movil/inicio/REFERENCIAS.md) |
 | Cada rol ve solo sus módulos | [Módulos según rol](../../escritorio/usuarios-y-roles/REFERENCIAS.md) |
+
+## Inicio según el rol
+
+Cada rol entra viendo lo que le toca hacer, no solo cifras. Debajo del saludo, "Empezar" abre la pantalla de la siguiente tarea.
+
+| Rol | Paisaje | Lo primero que ve | Accesos |
+|---|---|---|---|
+| Administrador | Una calle con seis locales | Ventas de todas las sedes, cómo va cada una y lo que espera su visto bueno | Nueva venta, Recibir pedido, Registrar gasto |
+| Cajero | Un mostrador con seis bolsas | Cuánto debe haber en su cajón, y los pedidos y mensajes que lo esperan | Nueva venta, Registrar cobro, Cerrar caja |
+| Almacenero | Un estante con seis espacios | Lo que llega, lo que sale y lo que falta reponer | Recibir pedido, Nuevo traslado, Agregar producto |
+| Encargado de sede | Su local, con seis ventanas y puertas | Las ventas de su sede, quién vino hoy y lo que falta reponer | Nueva venta, Marcar asistencia, Cerrar caja |
+| Encargado de personal | Seis personas del equipo | Quién vino hoy y lo que falta resolver con el equipo | Marcar asistencia, Ver turnos, Invitar persona |
+| Contadora | Seis archivadores | Los comprobantes por resolver, con su vencimiento, y el registro del mes | Registro del mes, Ver comprobantes, Ver reportes |
+
+**Quién lo arma:** hay tres capas.
+
+1. El inicio original, que trae el sistema.
+2. El de cada rol. Lo arma quien administra desde su perfil, en "Inicio de cada rol", viendo la pantalla y el menú de ese rol.
+3. El de cada persona. Lo cambia con "Personalizar" y puede volver al de su rol.
+
+Cambiar el inicio de un rol no toca el de quien ya lo personalizó.
 
 ## Marca según el plan (propuesta)
 
@@ -59,7 +80,9 @@ Interfaz espacial y minimalista: paneles de vidrio que flotan sobre un paisaje. 
 - Todo lo que se arrastra también se puede hacer con botones o con las flechas del teclado.
 - El alto de la tarjeta depende de su contenido, para no cortar datos.
 - El menú muestra solo los módulos con acceso efectivo. El backend los da en `modulos/disponibles`. Un área con un solo módulo entra directo.
-- Los roles Cajero y Almacenero son ejemplos: el sistema solo crea el rol Administrador, y cada empresa define los demás.
+- Una tarjeta nueva se ofrece solo a quien le sirve. "Esperan tu visto bueno", por ejemplo, es para quien administra.
+- Quien trabaja en una sola sede ve esa sede y no la puede cambiar.
+- Todos los roles, menos Administrador, son ejemplos: el sistema solo crea el rol Administrador, y cada empresa define los demás.
 - El menú flotante pasa a barra inferior desde 860 px de ancho.
 - El vidrio se vuelve casi opaco si la persona pidió menos transparencia, y el movimiento se apaga si pidió menos animación.
 
@@ -68,6 +91,9 @@ Interfaz espacial y minimalista: paneles de vidrio que flotan sobre un paisaje. 
 - **Logo y nombre de la empresa:** el backend ya los guarda (`GET /api/v1/marca` y `GET /api/v1/marca/logo`). Falta conectarlos al construir la aplicación.
 - **Tareas de hoy:** no hay una lista de tareas en las especificaciones. Hay que decidir si se calculan de otros módulos o se crea esa función.
 - **Agenda:** los vencimientos están repartidos en varios módulos; falta definir de dónde se lee la semana completa.
-- **Quién configura:** falta decidir si el inicio lo arma cada persona, el administrador por rol, o ambos. El prototipo guarda uno por rol en el navegador.
-- **Dónde se guarda:** no se revisó si el backend ya tiene dónde guardar preferencias por persona.
+- **Persona con varios roles:** falta decidir con qué inicio empieza. Se propone el del primer rol que se le dio, con las tarjetas de todos para agregar.
+- **Rol creado por la empresa:** falta decidir con qué empieza. Se propone el resumen, las tareas y la agenda, con lo que permitan sus módulos.
+- **Paisaje de un rol propio:** se propone la calle con locales.
+- **Dónde se guarda:** no se revisó si el backend ya tiene dónde guardar el inicio de un rol y el de una persona.
+- **Vistas que faltan en otros prototipos:** Ventas, Productos, Personal y Facturación aún no tienen la vista de la encargada de sede, y Personal tampoco la de quien lleva al equipo. Desde aquí se abren como Administrador, en la sede que corresponde, y al volver se entra como Rosa. En Reportes pasa lo mismo con la contadora.
 - **Pantallas de cada módulo:** Ventas y Caja abren [su diseño](../04-ventas-y-caja/DISENO.md); Inventario, Almacenes y Precios, [el suyo](../05-productos-y-almacen/DISENO.md); Compras, [el suyo](../06-compras/DISENO.md); Mesa de ayuda, [el suyo](../07-clientes-y-mesa-de-ayuda/DISENO.md); Finanzas, [el suyo](../08-finanzas/DISENO.md); Personal y Planilla, [el suyo](../09-personal-y-planilla/DISENO.md); Reportes, [el suyo](../10-reportes/DISENO.md); Facturación, [el suyo](../11-facturacion/DISENO.md); Tienda web, [el suyo](../13-tienda-web/DISENO.md); Simuladores, [el suyo](../14-simuladores/DISENO.md); Promociones, [el suyo](../15-promociones/DISENO.md); Pagos en línea, [el suyo](../16-pagos-en-linea/DISENO.md); y Ajustes, [el suyo](../12-ajustes/DISENO.md), que abre quien administra. El círculo del perfil abre los ajustes personales: el paisaje y las tarjetas del inicio. En los demás aparece un aviso de que aún no están diseñados.

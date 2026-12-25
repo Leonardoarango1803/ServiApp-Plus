@@ -469,7 +469,7 @@ const SOL=[{id:1,de:'norte',a:'centro',est:'PENDIENTE',f:HOY,u:'Marta',ob:'Para 
 const EST={EN_TRANSITO:'En camino',RECIBIDO:'Recibido',RECIBIDO_CON_DIFERENCIAS:'Recibido con diferencias',ANULADO:'Anulado',PENDIENTE:'Pendiente',ATENDIDA:'Atendido',RECHAZADA:'Rechazado',CANCELADA:'Cancelado'},DIF={FALTANTE:'No llegó',DANADO:'Llegó dañado',OTRO:'Otro motivo'};
 let nTR={centro:19,norte:8};
 
-const st={rol:qs.get('rol')=='alma'?'alma':'admin',sede:'centro',cat:0,q:'',ver:'',alm:{},sel:'',bus:null,edi:null,kf:'',pc:0,foto:0};
+const st={rol:qs.get('rol')=='alma'?'alma':'admin',sede:qs.get('sede')=='norte'&&qs.get('rol')!='alma'?'norte':'centro',cat:0,q:'',ver:'',alm:{},sel:'',bus:null,edi:null,kf:'',pc:0,foto:0};
 const admin=()=>st.rol=='admin',yo=()=>USU[st.rol][0];
 const toast=t=>{const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(toast.k);toast.k=setTimeout(()=>e.classList.remove('on'),3200)};
 const hd=(n,x='')=>`<div class="hd"><h2>${n}</h2>${x}</div>`,pane=(w,h,x='')=>`<section class="pane glass ${x}" style="--w:${w};--t:${w<5?6:12}">${h}</section>`;
@@ -658,7 +658,7 @@ if(v.key=='Enter'&&t.id=='q'){const q=t.value.trim(),p=PR.find(x=>q&&(x.bar==q||
 if(v.key=='Enter'&&t.id=='qa'){const l=busca(t.value);if(t.value.trim()&&l.length){st.bus=l[0].id;t.value=l[0].n;st.sel='';pintaA()}else toast('No hay un producto con ese nombre')}
 const u=t.closest?.('[data-ub]');if(u){if(v.key=='Enter'||v.key==' '){v.preventDefault();if(st.edi){st.sel=u.dataset.ub;pintaA()}else u.dispatchEvent(new MouseEvent('click',{bubbles:true}))}
 const k={ArrowLeft:[-.25,0],ArrowRight:[.25,0],ArrowUp:[0,-.25],ArrowDown:[0,.25]}[v.key];if(k&&st.edi){v.preventDefault();const a=cualA(),b=a.ub.find(x=>x.c==u.dataset.ub);st.sel=b.c;fija(a,b,b.x+k[0],b.z+k[1]);pintaA()}}});
-$('#sede').onchange=v=>{if(st.edi)A2.noEdi(1);st.sede=v.target.value;st.sel='';st.bus=null;st.kf='';pinta();entra()};
+$('#sede').value=st.sede;$('#sede').onchange=v=>{if(st.edi)A2.noEdi(1);st.sede=v.target.value;st.sel='';st.bus=null;st.kf='';pinta();entra()};
 $('#rol').onchange=v=>{if(st.edi)A2.noEdi(1);st.rol=v.target.value;if(!admin())st.sede='centro';pinta()};
 if(['manana','tarde','atardecer','noche'].includes(qs.get('m')))$('#hora').value=qs.get('m');$('#hora').onchange=pinta;
 $('#marco').onclick=()=>{const v=$('#phone').hidden;$('#demo').open=false;$('#phone').hidden=!v;$('#all').hidden=v;$('#marco').textContent=v?'Ver en escritorio':'Ver en celular';if(v){const f=document.createElement('iframe');f.title='Vista de celular';f.src=location.pathname+`?dentro=1&rol=${st.rol}&m=${$('#hora').value}${location.hash}`;$('#phone div').replaceChildren(f)}else $('#phone div').replaceChildren()};
