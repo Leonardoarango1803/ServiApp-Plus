@@ -30,6 +30,7 @@ En celular, el menú de abajo cambia a estas pantallas, y "Diseño" y "Cómo que
 | La venta puede ser por producto o solo el total del día | Con el total del día se ven las ventas y los pagos. La ganancia explica por qué no se puede calcular |
 | Ver y diseñar reportes son permisos distintos | Quien solo ve puede abrir y descargar, sin crear ni editar |
 | Cada quien ve solo los datos de sus sedes | La encargada de Sede Norte ve solo Norte y no ve los reportes de compras ni de gastos fijos |
+| La contadora revisa toda la empresa | Ve Ventas, Sedes y los reportes de ventas de todas las sedes, y los descarga. No arma reportes |
 | Los reportes son de toda la empresa | Lo dice la pantalla. No hay reportes privados |
 
 ## Qué ve cada empresa
@@ -44,7 +45,7 @@ Las cuatro pantallas no dependen del mismo módulo. Se muestra solo lo que la pe
 
 El menú Reportes aparece si la persona puede abrir al menos una. Los planes de prueba y Profesional traen los tres módulos.
 
-"Lo que más salió" usa la misma consulta que Ganancia, por eso no está en el plan Básico.
+"Lo que más salió" usa la misma consulta que Ganancia, por eso no está en el plan Básico. Tampoco la ven la encargada de sede ni la contadora, porque sus roles de ejemplo no incluyen Simuladores. Por definir: Sedes y algunos reportes sí les muestran la ganancia, porque esa columna viene con los datos de ventas.
 
 ## Reglas
 

@@ -40,6 +40,7 @@ En celular, el menú de abajo cambia a estas pantallas.
 | Rol | Alcance |
 |---|---|
 | Almacenero | Su sede. No ve precios de compra ni ganancias en las fichas, ni acomoda el plano |
+| Encargada de sede | Su sede. Ingresa, mueve, cuenta, pide y envía a otra sede. No cambia la ficha, no da de baja ni revierte, y tampoco ve costos ni ganancias |
 | Administrador | Todas las sedes, precios, metas y plano |
 
 ## Por definir
@@ -50,6 +51,8 @@ Falta en el backend:
 
 Necesita tu decisión:
 
+- **Mover dentro de la sede:** el rol de ejemplo Encargado de sede no incluía ese permiso. Se agregó, porque sin él no podría llevar mercadería del depósito a la tienda.
+- **Compras para la encargada:** no entra a Compras. Si un producto no está en ninguna sede, la pantalla le dice que Compras lo ve como sugerido.
 - **Quién crea productos:** el prototipo deja que el almacenero los cree con costo y precio de venta. La alternativa es que los cree sin precio y el administrador lo complete.
 - **Cuánto reponer:** el prototipo propone llegar al doble del mínimo.
 - **Pedir a otra sede:** se propone solo si a la otra sede le queda más que el mínimo. Si no, se propone comprar.

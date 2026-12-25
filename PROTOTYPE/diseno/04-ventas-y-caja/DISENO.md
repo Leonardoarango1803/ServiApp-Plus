@@ -33,6 +33,7 @@ En celular, la venta queda resumida en una barra y se abre a pantalla completa. 
 | Rol | Alcance |
 |---|---|
 | Cajero | Su sede y su caja. No anula ni devuelve |
+| Encargada de sede | Todas las cajas de su sede, anulaciones, devoluciones y cierres anteriores |
 | Administrador | Todas las sedes, anulaciones, devoluciones y cierres anteriores |
 
 ## Dos formas de registrar

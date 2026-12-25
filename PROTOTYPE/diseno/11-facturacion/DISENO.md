@@ -39,7 +39,7 @@ Sin una cuenta conectada, una sola pantalla explica los tres pasos para empezar.
 | Permiso | Rol de ejemplo | Qué puede hacer |
 |---|---|---|
 | `FACTURACION:CONSULTAR` | Contadora | Ver, descargar y sacar el registro del mes |
-| `FACTURACION:EMITIR` | Cajero | Además emitir, enviar y dar de baja, solo en su sede |
+| `FACTURACION:EMITIR` | Cajero y encargada de sede | Además emitir, enviar y dar de baja, solo en su sede |
 | `FACTURACION:CONFIGURAR` | Administrador | Además la cuenta y las series |
 
 Cambiar cuándo se emite usa los parámetros de la empresa y de la sede, no los permisos de Facturación.
