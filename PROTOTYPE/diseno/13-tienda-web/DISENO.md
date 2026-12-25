@@ -30,6 +30,7 @@ Una tienda recién creada muestra qué falta para abrirla.
 | Producto | Ver el precio, la oferta y si quedan pocos |
 | Producto con oferta por poco tiempo | Ver en un reloj cuánto falta para que termine, o las unidades que quedan a ese precio, con las de su bolsa atenuadas |
 | Producto con tallas y colores | Elegir el color y la talla en una prenda colgada del puesto, que se tiñe y cambia de tamaño |
+| Producto con un tercer atributo | Elegir también, por ejemplo, manga corta o larga. El dibujo cambia y el precio propio de una opción se lee en su botón |
 | Guía de medidas | Ver el producto entre dos reglas que crecen con cada talla, y escribir cuánto mide una prenda propia para saber qué talla le queda |
 | Tu bolsa | Cambiar cantidades, cambiar la talla o el color de lo que ya puso, elegir la entrega, dejar los datos, usar un cupón, y pagar en línea o pedir |
 | Pagar | La página de la pasarela, con botones para probar otros finales |
@@ -58,6 +59,7 @@ Una tienda recién creada muestra qué falta para abrirla.
 | Un teléfono bloqueado no puede pedir | El mensaje no le dice que está bloqueado |
 | Un modelo es un solo artículo, con el rango de precios de sus variantes | Una sola tarjeta que dice "Desde" cuando alguna talla tiene precio propio |
 | Publicar un modelo publica todas sus variantes, también las que se generen después, salvo las excluidas | Se enciende el modelo entero. Al abrirlo, una tabla de talla por color marca cuáles se ven |
+| Un modelo tiene de 1 a 3 atributos. Con tres, su stock es una tabla por cada valor del tercero | Igual al elegir qué se ve en la tienda, con un enlace para ocultar o mostrar una tabla completa |
 | Una variante no se publica sola | No aparece suelta en la vitrina |
 | Cada variante tiene su stock y su precio | El precio y "Últimas unidades" son los de la talla y el color elegidos |
 | La página de una campaña abre solo en sus fechas y si la campaña vende por WhatsApp o por la página | Fuera de eso dice "Esta campaña no está disponible", sin contar por qué, y ofrece la tienda y las campañas en curso |
@@ -90,6 +92,8 @@ Una tienda recién creada muestra qué falta para abrirla.
 - El texto sobre el color del toldo es blanco u oscuro, el que se lea mejor.
 - La tienda no agrega una prenda sin talla. El color ya viene puesto; la talla la elige siempre el cliente.
 - Una talla agotada se ve tachada, pero se puede tocar: dice que se agotó y, si la hay en otro color, lo ofrece.
+- El tercer atributo también lo elige siempre el cliente, porque puede cambiar el precio o no notarse en la foto. Si solo queda un valor a la vista, viene puesto y no se pregunta.
+- Una opción se tacha si, con lo ya elegido, no queda ninguna. El aviso ofrece hasta dos salidas: otro color, otro valor del tercer atributo u otra talla.
 - Cada talla y color es una línea aparte en la bolsa y en el pedido, para que quien prepara no se confunda.
 - Al menos una variante queda a la vista. Para quitarlas todas se apaga el modelo, y al volver a encenderlo recuerda las que se habían ocultado.
 - La guía tiene hasta cuatro medidas en centímetros. Cada medida se llena para todas las tallas o para ninguna. Sin medidas, el enlace no aparece.
@@ -129,7 +133,7 @@ Los cobros, las devoluciones y la conexión de la pasarela están en [Pagos en l
 
 ## Sin diseñar
 
-- Los modelos con un tercer atributo.
+- Los modelos sin talla o sin color cuyo tercer atributo sea lo único que se elige.
 - Anunciar una oferta con horario antes de que empiece.
 - Las ofertas por poco tiempo en productos con tallas y colores.
 - La imagen propia de cada anuncio. El prototipo la pide, pero dibuja los productos.
