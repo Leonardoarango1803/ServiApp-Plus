@@ -15,7 +15,7 @@ Vender es armar una bolsa: el estante a un lado y la venta siempre a la vista al
 | En espera | Guardar la venta de un cliente que vuelve luego, atender a otro y retomarla |
 | ¿Quién compra? | Elegir a un cliente o a alguien del equipo, con su descuento de personal y la opción de cargarlo a su sueldo |
 | Ventas | Ver lo vendido hoy por medio de pago, abrir una venta, devolver productos o anularla |
-| Cambiar talla o color | Recibir una prenda vendida, entregar otra del mismo producto y cobrar o devolver la diferencia, en un solo paso |
+| Cambiar un producto | Recibir algo vendido, entregar otra talla o uno o varios productos distintos, y cobrar o devolver la diferencia, en un solo paso |
 | Por cobrar | Ver quién debe, cuánto y desde cuándo, y registrar el cobro |
 | Caja | Abrir, ver cuánto debe haber en el cajón y registrar ingresos, egresos y dinero guardado |
 | Cerrar caja | Contar por billetes o escribir el total, comparar, y decidir cuánto se guarda y cuánto queda |
@@ -44,6 +44,8 @@ En celular, la venta queda resumida en una barra y se abre a pantalla completa. 
 - Al cerrar la última caja de la sede se descartan las que siguen en espera. La pantalla lo avisa antes.
 - Una venta de otro día se busca con el número de venta o de comprobante que está en el papel del cliente.
 - El cambio de talla compara los precios de hoy. Si las dos prendas valen lo mismo no se cobra nada, aunque el cliente haya comprado con descuento. Nunca se devuelve más de lo que pagó.
+- En el cambio por otro producto, lo devuelto vale lo que el cliente pagó, con sus descuentos. Lo nuevo se cobra al precio de hoy, con su promoción, o con el descuento de personal si la venta lo tuvo.
+- Lo que se vende por peso no se cambia. Se puede devolver.
 - Lo que vuelve con una falla queda aparte y no regresa a la venta. En ese caso se puede entregar una igual.
 - El cambio queda como una venta nueva unida a la anterior, y no cuenta como otra venta del día. Solo suma o resta la diferencia.
 - Una venta con cambios no se anula. Se puede devolver lo que queda o volver a cambiarlo.
@@ -54,7 +56,7 @@ En celular, la venta queda resumida en una barra y se abre a pantalla completa. 
 
 | Rol | Alcance |
 |---|---|
-| Cajero | Su sede y su caja. No anula ni devuelve. Cambia una talla si no hay que devolver dinero |
+| Cajero | Su sede y su caja. No anula ni devuelve. Cambia un producto si no hay que devolver dinero |
 | Encargada de sede | Todas las cajas de su sede, anulaciones, devoluciones y cierres anteriores |
 | Administrador | Todas las sedes, anulaciones, devoluciones y cierres anteriores |
 
@@ -72,12 +74,13 @@ Falta en el backend:
 - **Venta a uno mismo:** el servidor no la marca.
 - **Buscar al equipo:** la lista de empleados y lo que tienen por descontar piden el permiso de ver personal, que también muestra cuánto gana cada uno. El cajero necesita solo los nombres y ese total.
 - **Venta en espera:** no existe. Si se guardara solo en el equipo, otra caja no podría retomarla.
-- **Cambio de talla:** no existe. Hoy serían una devolución y una venta aparte, sin unir, y la caja movería el importe completo en vez de la diferencia.
+- **Cambio de un producto:** no existe. Hoy serían una devolución y una venta aparte, sin unir, y la caja movería el importe completo en vez de la diferencia.
 - **Permiso para cambiar:** devolver exige el permiso de anular ventas, que el cajero no tiene. El cambio sin salida de dinero necesita uno propio.
 - **Prenda con falla:** la devolución siempre regresa el stock a un almacén. Falta poder apartarla.
 
 Necesita tu decisión:
 
+- **Qué se puede cambiar:** el prototipo permite todo lo que no se vende por peso, también alimentos. Puedes dejar fuera algunas categorías.
 - **Plazo para cambiar:** el prototipo no pone un límite de días. Puedes fijar uno, y la pantalla avisaría cuando ya pasó.
 - **Comprobante del cambio:** el prototipo emite una nota de crédito y una boleta nueva, aunque no haya diferencia. Confírmalo con tu contador.
 - **Monto esperado:** el cajero lo ve en Caja durante el día. Ocultárselo haría el conteo más confiable.
@@ -87,4 +90,4 @@ Necesita tu decisión:
 - **Descuento de personal:** el prototipo usa 10 % como ejemplo. En Ajustes empieza en 0 y cada sede pone el suyo.
 - **Tolerancia:** cada empresa define la suya. El prototipo usa S/ 5.00 como ejemplo.
 
-Sin diseñar: cambiar por un producto distinto, anular un cobro, elegir entre varias cajas abiertas, venta sin caja obligatoria, leer códigos con la cámara, configurar cajas y mover el fondo guardado. "Imprimir" solo muestra un aviso.
+Sin diseñar: anular un cobro, elegir entre varias cajas abiertas, venta sin caja obligatoria, leer códigos con la cámara, configurar cajas y mover el fondo guardado. "Imprimir" solo muestra un aviso.
