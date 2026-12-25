@@ -17,8 +17,11 @@ Un producto con tallas y colores se escribe en un cuadro de cuaderno, con las ta
 | Pedidos | Anotar lo que falta, enviarlo a la dueña o a un proveedor, y ver los pedidos en curso |
 | Pedido | Marcar qué se compró y qué no había, registrar la compra, enviar el avance por WhatsApp y cerrar |
 | Recepción | Ver lo que viene en camino, marcar los bultos que llegan, contar y aprobar |
-| Compras | Ver lo comprado en el mes y lo que se debe, y registrar una compra |
+| Lo que no se consigue | Ver qué se pide una y otra vez, qué se dejó de comprar y por qué, y volver a anotarlo |
+| Compras | Ver lo comprado y lo que se debe, y registrar una compra pagada con uno o varios medios |
+| Deuda por antigüedad | Ver cuánto está por vencer y cuánto lleva 30, 60, 90 o más días vencido, por proveedor |
 | Proveedores | Contacto, deuda, estado de cuenta y cuánto cobra cada uno por el mismo producto |
+| Ajustes de compras | Cambiar el saludo del mensaje, tu WhatsApp, las agencias y los motivos |
 
 En celular, el menú de abajo cambia a estas pantallas.
 
@@ -37,7 +40,15 @@ En celular, el menú de abajo cambia a estas pantallas.
 - Un pedido solo se anula si nadie marcó nada todavía. Sus líneas vuelven a la lista.
 - Una compra puede pagarse completa, en parte o quedar a crédito. El crédito exige proveedor y vence según su plazo.
 - No se puede registrar dos veces el mismo comprobante del mismo proveedor.
-- Al pagar una parte de la deuda, se cubre primero lo que vence antes.
+- Una compra se puede pagar con hasta cuatro medios, sin repetir ninguno. Si se pagó completa, el último cubre lo que falta. Ningún medio puede pasar de lo que tiene.
+- Al pagar una parte de la deuda, se cubre primero lo que vence antes. También se puede elegir qué deudas cubre, y se ve cómo queda cada una.
+- La antigüedad se cuenta desde el día en que vencía la deuda, no desde la compra.
+- Un producto "se repite" cuando estuvo en dos pedidos o más.
+- "Otra talla o color" crea la talla en el catálogo en ese momento, con su precio de venta.
+- Un gasto de recepción se anula con motivo y queda en el historial. Si salió de la caja, el dinero vuelve.
+- La foto del cuaderno acepta JPG, PNG, WebP o PDF, hasta 5 MB cada una. Acompaña al conteo, pero no lo reemplaza.
+- Una agencia o un motivo que ya se usó no se borra: se quita de la lista y se puede volver a usar.
+- El total comprado sigue las fechas elegidas.
 - El conteo se puede escribir por partes, como 12+14.
 - Quien solo recibe no ve en la recepción cuánto se esperaba hasta terminar el conteo.
 - La mercadería entra al stock al aprobar el conteo. Lo que faltó puede volver a la lista.
@@ -49,7 +60,9 @@ En celular, el menú de abajo cambia a estas pantallas.
 | Rol | Alcance |
 |---|---|
 | Almacenero | Su sede. Anota, envía pedidos, recibe y cuenta. No ve compras, costos ni deudas |
-| Administrador | Todas las sedes. Compra, aprueba, paga y maneja los proveedores |
+| Administrador | Todas las sedes. Compra, aprueba, paga, maneja los proveedores y cambia los ajustes de compras |
+
+Crear una talla durante la compra también pide `INVENTARIO:EDITAR`.
 
 ## Por definir
 
@@ -66,4 +79,19 @@ Ya decidido, según cómo trabaja tu tienda:
 - **Aprobar el conteo:** el dueño da el visto bueno. Cada sede puede apagarlo.
 - **Pagar una compra:** desde la caja, el fondo, el dinero del dueño o a crédito. Con la caja compartida de la sede, la administradora usa la que esté abierta. El flete y los pasajes también salen de la caja, como gasto del día. Si la compra o el pago se anula, el dinero vuelve.
 
-Sin diseñar: pagar una compra con varios medios a la vez, elegir qué deuda cubre un pago parcial, informe de productos desistidos y recurrentes, antigüedad de la deuda, crear una talla o un color nuevos sin salir de la compra (hoy se hace en Productos y almacén), anular un gasto de recepción, foto del cuaderno de conteo, filtros por fecha y configurar agencias, motivos y mensaje. "Abrir WhatsApp" solo muestra un aviso.
+Por decidir:
+
+- **Talla creada durante una compra:** si después se cancela la compra, la talla queda en el catálogo. Se puede dejar así o crearla recién al guardar la compra.
+- **Precio de una talla nueva:** el prototipo lo pide al crearla, porque sin precio no se puede vender.
+
+## Fuera de alcance
+
+La propuesta original lo dejó fuera, así que no se diseñó:
+
+- Leer la foto del cuaderno con inteligencia artificial. La foto se guarda y la persona escribe las cantidades.
+- Recibir respuestas de WhatsApp. "Abrir WhatsApp" es de ida, y en el prototipo solo muestra un aviso.
+- Repartir el flete en el costo de cada producto.
+- Devolver mercadería a un proveedor y sus notas de crédito.
+- El crédito fiscal del IGV.
+- Sugerir pedidos según lo que más se vende. Hoy la sugerencia sale del stock mínimo.
+- Avisar por WhatsApp o correo que una deuda vence.
