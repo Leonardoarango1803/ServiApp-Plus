@@ -44,6 +44,44 @@ Solo una persona administradora activa SHALL poder invitar con el rol Administra
 - **WHEN** esa persona cambia los roles de un cajero a "Almacén"
 - **THEN** el cambio se guarda
 
+### Requirement: Roles que permiten editar roles
+Solo una persona administradora activa SHALL poder dar un rol que contiene CONFIGURACION:ROLES, al invitar o al cambiar roles. Cualquier otra persona MUST recibir 403 `SOLO_ADMINISTRADOR` sin que nada cambie. Un rol de este tipo que la persona ya tenía y conserva MUST NOT impedir el cambio de sus otros roles.
+
+#### Scenario: Asignarse un rol que edita roles
+- **WHEN** una persona con CONFIGURACION:USUARIOS que no es administradora se asigna el rol "Gerente", que contiene CONFIGURACION:ROLES
+- **THEN** el sistema responde 403 `SOLO_ADMINISTRADOR` y sus roles no cambian
+
+#### Scenario: Invitar con un rol que edita roles
+- **WHEN** esa persona invita un correo con el rol "Gerente"
+- **THEN** el sistema responde 403 `SOLO_ADMINISTRADOR`, no crea la cuenta ni la membresía y no envía ningún correo
+
+#### Scenario: La administradora lo asigna
+- **WHEN** una persona administradora da el rol "Gerente" a un cajero
+- **THEN** el cambio se guarda
+
+#### Scenario: Conservar el rol que ya tenía
+- **WHEN** una persona con CONFIGURACION:USUARIOS que no es administradora agrega "Almacén" a quien ya tiene "Gerente", sin quitarle ese rol
+- **THEN** el cambio se guarda
+
+### Requirement: Reactivación de personas con control
+Solo una persona administradora activa SHALL poder reactivar a quien tiene el rol Administrador o un rol que contiene CONFIGURACION:ROLES. Cualquier otra persona MUST recibir 403 `SOLO_ADMINISTRADOR` y la persona SHALL seguir desactivada.
+
+#### Scenario: Reactivar a una administradora sin serlo
+- **WHEN** una persona con CONFIGURACION:USUARIOS que no es administradora reactiva a una administradora desactivada
+- **THEN** el sistema responde 403 `SOLO_ADMINISTRADOR` y la administradora sigue sin acceso
+
+#### Scenario: Reactivar a quien edita roles sin ser administradora
+- **WHEN** esa persona reactiva a alguien desactivado que tiene el rol "Gerente", que contiene CONFIGURACION:ROLES
+- **THEN** el sistema responde 403 `SOLO_ADMINISTRADOR` y sigue sin acceso
+
+#### Scenario: Una administradora reactiva a otra
+- **WHEN** una persona administradora reactiva a una administradora desactivada
+- **THEN** la persona recupera su acceso
+
+#### Scenario: Reactivar a un cajero
+- **WHEN** una persona con CONFIGURACION:USUARIOS que no es administradora reactiva a un cajero
+- **THEN** la persona recupera su acceso
+
 ### Requirement: Borrado de roles
 Una persona con CONFIGURACION:ROLES SHALL poder borrar un rol que nadie tiene. Un rol asignado a alguna persona, activa, pendiente o desactivada, MUST NOT borrarse, y el sistema SHALL responder 409 `ROL_EN_USO` con el número de personas. El rol de sistema MUST NOT borrarse. El borrado SHALL quedar en la auditoría con el nombre y los permisos del rol.
 

@@ -49,6 +49,7 @@ Pagos:
 - Anular un pago pide un motivo y devuelve el dinero y los descuentos a como estaban.
 - Un sueldo nuevo vale desde una fecha que aún no se pagó. Los días anteriores se pagan con el sueldo de antes.
 - Al dar de baja a alguien se crea su liquidación. Si debe más de lo que cobra, se elige dejarlo pendiente o perdonarlo con un motivo.
+- Dar de baja quita el acceso al sistema solo si quien lo hace también gestiona usuarios, y a una persona administradora solo se lo quita otra. Si no, la baja se guarda y la ficha avisa que falta quitar el acceso. Quien puede quitarlo lo hace desde ese aviso. Vincular a alguien con su usuario pide el mismo permiso; el usuario se elige de una lista. Si la persona no aceptó su invitación, se cancela. La única persona administradora no se puede dar de baja. Está aprobado en [proteger-usuarios-y-roles](../../../openspec/changes/proteger-usuarios-y-roles/proposal.md) y falta programarlo. Para verlo, en "Prototipo" están la encargada de personal que gestiona usuarios y la que no. Ángel, en "Ver cesados", es el ejemplo de alguien que todavía puede entrar.
 - Cambiar el sueldo de un puesto no cambia lo que ya gana el equipo.
 - Sin animación, si la persona pidió menos movimiento.
 

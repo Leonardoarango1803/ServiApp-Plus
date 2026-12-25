@@ -65,6 +65,7 @@ El prototipo muestra tres casos: quien administra ve todo, la encargada de perso
 - Dar una llave de un módulo da también la de ver. Quitar la de ver cierra la puerta entera.
 - Nadie se quita el acceso a sí mismo, y la única persona administradora no pierde su rol.
 - Quien no es Administrador no puede dar ni quitar ese rol. Tampoco quitar o devolver el acceso a quien lo tiene, ni reenviar o cancelar su invitación.
+- Un rol propio que permite editar roles solo lo da un Administrador, y solo él devuelve el acceso a quien lo tiene. Quien gestiona usuarios sí puede quitar ese rol o el acceso. En el prototipo, el ejemplo es el rol Gerente y Julia Campos, que está sin acceso.
 - Al borrar un rol se cierran sus puertas, su nombre queda libre y el historial guarda qué permitía. El de Administrador no se borra.
 - Una regla de sede manda sobre la de la empresa.
 - Si la empresa no puso la suya, rige la de ServiApp Plus. Cuando esa cambia, aparece en los cambios de la regla.
@@ -75,7 +76,7 @@ El prototipo muestra tres casos: quien administra ve todo, la encargada de perso
 
 ## Falta en el backend
 
-Proteger a la última persona administradora, borrar un rol, elegirlo sin poder editarlos y pedir al menos uno ya están propuestos en [proteger-usuarios-y-roles](../../../openspec/changes/proteger-usuarios-y-roles/proposal.md). Falta aprobarlos.
+Proteger a la última persona administradora, borrar un rol, elegirlo sin poder editarlos y pedir al menos uno ya están propuestos en [proteger-usuarios-y-roles](../../../openspec/changes/proteger-usuarios-y-roles/proposal.md). Está aprobado; falta programarlo. También reserva a las administradoras dar un rol propio que permite editar roles y reactivar a quien lo tiene.
 
 - **Proteger a la última persona administradora:** hoy nada impide quitarle el rol o el acceso, y la empresa quedaría sin nadie que administre. Es lo más importante de esta lista.
 - **Borrar un rol:** no existe. El prototipo ya lo muestra.
