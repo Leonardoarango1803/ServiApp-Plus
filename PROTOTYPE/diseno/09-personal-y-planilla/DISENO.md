@@ -115,6 +115,9 @@ Falta en el backend: un resumen por mes y sede, y datos de personal para armar r
 - A quien cobra por día no se le pagan esos días. A quien tiene sueldo fijo, quien responde elige si se descuentan los días que le tocaba venir.
 - Se piden como máximo 30 días seguidos y desde hoy.
 - Lo que se acuerda de palabra se registra en Turnos, con "Anotar".
+- Al aceptar, no aceptar o quitar un permiso se ofrece **avisar por WhatsApp**. Se abre WhatsApp en el equipo de quien respondió, con el mensaje escrito, y esa persona lo envía. También está al ver un permiso aceptado. Sirve sobre todo para quien no entra al sistema.
+- El mensaje no lleva el motivo de la persona ni dice que es por salud, porque puede leerse en una pantalla bloqueada. Si la ficha no tiene teléfono, se elige el contacto en WhatsApp.
+- El sistema no envía ese mensaje solo ni anota que se envió: los avisos inmediatos por evento quedaron fuera del alcance de notificaciones.
 
 Por definir:
 
@@ -126,4 +129,6 @@ Falta en el backend: los pedidos y sus respuestas, y marcar una falta justificad
 
 Falta en el backend: copiar una semana de turnos y la lista de feriados. En el prototipo los feriados son de ejemplo.
 
-Sin diseñar: avisar la respuesta por WhatsApp, planilla oficial. Las personas y los montos son de ejemplo.
+Fuera de alcance, por decisión de la propuesta de planilla: PLAME, T-Registro, AFP, ONP, EsSalud, renta de quinta, gratificaciones, CTS, vacaciones e indemnización. Por eso no hay pantalla de planilla oficial.
+
+Las personas y los montos son de ejemplo.
