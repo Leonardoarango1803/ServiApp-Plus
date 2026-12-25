@@ -1,6 +1,6 @@
 # Tienda web
 
-Prototipo navegable: abrir [index.html](index.html) en el navegador, o entrar desde [Inicio y menú](../01-inicio-y-menu/index.html) con Vender > Tienda web. El botón "Prototipo" no es parte del producto: cambia entre la tienda y el cliente, el rol, una tienda abierta o recién creada y la hora, y muestra la vista de celular. Los datos son de ejemplo y vuelven al inicio al recargar la página.
+Prototipo navegable: abrir [index.html](index.html) en el navegador, o entrar desde [Inicio y menú](../01-inicio-y-menu/index.html) con Vender > Tienda web. El botón "Prototipo" no es parte del producto: cambia entre la tienda y el cliente, el rol, una tienda abierta o recién creada y la hora, hace que un precio cambie mientras el cliente compra, y muestra la vista de celular. Los datos son de ejemplo y vuelven al inicio al recargar la página.
 
 ## Idea
 
@@ -65,6 +65,7 @@ Una tienda recién creada muestra qué falta para abrirla.
 | Con un límite de unidades, solo las que quedan llevan la oferta | La bolsa lo separa: "5 a S/ 6.50 y 2 a S/ 7.80". Igual con el máximo por compra |
 | La tienda decide si dice cuántas unidades quedan | Se elige en Tienda, junto al stock. Apagado, dice "Unidades limitadas". En una tienda nueva viene apagado; la de ejemplo lo tiene encendido |
 | El pedido guarda su precio de oferta y aparta sus unidades. Si se cancela o vence, vuelven | Igual en el prototipo. Al ajustar el pedido también conserva su oferta |
+| Si el total ya no es el que vio el cliente, el pedido no se registra | Un aviso dice qué producto cambió, por qué y el total nuevo. El cliente decide si sigue o vuelve a su bolsa, sin perder sus datos |
 | La tienda cerrada no se ve, pero un pedido hecho sí | Igual en el prototipo |
 
 ## Quién ve qué
@@ -92,6 +93,7 @@ Una tienda recién creada muestra qué falta para abrirla.
 - Mientras dura una campaña, su lona sale en la portada, encima del anuncio.
 - Las ofertas con hora de fin o con unidades limitadas salen primero en la portada, en "Por poco tiempo". Al buscar o elegir una categoría, esa parte se esconde.
 - El reloj no corre segundo a segundo ni parpadea: informa sin apurar.
+- Si el total baja mientras compra, el pedido sigue sin preguntar y el cliente ve cuánto paga de menos. Solo se pregunta cuando sube.
 - Si dos ofertas alcanzan a un producto, se aplica la que más descuenta.
 - Sin animación, si la persona pidió menos movimiento.
 
@@ -104,6 +106,7 @@ Una tienda recién creada muestra qué falta para abrirla.
 
 - **Qué ofrece cada promoción de la campaña:** el servidor entrega el nombre, el tipo y la fecha final, pero no el descuento ni sus productos. Sin eso no se pueden dibujar los carteles.
 - **El máximo por compra de una oferta:** el servidor lo aplica, pero no se lo dice al cliente antes de llenar la bolsa.
+- **Seguir solo si el total baja:** el servidor también rechaza el pedido cuando el total baja. La página tendría que enviarlo otra vez con el total nuevo.
 - **La campaña en la portada:** un anuncio solo lleva a una categoría o a un modelo, y la tienda no informa qué campañas están en curso.
 - **El total por cada canal:** hay que confirmar que la bolsa puede calcular los dos antes de pedir.
 
@@ -119,7 +122,7 @@ Los cobros, las devoluciones y la conexión de la pasarela están en [Pagos en l
 - Las ofertas por poco tiempo en productos con tallas y colores.
 - El orden manual de los productos y la fecha de los anuncios que todavía no empiezan.
 - Elegir el almacén cuando una sede tiene varios. El prototipo usa uno por sede.
-- El aviso "los precios cambiaron" al confirmar la compra, y la verificación contra robots.
+- La verificación contra robots.
 - La conversación del chat: el botón solo envía el primer mensaje, que se responde en [Mesa de ayuda](../07-clientes-y-mesa-de-ayuda/DISENO.md).
 - El resumen de intentos rechazados por abuso.
 - La dirección final de las tiendas. `serviapp.example` es un ejemplo.
