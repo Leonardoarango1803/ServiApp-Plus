@@ -18,6 +18,7 @@ Un rol es un juego de llaves. Cada módulo es una puerta: con al menos una llave
 | Un rol | Dar y quitar llaves viendo su menú, copiarlo para hacer otro o borrarlo |
 | Sedes | Abrir, editar y cerrar sedes, y elegir la principal |
 | Reglas | Cambiar cómo funcionan ventas, caja, precios y compras, para la empresa o una sede, las listas y los módulos encendidos |
+| Cambios de una regla | Con el reloj al lado de cada regla: cuánto vale hoy en la empresa y en las sedes que tienen la suya, y quién la cambió, cuándo y de cuánto a cuánto |
 | Historial | Saber quién hizo qué, con el antes y el después, y descargarlo |
 | Plan y datos | Ver lo que se usa del plan, los últimos pagos, descargar todos los datos y decidir si soporte puede hacer cambios |
 
@@ -40,6 +41,8 @@ El paisaje, los temas y las tarjetas del inicio son de cada persona y siguen en 
 | Los módulos dependen unos de otros | Al apagar uno se dice cuáles dejan de funcionar |
 | Lo que no trae el plan no se enciende | No tiene interruptor |
 | La marca la cambia el equipo de ServiApp Plus | Lo dice la pantalla |
+| El aviso de una fecha especial sin campaña sale 21 días antes | Es una regla de Precios. Vale para toda la empresa, no por sede |
+| El historial de una regla solo muestra las sedes de cada persona | Al elegir una sede se ven los cambios de la empresa y los de esa sede |
 
 ## Quién ve qué
 
@@ -64,6 +67,8 @@ El prototipo muestra tres casos: quien administra ve todo, la encargada de perso
 - Quien no es Administrador no puede dar ni quitar ese rol. Tampoco quitar o devolver el acceso a quien lo tiene, ni reenviar o cancelar su invitación.
 - Al borrar un rol se cierran sus puertas, su nombre queda libre y el historial guarda qué permitía. El de Administrador no se borra.
 - Una regla de sede manda sobre la de la empresa.
+- Si la empresa no puso la suya, rige la de ServiApp Plus. Cuando esa cambia, aparece en los cambios de la regla.
+- El aviso de fechas especiales acepta de 0 a 365 días. Con 0 avisa el mismo día.
 - Lo que trae el sistema en las listas se apaga. Lo que agregó la empresa también se borra.
 - El historial muestra 7 días al entrar y no se puede editar.
 - Sin animación, si la persona pidió menos movimiento.
@@ -76,9 +81,12 @@ Proteger a la última persona administradora, borrar un rol, elegirlo sin poder 
 - **Borrar un rol:** no existe. El prototipo ya lo muestra.
 - **Elegir un rol sin poder editarlos:** ver los roles pide `CONFIGURACION:ROLES`. Quien solo invita personas no puede ver la lista para elegir uno.
 - **Lista de permisos:** ninguna ruta entrega a la empresa todos los permisos que existen. Los nombres de esta pantalla están escritos en el prototipo.
+- **Cambios hechos por ServiApp Plus:** el historial de una regla entrega solo los de la empresa y sus sedes, aunque la especificación pide también los globales.
+- **Volver a la regla de la empresa:** ninguna ruta borra la regla propia de una sede. Tampoco está en el diseño.
+- **Tope de días del aviso de fechas especiales:** el servidor no tiene uno.
 - **Dar la llave de ver junto con las demás:** el servidor acepta un rol que puede vender y no puede ver las ventas. Aquí lo resuelve la pantalla.
 - **Pedir al menos un rol:** el servidor acepta dejar a una persona sin ninguno. La pantalla lo impide.
 
 ## Sin diseñar
 
-- El historial de cambios de una sola regla.
+Nada pendiente.
