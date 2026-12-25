@@ -25,6 +25,7 @@ Referencias para el diseño del frontend, separadas por plataforma y módulo. Ca
 - [Simuladores](diseno/14-simuladores/DISENO.md): probar promociones, precios y campañas antes de hacerlos, y comparar con lo que pasó, en escritorio y celular.
 - [Promociones](diseno/15-promociones/DISENO.md): promociones, cupones con código y campañas para las fechas del año, en escritorio y celular.
 - [Pagos en línea](diseno/16-pagos-en-linea/DISENO.md): cobros de la tienda web, devoluciones, conexión de la pasarela y lo que ve el cliente al pagar, en escritorio y celular.
+- [Web pública](diseno/17-web-publica/DISENO.md): portada, un día con el sistema, planes, preguntas y registro de una empresa, en escritorio y celular.
 
 ## Referencias
 

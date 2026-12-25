@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="es" data-m="tarde">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>ServiApp Plus</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600&display=swap">
+<style>
+/* Cada momento del día trae su cielo y su suelo. El atardecer usa los colores del mediodía: solo baja el sol */
+@property --s1{syntax:"<color>";inherits:true;initial-value:#fff}@property --s2{syntax:"<color>";inherits:true;initial-value:#fff}@property --s3{syntax:"<color>";inherits:true;initial-value:#fff}
+@property --h1{syntax:"<color>";inherits:true;initial-value:#fff}@property --h2{syntax:"<color>";inherits:true;initial-value:#fff}@property --h3{syntax:"<color>";inherits:true;initial-value:#fff}
+@property --ground{syntax:"<color>";inherits:true;initial-value:#fff}@property --pool{syntax:"<color>";inherits:true;initial-value:#fff}@property --sun{syntax:"<color>";inherits:true;initial-value:#fff}
+[data-m]{color-scheme:light;--glass:rgba(255,255,255,.56);--edge:rgba(255,255,255,.85);--on:#fff;--hot:#a83512}
+[data-m=manana]{--ink:#12271f;--mute:#465950;--pri:#1f6847;--s1:#a9d5ee;--s2:#d9ecec;--s3:#fdeccf;--h1:#b4d5bd;--h2:#8bbb9c;--h3:#5f9b7c;--sun:#ffe08a;--ground:#e4f0e4;--pool:#cfe6d3;--off:#4d8569;--off2:#3f745a;--solid:rgba(250,253,250,.95);--soft:rgba(20,50,38,.08);--sh:0 1px 1px rgba(20,50,38,.04),0 18px 44px rgba(20,50,38,.13)}
+[data-m=tarde],[data-m=atardecer]{--ink:#10243b;--mute:#44576d;--pri:#1d4f9a;--s1:#7fc0ec;--s2:#bfe2f6;--s3:#eef8fc;--h1:#aed3e8;--h2:#7fb1d3;--h3:#4f8ab6;--sun:#fff3bd;--ground:#e6f0f7;--pool:#cbe1f0;--off:#3f77a2;--off2:#33658c;--solid:rgba(250,252,254,.95);--soft:rgba(16,36,59,.08);--sh:0 1px 1px rgba(16,36,59,.04),0 18px 44px rgba(16,36,59,.14)}
+[data-m=atardecer]{--sun:#ffdf94}
+[data-m=noche]{color-scheme:dark;--ink:#fff;--mute:#bcc6ea;--pri:#b7c4ff;--on:#111a45;--hot:#ffb09a;--glass:rgba(255,255,255,.1);--edge:rgba(255,255,255,.2);--soft:rgba(255,255,255,.12);--s1:#080d2b;--s2:#1a2560;--s3:#3c4b9a;--h1:#2b3878;--h2:#1f2a61;--h3:#151e4a;--sun:#f3f0dc;--ground:#0c1230;--pool:#1e2a62;--off:#1f2a5c;--off2:#18224e;--solid:rgba(26,35,80,.97);--sh:0 1px 1px rgba(0,0,0,.1),0 20px 50px rgba(5,5,25,.36)}
+@property --r{syntax:"<length>";inherits:false;initial-value:0px}
+[data-m]{--c1:#1d5a40;--c2:#0a2419}[data-m=tarde],[data-m=atardecer]{--c1:#1f56a3;--c2:#0a2149}[data-m=noche]{--c1:#27357f;--c2:#070b26}
+:root{transition:--s1 1.2s,--s2 1.2s,--s3 1.2s,--h1 1.2s,--h2 1.2s,--h3 1.2s,--ground 1.2s,--pool 1.2s,--sun 1.2s}
+
+*{box-sizing:border-box;min-width:0}
+body{margin:0;min-height:100vh;background:var(--ground);color:var(--ink);font:400 16px/1.5 Figtree,"Segoe UI",system-ui,sans-serif;overflow-x:clip}
+h1,h2,p{margin:0}h2{font-size:17px;font-weight:600}
+button,select,input{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none;text-align:start;padding:0}
+:focus-visible{outline:3px solid var(--pri);outline-offset:2px}
+.i{width:22px;height:22px;flex:none;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.mute{color:var(--mute)}.sm{font-size:14px}.hot{color:var(--hot)}.num{font-variant-numeric:tabular-nums}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.glass{background:var(--glass);backdrop-filter:blur(26px) saturate(1.5);-webkit-backdrop-filter:blur(26px) saturate(1.5);border:1px solid var(--edge);box-shadow:var(--sh)}
+
+/* Escena */
+.scene{position:absolute;inset:0 0 auto;height:590px;overflow:hidden;background:linear-gradient(var(--s1),var(--s2) 55%,var(--s3))}
+.scene>svg{position:absolute;left:-2%;width:104%;bottom:0;transition:transform .5s ease-out}
+.far{height:62%;transform:translate(calc(var(--x,0)*6px),calc(var(--y,0)*3px))}
+.near{height:52%;transform:translateX(calc(var(--x,0)*13px))}
+.scene>.street{left:auto;right:4.5vw;width:min(46vw,720px);bottom:178px;transform:translateX(calc(var(--x,0)*22px))}
+.scene::after{content:"";position:absolute;inset:auto 0 0;height:90px;background:linear-gradient(transparent,var(--ground))}
+.pool{position:absolute;inset:560px 0 0;background:radial-gradient(circle at 22% 30%,var(--pool),transparent 42%),radial-gradient(circle at 82% 62%,var(--pool),transparent 40%);pointer-events:none}
+.stars{opacity:0;transition:opacity 1.2s}:root[data-m=noche] .stars{opacity:1}
+/* El sol recorre el cielo: sube, llega arriba y baja detrás de los locales */
+.sun{position:absolute;left:0;top:0;width:58px;height:58px;border-radius:50%;background:var(--sun);transform:translate(56vw,236px);transition:transform 1.8s cubic-bezier(.4,0,.2,1)}
+:root[data-m=tarde] .sun{transform:translate(74vw,104px)}:root[data-m=atardecer] .sun{transform:translate(80vw,262px) scale(1.7)}:root[data-m=noche] .sun{transform:translate(88vw,112px)}
+.shop *{transition:fill .5s,opacity .5s}
+
+.ln{display:inline-flex;align-items:center;gap:9px;min-height:50px;padding:0 18px;border-radius:99px;font-weight:600;box-shadow:inset 0 0 0 1.5px var(--soft)}.ln:hover{background:var(--soft)}
+.go{display:inline-flex;align-items:center;gap:9px;min-height:50px;padding:0 22px;border-radius:99px;background:var(--pri);color:var(--on);font-weight:600;white-space:nowrap}
+
+/* Controles del prototipo: no son parte del producto */
+.demo{position:fixed;z-index:8;left:50%;bottom:10px;translate:-50% 0;font-size:14px}
+.demo summary{list-style:none;cursor:pointer;min-height:36px;padding:6px 16px;border-radius:99px;background:var(--ink);color:var(--ground);font-weight:600;width:max-content;margin:auto}.demo summary::-webkit-details-marker{display:none}
+.demo form{position:absolute;bottom:46px;left:50%;translate:-50% 0;width:330px;border-radius:26px;padding:16px;background:var(--solid);display:grid;gap:10px;margin:0}
+.demo label{display:grid;grid-template-columns:92px 1fr;align-items:center;gap:8px}
+.demo select,.demo input,.demo form button{min-height:44px;width:100%;border:0;border-radius:14px;background:var(--soft);padding:0 12px;font-weight:500}
+.demo input[type=file]{padding:9px 10px;font-size:13px}.demo form button{text-align:center;font-weight:600}
+.demo option{color:#10243b;background:#fff}
+
+.phone{display:grid;place-items:center;min-height:100vh;padding:84px 16px 20px;background:linear-gradient(var(--s1),var(--s3))}
+.phone div{width:min(414px,100%);height:min(868px,calc(100vh - 104px));background:#0a0d18;border-radius:54px;padding:11px;box-shadow:0 40px 90px rgba(5,8,30,.4)}
+.phone iframe{width:100%;height:100%;border:0;border-radius:43px;display:block}
+.in{scrollbar-width:none}[hidden]{display:none!important}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+@media(prefers-reduced-transparency:reduce){.glass{background:var(--solid);backdrop-filter:none}}
+
+/* Web pública: el paisaje queda fijo y la página pasa por delante */
+html{scroll-behavior:smooth;scroll-padding-top:90px}
+body{background:var(--h3)}
+.scene{position:fixed;inset:0;height:100vh;height:100dvh;z-index:-1}.scene::after{display:none}.scene>.near{height:44%}.scene>.far{height:56%}
+.go,.ln{justify-content:center}.go:hover{filter:brightness(1.08)}.go:disabled{opacity:.7}
+.barra{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:6px;padding:14px max(20px,4vw)}
+.lm{display:flex;align-items:center;gap:10px;font-weight:600;font-size:18px;margin-inline-end:auto;color:inherit;text-decoration:none;min-height:46px}.lm svg{width:40px;height:40px}
+.nav{display:flex;border-radius:99px;padding:4px}.nav a{padding:0 17px;min-height:44px;display:flex;align-items:center;border-radius:99px;color:inherit;text-decoration:none;font-weight:500}.nav a:hover{background:var(--soft)}
+.barra .go{min-height:52px}
+/* Al bajar, la cabecera se vuelve hoja para no mezclarse con lo que pasa detrás */
+.barra::before{content:"";position:absolute;inset:0;z-index:-1;background:var(--solid);opacity:0;transition:opacity .25s;pointer-events:none}.baja .barra::before{opacity:.94}
+.sun{transform:translate(2.2vw,190px)}:root[data-m=tarde] .sun{transform:translate(87vw,150px)}:root[data-m=atardecer] .sun{transform:translate(87vw,330px) scale(1.6)}:root[data-m=noche] .sun{transform:translate(90vw,130px)}:root[data-m=noche] .stars{opacity:.45}
+/* Portada */
+.por{min-height:calc(100vh - 80px);min-height:calc(100dvh - 80px);display:grid;grid-template-rows:auto 1fr;justify-items:center;text-align:center;overflow:clip}
+.por>div:first-child{padding:clamp(6px,3.4vh,42px) 20px 0;display:grid;justify-items:center}
+.por h1{font-size:clamp(40px,6.2vw,84px);font-weight:500;letter-spacing:-.045em;line-height:1}.por h1+p{margin-top:16px;font-size:19px;max-width:560px;text-wrap:balance}
+.nom{display:flex;width:min(560px,100%);border-radius:99px;padding:6px;margin-top:24px;gap:6px}.nom input{flex:1;border:0;background:none;padding:0 22px;min-height:52px;font-size:18px;outline:0}.nom:focus-within{outline:3px solid var(--pri);outline-offset:2px}.nom input::placeholder{color:var(--mute);opacity:1}
+.fila{align-self:end;display:flex;align-items:flex-end;justify-content:center;width:100vw;margin-top:18px;position:relative}.fila::after{content:"";position:absolute;inset:auto 0 0;height:34px;background:var(--h3);z-index:-1}
+.fila .vec{height:min(28vh,250px);flex:none;margin-bottom:28px}.fila .tda{width:min(430px,86vw,54vh);flex:none;margin:0 -6px;z-index:1}
+.tda svg{width:100%;display:block;overflow:visible}.tda .per{transition:transform 1.1s cubic-bezier(.5,0,.2,1)}.tda rect,.tda path{transition:fill .5s}
+.tda .gen>*{transform-box:fill-box;transform-origin:50% 100%}
+.vec .shop *{transition:none}
+/* Un día: cada tramo pone su hora en el cielo */
+.sec{padding:9vh max(20px,6vw)}.sec>h2,.cab17 h2{font-size:clamp(32px,4.4vw,60px);font-weight:500;letter-spacing:-.04em;line-height:1.04;max-width:15ch}
+.mom{min-height:86vh;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,440px);gap:40px 6vw;align-items:center;max-width:1180px;margin:auto}
+.mom:nth-of-type(even){grid-template-columns:minmax(0,440px) minmax(0,1fr)}.mom:nth-of-type(even)>div:first-child{order:2}
+.mom .hr{font-size:clamp(60px,9vw,128px);font-weight:500;letter-spacing:-.06em;line-height:.9;font-variant-numeric:tabular-nums}.mom .hr small{font-size:.3em;letter-spacing:0}.mom h3{font-size:clamp(24px,2.5vw,34px);font-weight:500;letter-spacing:-.025em;line-height:1.15;margin:16px 0 8px}.mom p{max-width:42ch;font-size:18px}
+.fic{border-radius:36px;padding:26px 28px;background:var(--solid)}.fic h4{margin:0 0 14px;font-size:17px;font-weight:600}.fic .r{display:flex;justify-content:space-between;gap:14px;align-items:center;min-height:50px;border-top:1px solid var(--soft)}.fic .r:first-of-type{border:0}.fic .t{font-size:44px;font-weight:500;letter-spacing:-.04em;line-height:1.1}
+.fic .ba{height:14px;border-radius:9px;background:var(--soft);overflow:hidden;flex:0 0 42%}.fic .ba i{display:block;height:100%;width:var(--v);border-radius:9px;background:var(--pri);transform-origin:0 50%}
+.fic .pg{display:inline-flex;min-height:38px;align-items:center;padding:0 15px;border-radius:99px;background:var(--soft);font-weight:600}
+/* Planes: edificios. Una ventana encendida por cada parte del sistema */
+.cab17{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:end;gap:20px;max-width:1180px;margin:0 auto 34px}
+.cic{display:flex;border-radius:99px;padding:4px}.cic label{position:relative;cursor:pointer}.cic input{position:absolute;opacity:0;inset:0}.cic span{display:flex;align-items:center;min-height:46px;padding:0 20px;border-radius:99px;font-weight:600}.cic input:checked+span{background:var(--pri);color:var(--on)}.cic input:focus-visible+span{outline:3px solid var(--pri);outline-offset:2px}
+.pls{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:22px;align-items:end;max-width:1180px;margin:auto}
+.pl{display:grid;align-content:end}.pl>svg{width:64%;margin:0 auto -1px;display:block}.pl>div{background:var(--solid);border-radius:34px;padding:26px 28px 28px;box-shadow:var(--sh);display:grid;align-content:start;min-height:520px}
+.pl h3{margin:0;font-size:22px;font-weight:600}.pl .pr{font-size:50px;font-weight:500;letter-spacing:-.045em;line-height:1.1;margin-top:8px}.pl .pr small{white-space:nowrap;font-size:17px;letter-spacing:0;color:var(--mute)}
+.pl ul{list-style:none;margin:18px 0 0;padding:0;display:grid;gap:9px}.pl li{display:flex;gap:10px;line-height:1.35}.pl li .i{color:var(--pri);width:20px;height:20px;margin-top:1px}.pl .lim{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:18px;padding-top:18px;border-top:1px solid var(--soft)}.pl .lim b{display:block;font-size:22px;font-weight:600;letter-spacing:-.02em}.pl .lim span{font-size:14px;color:var(--mute)}
+.pl .go,.pl .des{margin-top:22px}.pl .des{font-size:15px;color:var(--mute)}
+/* Preguntas y cierre */
+.pre{max-width:820px;margin:26px auto 0;border-radius:36px;padding:10px 30px;background:var(--solid)}.pre details{border-top:1px solid var(--soft)}.pre details:first-child{border:0}.pre summary{cursor:pointer;list-style:none;display:flex;justify-content:space-between;align-items:center;gap:16px;min-height:68px;font-weight:600;font-size:18px}.pre summary::-webkit-details-marker{display:none}.pre summary .i{transition:rotate .25s}.pre [open] summary .i{rotate:45deg}.pre details p{padding:0 40px 22px 0;max-width:62ch}
+.fin17{text-align:center;padding:8vh 20px 90px;display:grid;justify-items:center;gap:22px}.fin17 h2{font-size:clamp(34px,5vw,68px);font-weight:500;letter-spacing:-.04em;line-height:1.05}.fin17 .go{min-height:60px;padding:0 32px;font-size:18px}
+.pie{display:flex;flex-wrap:wrap;gap:4px 22px;justify-content:center;padding:0 20px 70px}.pie button,.pie a{min-height:44px;display:inline-flex;align-items:center;color:inherit;text-decoration:underline;text-underline-offset:4px;font-weight:500}
+/* Registro: el formulario a un lado y el local levantándose al otro */
+.reg{min-height:calc(100vh - 80px);min-height:calc(100dvh - 80px);display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:3vw;padding:0 max(20px,4vw)}
+.hoj{align-self:center;justify-self:center;width:min(580px,100%);border-radius:44px;background:var(--solid);box-shadow:var(--sh);padding:36px 40px 38px;margin:6px 0 40px;border:1px solid var(--edge)}
+.hoj h1{font-size:clamp(31px,3.1vw,42px);font-weight:500;letter-spacing:-.035em;line-height:1.08;outline:0}.hoj h1+p{margin-top:9px;color:var(--mute)}
+.f{display:grid;gap:16px;margin-top:24px}.dos{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.campo{display:grid;gap:6px;font-weight:500;align-content:start}.campo input{border:0;background:var(--soft);min-height:54px;border-radius:18px;padding:0 18px;width:100%;font-weight:400}.campo small,.campo .er{font-size:14px;font-weight:400;color:var(--mute)}.campo .er{color:var(--hot);font-weight:500}.campo .er:empty{display:none}
+.campo input[aria-invalid=true]{box-shadow:inset 0 0 0 2px var(--hot)}
+.cl{position:relative;display:block}.cl input{padding-inline-end:92px}.cl button{position:absolute;right:5px;top:5px;min-height:44px;padding:0 14px;border-radius:14px;font-weight:600;font-size:15px}.cl button:hover{background:var(--soft)}
+.rub{border:0;margin:0;padding:0}.rub legend{padding:0;font-weight:500;margin-bottom:8px}.rub>div{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}.rub label{position:relative;cursor:pointer;display:grid;justify-items:center;align-content:start;gap:6px;border-radius:20px;background:var(--soft);padding:12px 4px 11px;text-align:center;font-size:14px;font-weight:500;line-height:1.2}.rub input{position:absolute;opacity:0;inset:0;width:100%;height:100%;cursor:pointer}.rub label:has(:checked){box-shadow:inset 0 0 0 2.4px var(--pri)}.rub label:has(:focus-visible){outline:3px solid var(--pri);outline-offset:2px}.rub svg{width:44px;height:40px}
+.bot{display:flex;gap:10px}.bot .go{flex:1;min-height:56px}.bot .ln{min-height:56px}
+.cap17{display:flex;gap:12px;align-items:center;border-radius:18px;background:var(--soft);min-height:58px;padding:0 18px;font-weight:500;cursor:pointer}.cap17 input{width:24px;height:24px;accent-color:var(--pri)}
+.err{color:var(--hot);font-weight:500}.err:empty{display:none}
+.lk{min-height:44px;font-weight:500;text-decoration:underline;text-underline-offset:4px;color:inherit;display:inline-flex;align-items:center}
+.obra{align-self:end;justify-self:center;width:min(560px,100%);padding-bottom:26px}.obra .tda{width:100%}
+.pin{animation:pin 2.4s ease-in-out infinite;transform-box:fill-box;transform-origin:50% 0}@keyframes pin{0%,100%{transform:translate(0,0)}25%{transform:translate(130px,18px)}50%{transform:translate(250px,-4px)}75%{transform:translate(120px,60px)}}
+.pas17{list-style:none;padding:0;margin:20px 0 0}.pas17 li{display:flex;gap:14px;align-items:center;min-height:56px;border-top:1px solid var(--soft);line-height:1.3}.pas17 li:first-child{border:0}.pas17 .i{color:var(--pri)}
+.cen{text-align:center}.reg.solo{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+.cierra{position:fixed;inset:0;z-index:20;background:radial-gradient(circle at 50% 46%,var(--c1),var(--c2) 62%)}
+@media(max-width:860px){
+.nav,.barra .ln{display:none}.sun{transform:translate(8vw,49vh) scale(.7)}:root[data-m=tarde] .sun{transform:translate(76vw,47vh) scale(.7)}:root[data-m=atardecer] .sun{transform:translate(76vw,52vh)}:root[data-m=noche] .sun{transform:translate(78vw,47vh) scale(.7)}.barra{padding:10px 16px}.lm{font-size:17px}.por h1+p{font-size:17px}.nom{display:grid;border-radius:30px;padding:8px}.nom input{text-align:center;min-height:50px;width:100%}.nom .go{width:100%}
+.por{min-height:calc(100dvh - 74px)}.fila .vec{height:170px}.fila .tda{width:min(330px,82vw,44vh)}
+.mom,.mom:nth-of-type(even){grid-template-columns:minmax(0,1fr);gap:22px;align-content:center;min-height:90vh}.mom:nth-of-type(even)>div:first-child{order:0}.fic{padding:20px 22px;border-radius:30px}
+.pls{grid-template-columns:minmax(0,1fr);gap:34px}.pl>div{min-height:0}.pl>svg{width:52%}.pre{padding:4px 20px}.pre details p{padding-right:0}
+.reg,.reg.solo{grid-template-columns:minmax(0,1fr);gap:0;align-content:start}.obra{order:-1;width:min(270px,70vw);padding:0;margin-bottom:-4px}.hoj{padding:26px 20px 26px;border-radius:34px}.rub>div{grid-template-columns:repeat(3,1fr)}.dos{grid-template-columns:minmax(0,1fr)}
+.demo{position:relative;left:auto;bottom:auto;translate:none;padding-bottom:16px}
+}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}.pin{animation:none}}
+</style>
+</head>
+<body>
+<div class="phone" id="phone" hidden><div></div></div>
+<div id="all">
+<div class="scene" aria-hidden="true"><svg class="far" viewBox="0 0 1440 340" preserveAspectRatio="none"><g class="stars" fill="#fff" id="stars"></g><path d="M0 150C170 70 300 90 450 150S760 40 960 110s330 30 480-20v250H0z" fill="var(--h1)"/></svg>
+<div class="sun"></div><svg class="near" viewBox="0 0 1440 260" preserveAspectRatio="none"><path d="M0 90C220 10 420 40 640 100s500-70 800-20v180H0z" fill="var(--h2)"/><path d="M0 170c300-70 560-50 820-20s420 0 620-40v150H0z" fill="var(--h3)"/></svg></div>
+<header class="barra" id="barra"></header>
+<main id="main"></main>
+</div>
+<details class="demo" id="demo"><summary>Prototipo</summary><form class="glass" onsubmit="return false">
+<label>Al crear<select id="caso"><option value="ok">Todo sale bien</option><option value="ruc">El RUC ya está registrado</option><option value="cuenta">El correo ya tiene cuenta</option><option value="falla">No se pudo preparar</option><option value="tope">Máximo de registros del día</option></select></label>
+<label>Hora<select id="hora"><option value="">La de este equipo</option><option value="manana">Mañana</option><option value="tarde">Mediodía</option><option value="atardecer">Atardecer</option><option value="noche">Noche</option></select></label>
+<button type="button" id="b-lle">Llenar con un ejemplo</button><button type="button" id="marco">Ver en celular</button></form></details>
+<script>
+{
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)],root=document.documentElement,qs=new URLSearchParams(location.search),dentro=qs.has('dentro');
+const quieto=matchMedia('(prefers-reduced-motion:reduce)').matches,w=ms=>new Promise(r=>setTimeout(r,ms)),movil=()=>innerWidth<=860;
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const SA=(f='#1d4f9a',b='#fff')=>`<svg viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="12" fill="${f}"/><path d="M14 17l4-8M26 17l-4-8" stroke="#ff7d57" stroke-width="3" stroke-linecap="round"/><path d="M9 17h22l-2.400 13.200a2 2 0 0 1-2 1.800H13.400a2 2 0 0 1-2-1.800z" fill="${b}"/><path d="M20 20.500v8M16 24.500h8" stroke="${f}" stroke-width="2.600" stroke-linecap="round"/></svg>`;
+const I=d=>`<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`,SI='M5 12.500l4.500 4.500L19 7.500',MAS='M12 5v14M5 12h14';
+const LOG='../03-inicio-de-sesion/index.html',INI='../01-inicio-y-menu/index.html';
+const S=n=>'S/ '+n.toFixed(2).replace(/\B(?=(\d{3})+\.)/g,',');
+
+/* Lo que se escribe vive solo mientras la página está abierta. La contraseña nunca se guarda */
+const st={tienda:'',ruc:'',razon:'',rubro:'',nombre:'',correo:'',cel:'',clave:'',anual:false,abierta:false};
+const RUB=[['BODEGA','Bodega o minimarket','#4fa883'],['FERRETERIA','Ferretería','#e8894a'],['ROPA','Ropa','#e27c98'],['MULTIRUBRO','Multirubro','#9a83dc'],['GENERAL','Otro','#5b8fe0']],rub=k=>RUB.find(r=>r[0]==k);
+
+/* ——— Mercadería: cada rubro llena los estantes con lo suyo. Cada pieza mide 28 de ancho y se apoya en y=0 ——— */
+const T={lata:c=>`<rect x="3" y="-24" width="20" height="24" rx="2.500" fill="${c}"/><rect x="3" y="-17" width="20" height="9" fill="#fff" opacity=".75"/>`,
+bot:c=>`<path d="M9 0V-19q0-4 2-7v-6h5v6q2 3 2 7V0z" fill="${c}"/><rect x="10.500" y="-35" width="6" height="4" rx="1" fill="#fff"/>`,
+fru:c=>`<path d="M0-10h28l-3 10H3z" fill="#b98350"/><circle cx="7" cy="-13" r="5.500" fill="${c}"/><circle cx="17" cy="-13" r="5.500" fill="${c}"/><circle cx="12" cy="-18" r="5.500" fill="${c}"/><circle cx="22" cy="-15" r="4.500" fill="${c}"/>`,
+bal:c=>`<path d="M3-21h22l-2 21H5z" fill="${c}"/><path d="M4-21a10 9 0 0 1 20 0" fill="none" stroke="#6b7785" stroke-width="1.800"/><path d="M3-21h22v5q-3 5-6 0t-6 0-6 0-4 0z" fill="#fff"/>`,
+mar:c=>`<path d="M12-20h4V0h-4z" fill="#b98350"/><path d="M3-30h18q4 0 5 6h-6l-2 4H8l-1-4H3z" fill="#6b7785"/>`,
+tub:c=>`<circle cx="8" cy="-6" r="6" fill="${c}"/><circle cx="8" cy="-6" r="2.800" fill="#33414f"/><circle cx="20" cy="-6" r="6" fill="${c}"/><circle cx="20" cy="-6" r="2.800" fill="#33414f"/><circle cx="14" cy="-16.500" r="6" fill="${c}"/><circle cx="14" cy="-16.500" r="2.800" fill="#33414f"/>`,
+pol:c=>`<path d="M14-37v4" stroke="#6b7785" stroke-width="1.800"/><path d="M9-32l-9 6 4 7 4-2.500V0h12v-21.500l4 2.500 4-7-9-6q-5 4-10 0z" fill="${c}"/>`,
+ves:c=>`<path d="M14-37v4" stroke="#6b7785" stroke-width="1.800"/><path d="M9-32q5 5 10 0l1 12 6 20H2l6-20z" fill="${c}"/>`,
+caj:c=>`<rect x="1" y="-22" width="26" height="22" rx="2" fill="#d9a066"/><rect x="11" y="-22" width="6" height="22" fill="${c}"/>`,
+pel:c=>`<circle cx="14" cy="-12" r="12" fill="${c}"/><path d="M3-16q11 7 22 0M14-24v24" stroke="#fff" stroke-width="1.800" fill="none"/>`};
+const GEN={BODEGA:['fru lata bot bot lata fru lata bot lata bot','bot lata lata fru lata bot fru lata bot lata'],FERRETERIA:['bal mar tub bal bal mar tub bal mar tub','tub bal mar bal tub tub bal mar bal bal'],ROPA:['pol ves pol pol ves pol ves pol pol ves',''],MULTIRUBRO:['pol lata bal pel bot ves caj lata pel bot','caj pel lata bot caj bal lata caj bot pel'],GENERAL:['caj caj lata caj caj lata caj caj caj lata','caj lata caj caj lata caj caj caj lata caj']};
+const CO=['#e8684a','#f2b544','#4fa883','#5b8fe0','#e27c98','#9a83dc'];
+const icoR=k=>{const [a,b,c]={BODEGA:['fru','bot','lata'],FERRETERIA:['bal','mar','tub'],ROPA:['pol','ves','pol'],MULTIRUBRO:['pel','lata','pol'],GENERAL:['caj','caj','lata']}[k];return `<svg viewBox="0 0 66 40" aria-hidden="true"><g transform="translate(-1 39)">${T[a](CO[0])}</g><g transform="translate(20 39)">${T[b](CO[3])}</g><g transform="translate(40 39)">${T[c](CO[2])}</g></svg>`};
+
+/* El local. d: letrero, rubro, ruc, candado (hay contraseña), abre de 0 a 1, obra (se está preparando), rota (se trabó) */
+const tienda=d=>{const r=rub(d.r),c=r?r[2]:'#9fb0c0',n=(d.n||'').trim().slice(0,28),fs=Math.min(30,310/Math.max(6,n.length*.56)),es=GEN[d.r]||['',''];
+const fila=(l,y,k)=>l?l.split(' ').map((g,i)=>`<g transform="translate(${54+i*31.5} ${y})"><g>${T[g](CO[(i*5+k)%6])}</g></g>`).join(''):'';
+return `<svg viewBox="0 0 420 340" role="img" aria-label="${d.abre>=1?'Tu tienda abierta':'Tu tienda en construcción'}${n?': '+esc(n):''}"><defs><clipPath id="hue"><rect x="42" y="172" width="336" height="158"/></clipPath><linearGradient id="luz" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe9b8"/><stop offset="1" stop-color="#ffcf7a"/></linearGradient></defs>
+<rect x="18" y="58" width="384" height="272" rx="6" fill="#fff6e8"/><path d="M386 58h10a6 6 0 0 1 6 6v266h-16z" fill="#ecd9c0"/><rect x="8" y="46" width="404" height="18" rx="8" fill="${c}"/>${d.ruc?`<text x="210" y="59.500" text-anchor="middle" font-size="11.500" font-weight="600" fill="#fff" letter-spacing=".6">RUC ${esc(d.ruc)}</text>`:''}
+<rect x="46" y="76" width="328" height="50" rx="12" fill="${n?'#16304f':'none'}" ${n?'':'stroke="#b9a68c" stroke-width="2.500" stroke-dasharray="8 7"'}/><text x="210" y="${101+fs*.35}" text-anchor="middle" font-size="${n?fs.toFixed(1):17}" font-weight="600" letter-spacing="-.3" fill="${n?'#fff':'#8a7657'}">${n?esc(n):'Aquí va tu letrero'}</text>
+<rect x="42" y="172" width="336" height="158" fill="url(#luz)"/><g clip-path="url(#hue)"><g class="gen">${d.r=='ROPA'?`<path d="M46 181h328" stroke="#6b7785" stroke-width="3"/>${fila(es[0],218,0)}<rect x="62" y="262" width="150" height="6" fill="#b98350"/>${fila('caj lata caj',262,2)}`:es[0]?`<rect x="50" y="226" width="320" height="6" fill="#b98350"/>${fila(es[0],226,0)}<rect x="50" y="279" width="320" height="6" fill="#b98350"/>${fila(es[1],279,3)}`:''}</g>
+<rect x="228" y="288" width="138" height="42" rx="5" fill="${c}"/><rect x="222" y="282" width="150" height="9" rx="4" fill="#fff"/><path d="M330 282v-18h26v18z" fill="#33414f"/><rect x="334" y="267" width="18" height="8" rx="1.500" fill="#9fe0c0"/>
+<g class="per" style="transform:translateY(${-(d.abre||0)*146}px)${d.rota?' rotate(-2.4deg)':''}"><rect x="42" y="172" width="336" height="158" fill="#b7c3cf"/>${Array.from({length:13},(_,i)=>`<rect x="42" y="${172+i*12.2}" width="336" height="2.500" fill="#8f9dac"/>`).join('')}<rect x="42" y="321" width="336" height="9" fill="#74838f"/>${d.can?`<g><path d="M203 309v-8a7 7 0 0 1 14 0v8" fill="none" stroke="#5c6874" stroke-width="4"/><rect x="198" y="307" width="24" height="19" rx="5" fill="#f2b544"/><circle cx="210" cy="316" r="2.600" fill="#6d4d0d"/></g>`:''}</g></g>
+${Array.from({length:10},(_,k)=>`<path d="M${30+k*36} 134h36v26a18 18 0 0 1-36 0z" fill="${k%2?'#fff':c}"/>`).join('')}<rect x="26" y="130" width="368" height="8" rx="4" fill="${c}"/>
+${d.obra?`<g transform="translate(70 90)"><g class="pin"><rect width="46" height="17" rx="7" fill="#f2b544"/><path d="M46 8h9v20H23v12" fill="none" stroke="#6b7785" stroke-width="4"/><rect x="19" y="38" width="9" height="26" rx="4" fill="#e8684a"/></g></g>`:''}
+<rect x="0" y="329" width="420" height="4" rx="2" fill="var(--off2)"/>${d.abre>=1?'<path d="M42 333l-20 7h376l-20-7z" fill="#ffd978" opacity=".6"/>':''}</svg>`};
+
+/* Vecinos: los mismos locales del inicio de sesión */
+const L=[[8,92,'#e8684a'],[112,122,'#f2b544'],[216,80,'#4fa883'],[320,136,'#5b8fe0'],[424,98,'#e27c98'],[528,116,'#9a83dc']];
+const vec=(l,al)=>`<svg class="vec" viewBox="0 88 640 149" preserveAspectRatio="${al} meet" aria-hidden="true">${l.map(([,a,c],i)=>{const x=8+i*104,y=234-a,f='#fff6e8',g='#ffd978';return `<g class="shop"><rect x="${x}" y="${y}" width="98" height="${a}" rx="5" fill="${f}"/><path d="M${x+80} ${y}h13a5 5 0 0 1 5 5v${a-5}h-18z" fill="#ecd9c0"/><rect x="${x-3}" y="${y-5}" width="104" height="9" rx="4" fill="${c}"/>${a>95?`<rect x="${x+14}" y="${y+16}" width="22" height="${a-86}" rx="3" fill="${g}"/><rect x="${x+48}" y="${y+16}" width="22" height="${a-86}" rx="3" fill="${g}"/>`:''}<rect x="${x+10}" y="192" width="40" height="26" rx="3" fill="${g}"/><rect x="${x+58}" y="190" width="20" height="44" rx="3" fill="${c}"/>${[0,1,2,3,4,5].map(k=>`<path d="M${x-2+k*17} 172h17v11a8.500 8.500 0 0 1-17 0z" fill="${k%2?'#fff':c}"/>`).join('')}</g>`}).join('')}<rect y="233" width="640" height="4" fill="var(--off2)"/></svg>`;
+
+/* ——— Página de venta ——— */
+const DIA=[['manana','7:30','a. m.','Abres la caja','Cuentas el sencillo con el que empiezas. Desde ahí, cada venta en efectivo suma sola.',`<h4>Caja 1</h4><div class="t num">S/ 100.00</div><p class="mute sm">para empezar el día</p><div class="r" style="margin-top:14px"><span>Billetes</span><b class="num">S/ 80.00</b></div><div class="r"><span>Monedas</span><b class="num">S/ 20.00</b></div>`],
+['tarde','12:40','p. m.','Vendes y cobras como te paguen','Efectivo, Yape, tarjeta o a cuenta. El stock baja solo y el cliente se lleva su comprobante.',`<h4>Venta</h4><div class="r"><span>Aceite 1 L</span><b class="num">S/ 9.50</b></div><div class="r"><span>2 Gaseosa 1.5 L</span><b class="num">S/ 15.00</b></div><div class="r"><b>Total</b><span class="t num">S/ 24.50</span></div><div class="r" style="border:0"><span class="pg">Yape</span><span class="mute">Pagado</span></div>`],
+['atardecer','5:15','p. m.','Sabes qué falta antes de que falte','Ves lo que se está acabando, lo pides por WhatsApp y, cuando llega, lo sumas a tu almacén.',`<h4>Por acabarse</h4>${[['Atún en lata',12],['Arroz 1 kg',28],['Aceite 1 L',46]].map(([n,v])=>`<div class="r"><span>${n}</span><span class="ba" style="--v:${v}%"><i></i></span></div>`).join('')}<div class="r"><span>Pedido al proveedor</span><span class="pg">Listo para enviar</span></div>`],
+['noche','8:50','p. m.','Cierras y ya sabes cuánto ganaste','El sistema compara lo contado con lo vendido. Te vas a casa con la cuenta hecha.',`<h4>Hoy ganaste</h4><div class="t num">S/ 312.40</div><div class="r" style="margin-top:14px"><span>Vendiste</span><b class="num">S/ 1,284.50</b></div><div class="r"><span>Te costó</span><b class="num">S/ 972.10</b></div><div class="r"><span>Tu caja</span><b>Cuadra</b></div>`]];
+/* El cuarto dato son las ventanas del edificio: una por cada parte del sistema */
+const PL=[['Prueba gratis',0,0,17,['Todas las partes del sistema','Sin tarjeta y sin compromiso'],[3,3,3,'500']],['Básico',49.9,499,3,['Productos y stock','Ventas y clientes','Personas, roles y sedes','Tu nombre y tu logo en el sistema'],[3,2,2,'2,000']],['Profesional',99.9,999,17,['Todo lo del Básico','Caja, compras y almacenes','Precios, promociones y simuladores','Tienda web y pagos en línea','Facturación y mensajes de clientes','Personal, planilla y finanzas','Reportes y avisos'],[20,5,20,'50,000']]];
+const edif=(n,c,p)=>{const h=p*44+30;return `<svg viewBox="0 0 220 ${h+6}" aria-hidden="true"><rect x="10" y="10" width="200" height="${h}" fill="#fff6e8"/><path d="M194 10h16v${h}h-16z" fill="#ecd9c0"/><rect x="2" y="4" width="216" height="13" rx="6" fill="${c}"/>${Array.from({length:n},(_,i)=>`<rect x="${26+i%4*41}" y="${30+Math.floor(i/4)*44}" width="26" height="30" rx="4" fill="#ffce66"/>`).join('')}<rect x="${n%4==3?147:104}" y="${h-32}" width="${n%4==3?30:44}" height="42" rx="4" fill="${c}"/></svg>`};
+const planes=()=>PL.map(([n,m,a,v,l,x],i)=>`<article class="pl">${edif(v,[ '#4fa883','#f2b544','#1d4f9a'][i],Math.ceil(v/4))}<div><h3>${n}</h3><div class="pr num">${i?S(st.anual?a:m).replace('S/ ','S/ '):'30 días'} ${i?`<small>al ${st.anual?'año':'mes'}</small>`:''}</div>${i?`<p class="mute sm" style="min-height:21px">${st.anual?'Ahorras '+S(m*12-a)+' al año':''}</p>`:'<p class="mute sm">Luego eliges si sigues</p>'}
+<ul>${l.map(t=>`<li>${I(SI)}<span>${t}</span></li>`).join('')}</ul><div class="lim">${[['personas',0],['sedes',1],['almacenes',2],['productos',3]].map(([t,k])=>`<div><b class="num">${x[k]}</b><span>${t}</span></div>`).join('')}</div>${i?'<p class="des">Lo eliges al terminar tu prueba.</p>':'<a class="go" style="text-decoration:none" href="#registro">Empezar gratis</a>'}</div></article>`).join('');
+const PRE=[['¿Qué pasa cuando terminan los 30 días?','Eliges un plan y sigues donde te quedaste. Si no, puedes entrar a mirar y descargar tus datos, pero ya no registrar ventas ni cambios.'],['¿Necesito RUC?','Sí. Sirve el RUC que empieza en 10, si vendes a tu nombre, o en 20, si tienes una empresa.'],['¿Puedo usarlo en el celular?','Sí. Todas las pantallas funcionan en el celular y en la computadora, con la misma cuenta.'],['¿Alguien más ve mis datos?','Cada empresa tiene su propia base de datos. Si nuestro equipo entra a ayudarte, queda en tu historial.'],['¿Me puedo llevar mis datos?','Sí. Desde Ajustes descargas tus productos, ventas y clientes en un archivo que se abre sin el sistema.']];
+const local=(x={})=>tienda({n:st.tienda||st.razon,r:st.rubro,ruc:st.ruc.length==11?st.ruc:'',can:st.clave.length>=8,...x});
+const web=()=>`<section class="por" id="inicio"><div><h1 tabindex="-1">Ponle nombre y ábrela</h1><p>Ventas, caja, stock y personal de tu tienda en un solo sistema. Pruébalo 30 días gratis, sin tarjeta.</p><form class="nom glass" id="f-nom"><label class="sr" for="nom">Nombre de tu tienda</label><input id="nom" maxlength="28" autocomplete="organization" placeholder="¿Cómo se llama tu tienda?" value="${esc(st.tienda)}"><button class="go">Crear mi tienda</button></form></div>
+<div class="fila">${vec([L[3],L[0],L[5],L[1],L[4],L[2]],'xMaxYMax')}<div class="tda" id="tda"></div>${vec([L[4],L[1],L[2],L[3],L[0],L[5]],'xMinYMax')}</div></section>
+<section id="dia">${DIA.map(([m,h,a,t,p,f])=>`<div class="mom" data-mo="${m}" style="padding-inline:20px"><div><div class="hr">${h}<small> ${a}</small></div><h3>${t}</h3><p>${p}</p></div><div class="fic glass">${f}</div></div>`).join('')}</section>
+<section class="sec" id="planes" data-mo="manana"><div class="cab17"><h2>Empieza con todo encendido</h2><div class="cic glass" role="radiogroup" aria-label="Cómo se paga"><label><input type="radio" name="cic" value="" ${st.anual?'':'checked'}><span>Por mes</span></label><label><input type="radio" name="cic" value="1" ${st.anual?'checked':''}><span>Por año</span></label></div></div><div class="pls" id="pls">${planes()}</div></section>
+<section class="sec" id="preguntas" data-mo="tarde"><h2 style="margin:auto;text-align:center">Preguntas</h2><div class="pre">${PRE.map(([q,r])=>`<details><summary>${q}${I(MAS)}</summary><p>${r}</p></details>`).join('')}</div></section>
+<section class="fin17" data-mo=""><h2>Tu local está esperando</h2><a class="go" style="text-decoration:none" href="#registro">Crear mi tienda</a></section>
+<footer class="pie"><button data-leg="Términos">Términos</button><button data-leg="Privacidad">Privacidad</button><a href="${LOG}">Iniciar sesión</a></footer>`;
+
+/* ——— Registro ——— */
+const campo=(n,t,x='',a='')=>`<label class="campo">${t}<input name="${n}" value="${esc(st[n])}" ${a}>${x?`<small>${x}</small>`:''}<span class="er" id="e-${n}"></span></label>`;
+const hoja=(h,x='')=>`<section class="reg ${x}"><div class="hoj">${h}</div><div class="obra"><div class="tda" id="tda"></div></div></section>`;
+const R={
+registro:{t:'Tu tienda',h:()=>hoja(`<h1 tabindex="-1">Cuéntanos de tu tienda</h1><p>Paso 1 de 2</p><form class="f" novalidate>${campo('tienda','Nombre en el letrero','','maxlength="28" autocomplete="organization"')}<div class="dos">${campo('ruc','RUC','','inputmode="numeric" maxlength="11" autocomplete="off"')}${campo('razon','Razón social','','maxlength="200" autocomplete="off"')}</div><p class="mute sm" id="ruc-t" style="margin-top:-8px">Escribe tu nombre completo si tu RUC empieza en 10.</p>
+<fieldset class="rub"><legend>¿Qué vendes?</legend><div>${RUB.map(([k,n])=>`<label><input type="radio" name="rubro" value="${k}" ${st.rubro==k?'checked':''}>${icoR(k)}${n}</label>`).join('')}</div><span class="er err sm" id="e-rubro"></span></fieldset><div class="bot"><button class="go">Seguir</button></div></form>`),
+al(){return falta1()||(ir('registro-2'),null)}},
+'registro-2':{t:'Tus datos',h:()=>hoja(`<h1 tabindex="-1">Ahora tú, que la administras</h1><p>Paso 2 de 2</p><form class="f" novalidate>${campo('nombre','Tu nombre','','maxlength="120" autocomplete="name"')}<div class="dos">${campo('correo','Correo','','type="email" inputmode="email" maxlength="200" autocomplete="username"')}${campo('cel','Celular (opcional)','','type="tel" inputmode="tel" maxlength="20" autocomplete="tel"')}</div>
+<div class="campo"><label for="clave">Contraseña</label><span class="cl"><input id="clave" name="clave" type="password" autocomplete="new-password" value="${esc(st.clave)}"><button type="button" data-ver aria-label="Mostrar la contraseña">Ver</button></span><small>8 caracteres o más. Si ya usas ServiApp Plus con este correo, escribe esa misma.</small><span class="er" id="e-clave"></span></div>
+<label class="cap17"><input type="checkbox" name="cap">No soy un robot</label><p class="err" id="err" role="alert"></p><div class="bot"><button type="button" class="ln" data-ir="registro">Atrás</button><button class="go">Crear mi tienda</button></div><p class="mute sm">Al crearla aceptas los <button type="button" class="lk" style="min-height:0" data-leg="Términos">términos</button> y la <button type="button" class="lk" style="min-height:0" data-leg="Privacidad">política de privacidad</button>.</p></form>`),
+async al(f){const c=st.correo.trim();if(st.nombre.trim().length<2)return['nombre','Escribe tu nombre'];if(!/^\S+@\S+\.\S+$/.test(c))return['correo','Escribe un correo válido'];if(st.clave.length<8)return['clave','Usa 8 caracteres o más'];if(!f.cap.checked)return['','Marca “No soy un robot” para seguir.'];
+const b=f.querySelector('.go');b.disabled=true;b.textContent='Creando…';await w(700);b.disabled=false;b.textContent='Crear mi tienda';f.cap.checked=false;const k=$('#caso').value;
+if(k=='ruc')return['',`Ya hay una tienda con el RUC ${esc(st.ruc)}. Si es tuya, <a class="lk" style="min-height:0" href="${LOG}">inicia sesión</a>.`];if(k=='cuenta')return['clave','Este correo ya tiene una cuenta y la contraseña no coincide. Escribe la que ya usas.'];if(k=='tope')return['','Hoy ya no podemos crear más tiendas. Vuelve a intentarlo mañana.'];ir('preparando');return null}},
+preparando:{t:'Preparando tu tienda',o:{obra:1},h:()=>hoja(`<h1 tabindex="-1">Estamos preparando tu tienda</h1><p role="status">Tarda un momento. Si cierras esta página, seguimos igual: después entras con tu correo y tu contraseña.</p><ul class="pas17">${['Un espacio solo para tus datos','Listas y medidas para tu tipo de tienda','Todas las partes del sistema, encendidas'].map(t=>`<li>${I(SI)}${t}</li>`).join('')}</ul>`),
+async va(){const t=turno;await w(quieto?2800:4200);if(t!=turno)return;st.abierta=$('#caso').value!='falla';ir(st.abierta?'lista':'fallida')}},
+lista:{t:'Tu tienda está abierta',o:{abre:0,can:0},h:()=>hoja(`<h1 tabindex="-1">${esc(st.tienda.trim()||'Tu tienda')} está abierta</h1><p>Tienes todo encendido hasta el 23 de enero.</p><ul class="pas17">${['Agrega tus primeros productos','Abre tu caja','Haz tu primera venta'].map(t=>`<li>${I('M10 6l6 6-6 6')}${t}</li>`).join('')}</ul><div class="bot" style="margin-top:18px"><button class="go" id="entra">Entrar a mi tienda</button></div>`),
+async va(){await w(quieto?0:500);const p=$('#tda .per');if(!p||vista!='lista')return;p.style.transform='translateY(-146px)';if(!quieto)$$('#tda .gen>g>g').forEach((g,i)=>g.animate([{transform:'scale(0)'},{transform:'scale(1.15)',offset:.7},{transform:'none'}],{duration:420,delay:700+i*45,easing:'ease-out',fill:'backwards'}))}},
+fallida:{t:'No pudimos terminar',o:{abre:.35,rota:1,can:0},h:()=>hoja(`<h1 tabindex="-1">No pudimos terminar tu tienda</h1><p>Nuestro equipo ya recibió el aviso. No hace falta que te registres otra vez: tus datos están guardados.</p><p style="margin-top:14px">Vuelve más tarde y entra con <b style="font-weight:600;overflow-wrap:anywhere">${esc(st.correo||'tu correo')}</b>.</p><div class="bot" style="margin-top:24px"><a class="ln" style="text-decoration:none;color:inherit" href="${LOG}">Iniciar sesión</a></div>`)}};
+const falta1=()=>st.tienda.trim().length<2?['tienda','Escribe el nombre de tu tienda']:!/^\d{11}$/.test(st.ruc)?['ruc','El RUC tiene 11 números']:!/^(10|20)/.test(st.ruc)?['ruc','El RUC empieza en 10 o en 20']:st.razon.trim().length<2?['razon','Escríbela como sale en tu RUC']:!st.rubro?['rubro','Elige qué vendes']:null;
+
+/* ——— Navegación ——— */
+let vista=null,turno=0;const ANC=['inicio','dia','planes','preguntas'];
+const ruta=()=>{const h=location.hash.slice(1);if(!R[h])return 'web';if(h!='registro'&&falta1())return 'registro';if(['preparando','lista','fallida'].includes(h)&&!st.clave)return 'registro-2';return h=='lista'&&!st.abierta?'preparando':h},ir=h=>{location.hash='#'+h==location.hash?pinta():location.hash=h};
+const cab=v=>{$('#barra').innerHTML=`<a class="lm" href="#inicio">${SA()}ServiApp Plus</a>${v=='web'?`<nav class="nav glass" aria-label="Secciones"><a href="#dia">Un día</a><a href="#planes">Planes</a><a href="#preguntas">Preguntas</a></nav>`:''}${['web','registro','registro-2'].includes(v)?`<a class="ln glass" style="text-decoration:none;color:inherit" href="${LOG}">Iniciar sesión</a>`:''}${v=='web'?'<a class="go" style="text-decoration:none" href="#registro">Probar gratis</a>':''}`};
+const porHora=h=>h>=5&&h<12?'manana':h>=12&&h<17?'tarde':h>=17&&h<19?'atardecer':'noche',hora=()=>$('#hora').value||porHora(new Date().getHours());
+/* En la página de venta el cielo sigue la hora del tramo que se está leyendo */
+const cielo=()=>{let m='';if(vista=='web'&&!$('#all').hidden){const y=innerHeight*.55;$$('[data-mo]').forEach(s=>{if(s.getBoundingClientRect().top<y)m=s.dataset.mo})}const z=m||hora();if(root.dataset.m!=z)root.dataset.m=z;document.body.classList.toggle('baja',scrollY>30)};
+const local2=()=>{const r=R[vista];return r?local(r.o):local({ruc:'',can:0,r:st.rubro||'BODEGA',abre:st.tienda.trim()?Math.min(1,.3+st.tienda.trim().length*.09):0})};
+const obra=()=>{const t=$('#tda');if(!t)return;const p=t.querySelector('.per'),a=p&&p.style.transform;t.innerHTML=local2();const n=t.querySelector('.per'),z=n.style.transform;if(a&&a!=z&&!quieto){n.style.transition='none';n.style.transform=a;n.getBoundingClientRect();n.style.transition='';n.style.transform=z}};
+let ojo=null;
+function pinta(){const v=ruta(),h=location.hash.slice(1),pri=vista===null,igual=v==vista;if(igual&&v=='web'){return ANC.includes(h)&&document.getElementById(h)?.scrollIntoView()}
+const ant=$('#tda')?.getBoundingClientRect();turno++;vista=v;$('#all').dataset.v=v;cab(v);document.title=(v=='web'?'':R[v].t+' · ')+'ServiApp Plus';$('#main').innerHTML=v=='web'?web():R[v].h();obra();cielo();ojo?.disconnect();
+if(v=='web'){if(!quieto){ojo=new IntersectionObserver(e=>e.forEach(x=>{if(!x.isIntersecting)return;ojo.unobserve(x.target);x.target.animate([{opacity:0,transform:'translateY(46px) rotate(1.500deg)'},{opacity:1,transform:'none'}],{duration:650,easing:'cubic-bezier(.2,.8,.2,1)'});x.target.querySelectorAll('.ba i').forEach((b,i)=>b.animate([{transform:'scaleX(0)'},{transform:'none'}],{duration:700,delay:200+i*110,easing:'cubic-bezier(.2,.8,.2,1)',fill:'backwards'}))}),{threshold:.25});$$('.fic,.pl').forEach(x=>ojo.observe(x))}if(ANC.includes(h)&&h!='inicio')document.getElementById(h).scrollIntoView({behavior:'instant'});else if(!pri)scrollTo({top:0,behavior:'instant'})}
+else{scrollTo({top:0,behavior:'instant'});
+/* El local viaja desde donde estaba hasta su sitio nuevo */
+const t=$('#tda'),z=t.getBoundingClientRect();if(!quieto&&!pri){if(ant&&ant.bottom>0&&ant.width&&Math.abs(ant.left-z.left)+Math.abs(ant.top-z.top)>4)t.animate([{transformOrigin:'0 0',transform:`translate(${ant.left-z.left}px,${ant.top-z.top}px) scale(${ant.width/z.width})`},{transformOrigin:'0 0',transform:'none'}],{duration:800,easing:'cubic-bezier(.4,0,.1,1)'});$('.hoj').animate([{opacity:0,transform:'translateY(26px)'},{opacity:1,transform:'none'}],{duration:480,easing:'cubic-bezier(.2,.8,.2,1)'})}
+if(!pri){const i=$('.hoj input:not([type=radio])');(i&&!movil()?i:$('.hoj h1')).focus({preventScroll:true})}R[v].va?.()}}
+
+document.addEventListener('input',e=>{const t=e.target;if(t.id=='nom'){st.tienda=t.value;return obra()}if(t.name=='cic'){st.anual=!!t.value;const y=$('#pls');y.innerHTML=planes();return}if(!t.closest('.f')||!(t.name in st))return;if(t.name=='ruc')t.value=t.value.replace(/\D/g,'').slice(0,11);st[t.name]=t.value;const er=$('#e-'+t.name);if(er)er.textContent='';t.removeAttribute('aria-invalid');obra()});
+document.addEventListener('submit',async e=>{const f=e.target;e.preventDefault();if(f.id=='f-nom')return ir('registro');const r=R[vista];if(!r?.al||f.dataset.va)return;f.dataset.va=1;f.querySelectorAll('.er,.err').forEach(x=>x.textContent='');f.querySelectorAll('[aria-invalid]').forEach(x=>x.removeAttribute('aria-invalid'));const x=await r.al(f);delete f.dataset.va;if(!x)return;const el=x[0]&&$('#e-'+x[0]);if(el){el.textContent=x[1];const i=f.querySelector(`[name=${x[0]}]`);i.setAttribute('aria-invalid',true);el.id&&i.setAttribute('aria-describedby',el.id);i.focus()}else $('#err').innerHTML=x[1]});
+document.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;if(d.ir)return ir(d.ir);if('ver' in d){const i=b.previousElementSibling,o=i.type=='password';i.type=o?'text':'password';b.textContent=o?'Ocultar':'Ver';b.setAttribute('aria-label',o?'Ocultar la contraseña':'Mostrar la contraseña');return}
+if(d.leg){const g=$('#leg');g.querySelector('h2').textContent=d.leg;return g.showModal()}if(b.id=='c-leg')return $('#leg').close();
+if(b.id=='entra'){const r=b.getBoundingClientRect(),x=r.left+r.width/2,y=r.top+r.height/2,c=document.createElement('div');c.className='cierra';document.body.append(c);if(!quieto)await Promise.race([w(800),c.animate([{clipPath:`circle(0 at ${x}px ${y}px)`},{clipPath:`circle(${Math.hypot(innerWidth,innerHeight)}px at ${x}px ${y}px)`}],{duration:620,easing:'cubic-bezier(.6,0,.25,1)',fill:'forwards'}).finished]);location.href=INI+'?plan=prueba&rol=admin&emp='+encodeURIComponent(st.tienda.trim())+(dentro?'&dentro=1':'')}});
+document.body.insertAdjacentHTML('beforeend','<dialog id="leg" class="hoj" aria-labelledby="t-leg" style="border:0;color:var(--ink)"><h2 id="t-leg" style="font-size:26px"></h2><p style="margin:12px 0 22px">Este texto lo tiene que escribir ServiApp Plus con ayuda legal antes de publicar la página.</p><button class="go" id="c-leg">Cerrar</button></dialog>');
+addEventListener('hashchange',pinta);addEventListener('scroll',cielo,{passive:true});addEventListener('pageshow',e=>{if(e.persisted)$$('.cierra').forEach(c=>c.remove())});
+if(['manana','tarde','atardecer','noche'].includes(qs.get('m')))$('#hora').value=qs.get('m');$('#hora').onchange=cielo;if([...$('#caso').options].some(o=>o.value==qs.get('caso')))$('#caso').value=qs.get('caso');
+$('#b-lle').onclick=()=>{Object.assign(st,{tienda:'Bodega Santa Rosa',ruc:'10456789012',razon:'Rosa Elena Huamán Torres',rubro:'BODEGA',nombre:'Rosa Huamán',correo:'rosa@santarosa.test',cel:'900 000 200',clave:'ejemplo-1234'});$('#demo').open=false;vista=vista=='web'?'web-':vista;ir(vista=='registro-2'?'registro-2':'registro')};
+$('#marco').onclick=()=>{const f=document.createElement('iframe');f.title='Vista de celular';f.src=location.pathname+`?dentro=1&m=${$('#hora').value}&caso=${$('#caso').value}#inicio`;$('#phone div').replaceChildren(f);$('#all').hidden=true;$('#phone').hidden=false;$('#marco').hidden=true};
+if(dentro){document.body.classList.add('in');$('#marco').hidden=true}
+$('#stars').innerHTML=Array.from({length:46},(_,i)=>`<circle cx="${i*311%1440}" cy="${i*67%150}" r="${1+i%3*.5}"/>`).join('');
+pinta();
+}
+</script>
+</body>
+</html>

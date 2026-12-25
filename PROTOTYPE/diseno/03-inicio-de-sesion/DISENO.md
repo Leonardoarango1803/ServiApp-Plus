@@ -40,6 +40,7 @@ En una invitación, del cielo cuelga el fotocheck que la persona tiene en blanco
 - El correo de la invitación no se puede cambiar.
 - Mientras no acepta, se usa el nombre que escribió quien invitó. Después, el de su cuenta.
 - Al abrir un enlace, la página debe quitar el token de la dirección del navegador.
+- Quien no tiene cuenta va a [crear su tienda](../17-web-publica/DISENO.md).
 - La marca es siempre ServiApp Plus: antes de entrar no se sabe a qué empresa pertenece la persona.
 - Sin animación, si la persona pidió menos movimiento.
 
@@ -51,4 +52,3 @@ En una invitación, del cielo cuelga el fotocheck que la persona tiene en blanco
 - **Operador que también tiene una empresa:** falta decidir si elige entre Gestión y su empresa al entrar.
 - **Ver la invitación antes de aceptarla:** el servidor solo tiene la ruta para aceptar. Falta una que, con el enlace, diga la empresa, el nombre, el correo, el rol, la sede y si hace falta contraseña. Sin ella la página no puede mostrar nada de esto.
 - **Fecha del correo de invitación:** hoy sale en hora UTC, cinco horas adelantada para Lima. El diseño usa la hora local con el día escrito.
-- **Sin diseñar:** registrar una empresa desde la web.

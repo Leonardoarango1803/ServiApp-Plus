@@ -175,7 +175,7 @@ const sobre='<svg class="sobre" viewBox="0 0 92 70" aria-hidden="true"><rect cla
 
 /* lado 0: hoja a la izquierda. lado 1: a la derecha. luces: locales abiertos */
 const V={
-entrar:{t:'Iniciar sesión',lado:0,luces:2,h:()=>`<h1 tabindex="-1">Iniciar sesión</h1>${st.aviso?`<p class="nota" role="status">${st.aviso}</p>`:''}<form class="f" novalidate>${campoCorreo()}${clave('clave','Contraseña','current-password')}${err}<button class="go">Entrar</button><button type="button" class="lk" data-ir="recuperar">Olvidé mi contraseña</button></form>`,
+entrar:{t:'Iniciar sesión',lado:0,luces:2,h:()=>`<h1 tabindex="-1">Iniciar sesión</h1>${st.aviso?`<p class="nota" role="status">${st.aviso}</p>`:''}<form class="f" novalidate>${campoCorreo()}${clave('clave','Contraseña','current-password')}${err}<button class="go">Entrar</button><button type="button" class="lk" data-ir="recuperar">Olvidé mi contraseña</button></form><p style="margin-top:14px;color:inherit">¿Todavía no usas ServiApp Plus? <a class="lk" style="color:inherit" href="../17-web-publica/index.html${dentro?'?dentro=1':''}#registro">Crea tu tienda</a></p>`,
 async al(f){const c=st.correo=f.correo.value.trim(),p=f.clave.value;if(!correoOk(c))return['correo','Escribe un correo válido'];if(!p)return['clave','Escribe tu contraseña'];await espera(f,'Entrando');const k=$('#caso').value;
 if(k=='mala'){st.fallos++;f.clave.value='';return['clave',st.fallos<5?'El correo o la contraseña no coinciden.':'El correo o la contraseña no coinciden. Tras varios intentos, espera 15 minutos o crea otra contraseña.']}
 if(k=='vencida')return['','Tu clave temporal venció. Elige “Olvidé mi contraseña” para recibir un enlace, o pide otro acceso a ServiApp Plus.'];
