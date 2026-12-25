@@ -28,6 +28,7 @@ Una tienda recién creada muestra qué falta para abrirla.
 |---|---|
 | Portada | Buscar, elegir una categoría y poner productos en la bolsa |
 | Producto | Ver el precio, la oferta y si quedan pocos |
+| Producto con oferta por poco tiempo | Ver en un reloj cuánto falta para que termine, o las unidades que quedan a ese precio, con las de su bolsa atenuadas |
 | Producto con tallas y colores | Elegir el color y la talla en una prenda colgada del puesto, que se tiñe y cambia de tamaño |
 | Tu bolsa | Cambiar cantidades, elegir la entrega, dejar los datos, usar un cupón, y pagar en línea o pedir |
 | Pagar | La página de la pasarela, con botones para probar otros finales |
@@ -60,6 +61,10 @@ Una tienda recién creada muestra qué falta para abrirla.
 | Cada variante tiene su stock y su precio | El precio y "Últimas unidades" son los de la talla y el color elegidos |
 | La página de una campaña abre solo en sus fechas y si la campaña vende por WhatsApp o por la página | Fuera de eso dice "Esta campaña no está disponible", sin contar por qué, y ofrece la tienda y las campañas en curso |
 | Una oferta puede valer en un solo canal | El precio grande es el de la página. Si por WhatsApp sale menos, lo dicen la tarjeta y la bolsa, con el total de cada camino |
+| Una oferta puede tener horario. A la hora de fin deja de valer | La bolsa avisa hasta qué hora vale. Si termina antes de pedir, dice cuánto cuesta ahora |
+| Con un límite de unidades, solo las que quedan llevan la oferta | La bolsa lo separa: "5 a S/ 6.50 y 2 a S/ 7.80". Igual con el máximo por compra |
+| La tienda decide si dice cuántas unidades quedan | Se elige en Tienda, junto al stock. Apagado, dice "Unidades limitadas". En una tienda nueva viene apagado; la de ejemplo lo tiene encendido |
+| El pedido guarda su precio de oferta y aparta sus unidades. Si se cancela o vence, vuelven | Igual en el prototipo. Al ajustar el pedido también conserva su oferta |
 | La tienda cerrada no se ve, pero un pedido hecho sí | Igual en el prototipo |
 
 ## Quién ve qué
@@ -85,6 +90,8 @@ Una tienda recién creada muestra qué falta para abrirla.
 - Al menos una variante queda a la vista. Para quitarlas todas se apaga el modelo, y al volver a encenderlo recuerda las que se habían ocultado.
 - Tocar una oferta de la campaña muestra solo sus productos. Tocarla otra vez los muestra todos.
 - Mientras dura una campaña, su lona sale en la portada, encima del anuncio.
+- Las ofertas con hora de fin o con unidades limitadas salen primero en la portada, en "Por poco tiempo". Al buscar o elegir una categoría, esa parte se esconde.
+- El reloj no corre segundo a segundo ni parpadea: informa sin apurar.
 - Si dos ofertas alcanzan a un producto, se aplica la que más descuenta.
 - Sin animación, si la persona pidió menos movimiento.
 
@@ -96,6 +103,7 @@ Una tienda recién creada muestra qué falta para abrirla.
 - **Publicar una categoría:** el servidor publica solo los productos sueltos y se salta los modelos con tallas y colores. El prototipo publica los dos.
 
 - **Qué ofrece cada promoción de la campaña:** el servidor entrega el nombre, el tipo y la fecha final, pero no el descuento ni sus productos. Sin eso no se pueden dibujar los carteles.
+- **El máximo por compra de una oferta:** el servidor lo aplica, pero no se lo dice al cliente antes de llenar la bolsa.
 - **La campaña en la portada:** un anuncio solo lleva a una categoría o a un modelo, y la tienda no informa qué campañas están en curso.
 - **El total por cada canal:** hay que confirmar que la bolsa puede calcular los dos antes de pedir.
 
@@ -107,7 +115,8 @@ Los cobros, las devoluciones y la conexión de la pasarela están en [Pagos en l
 
 - Los modelos con un tercer atributo, una guía de medidas y cambiar la talla desde la bolsa.
 - Los anuncios que llevan a un modelo.
-- Las ofertas con hora de fin o cupo.
+- Anunciar una oferta con horario antes de que empiece.
+- Las ofertas por poco tiempo en productos con tallas y colores.
 - El orden manual de los productos y la fecha de los anuncios que todavía no empiezan.
 - Elegir el almacén cuando una sede tiene varios. El prototipo usa uno por sede.
 - El aviso "los precios cambiaron" al confirmar la compra, y la verificación contra robots.
