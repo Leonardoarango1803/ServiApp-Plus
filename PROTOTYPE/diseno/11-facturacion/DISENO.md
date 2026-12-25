@@ -33,6 +33,7 @@ Sin una cuenta conectada, una sola pantalla explica los tres pasos para empezar.
 | Las notas de crédito salen al anular o devolver | No se crean aquí. Se explica y se enlaza a Ventas |
 | La emisión manual no mueve stock, caja ni reportes | Lo dice la pantalla |
 | Se prueba antes de emitir de verdad | El modo de prueba se avisa en cada pantalla y marca cada hoja |
+| Solo se trabaja con un proveedor que entregue el QR al vender | La boleta sale con su QR aunque viaje a SUNAT al día siguiente. Solo falta si el proveedor no respondió, y la pantalla lo dice |
 | El QR lleva los datos que pide SUNAT | Es un QR de verdad, con el mismo texto que arma el backend |
 | Quien está en el Nuevo RUS no emite facturas | Se avisa, y Factura no aparece al emitir ni en las series |
 | Para emitir de verdad, ServiApp Plus verifica el RUC | El paso dice qué falta y permite pedir la revisión |
@@ -68,18 +69,17 @@ Cambiar cuándo se emite usa los parámetros de la empresa y de la sede, no los 
 
 ## Falta en el backend
 
-- **El QR de las boletas de hoy:** el resumen del comprobante y su QR existen recién cuando responde el proveedor. Como las boletas viajan a las 6:00 del día siguiente, la que se imprime al vender sale sin QR. Hace falta que el proveedor lo entregue al emitir. El prototipo la imprime y lo avisa.
+- **El QR al vender:** hoy el resumen del comprobante y su QR existen recién cuando se envía y responde el proveedor. Como las boletas viajan a las 6:00 del día siguiente, saldrían sin QR. Hay que pedírselos al proveedor al emitir, aparte del envío a SUNAT.
 - **La hoja impresa:** el backend entrega los datos y el PDF del proveedor, pero no tiene un formato propio de ticket ni de A4.
 - **Enviar al cliente:** no hay envío, enlace público ni registro del envío.
 - **Pedir la revisión del RUC:** el equipo de ServiApp Plus puede verificarlo, pero la empresa no tiene cómo pedirlo.
-- **Un proveedor real:** solo existe el proveedor simulado, que no envía nada a SUNAT y solo trabaja en modo de prueba. Para emitir de verdad hay que elegir un proveedor y programar su conexión.
+- **Un proveedor real:** debe entregar el QR en el momento de la venta. Solo existe el proveedor simulado, que no envía nada a SUNAT y solo trabaja en modo de prueba. Para emitir de verdad hay que elegir un proveedor y programar su conexión.
 - **Factura para una venta sin cliente:** al emitir otro comprobante se usa el cliente que ya tiene la venta. Si no tenía, solo puede salir con boleta. En el prototipo se explica y no se ofrece elegir uno.
 
 Corregir el nombre del cliente al emitir otro comprobante cambia su ficha: son dos pasos en el backend, y el primero pide el permiso de clientes.
 
 ## Por decidir
 
-- **Boletas sin QR al vender:** ver el primer punto de "Falta en el backend". Conviene resolverlo antes de elegir proveedor, porque depende de lo que ese proveedor entregue.
 - **Cómo se envía al cliente:** el prototipo abre WhatsApp con el mensaje escrito, como en Compras, y envía el correo desde ServiApp Plus.
 - **Cuánto dura el enlace del cliente:** cualquiera que lo tenga ve el comprobante, con el nombre y el documento.
 

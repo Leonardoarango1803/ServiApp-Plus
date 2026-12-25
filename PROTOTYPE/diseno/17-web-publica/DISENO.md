@@ -29,6 +29,7 @@ La portada no muestra funciones en una lista. Cuenta un día: a las 7:30 se abre
 | Toda empresa nueva empieza con la prueba de 30 días | Los tres planes se muestran, pero solo la prueba tiene botón. Los otros se eligen al terminarla |
 | Planes: Básico S/ 49.90 al mes o S/ 499 al año, Profesional S/ 99.90 o S/ 999 | Son los del sistema, con sus límites. El ahorro del año se calcula |
 | La referencia de planes propone un plan señuelo | No se usa, ni se empuja a uno en particular |
+| Los precios de los planes incluyen IGV | Cada tarjeta de pago lo dice, al mes y al año |
 | La prueba no tiene días de gracia, y vencida permite consultar y descargar | Lo dice la primera pregunta, sin esconderlo |
 | El RUC tiene 11 números y empieza en 10 o 20 | Se revisa antes de seguir |
 | Un correo con cuenta exige la contraseña de esa cuenta | El campo lo avisa desde el inicio |
@@ -54,6 +55,5 @@ La portada no muestra funciones en una lista. Cuenta un día: a las 7:30 se abre
 ## Por definir
 
 - **Términos y privacidad:** hay que escribirlos con ayuda legal. Incluye dejar constancia de que la persona los aceptó.
-- **IGV:** decir si los precios lo incluyen.
 - **Contacto:** el WhatsApp o correo de ventas para la página.
 - **Más de 3 personas en la prueba:** la prueba trae todo el Profesional, pero con 3 lugares. Quien quiera probar turnos y planilla con su equipo se queda corto.

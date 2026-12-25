@@ -16,7 +16,7 @@ El botón **Prototipo** cambia el rol y muestra la vista de celular. No es parte
 - **Primer acceso:** al registrar una empresa o sumar a alguien al equipo se elige entre enviar un enlace por correo, que nadie del equipo ve, o mostrar una clave temporal una sola vez. En ambos casos la persona crea su propia contraseña. Vence a las 72 horas.
 - **Contraseña olvidada:** un administrador puede enviar un enlace para restablecerla al correo registrado. No ve el enlace.
 - **Puesta en marcha:** cada empresa tiene un responsable. Un paso se puede omitir con motivo y retomar después.
-- **Módulos aparte del plan:** la ficha separa lo que trae el plan de lo que se agregó. Si un módulo necesita otro, se agregan los dos y se avisa antes. Con fecha de fin se apaga solo ese día y sus datos se conservan. No se quita un módulo que otro necesita, y ninguno dura más que el que necesita.
+- **Módulos aparte del plan:** cada uno tiene un precio al mes, que el administrador cambia en Planes. Al registrar un pago se suma al del plan, un precio por cada mes en que esté vigente, y se ve el detalle. Un módulo agregado a mitad del período se cobra desde el siguiente pago. La ficha separa lo que trae el plan de lo que se agregó. Si un módulo necesita otro, se agregan los dos y se avisa antes. Con fecha de fin se apaga solo ese día y sus datos se conservan. No se quita un módulo que otro necesita, y ninguno dura más que el que necesita.
 - **Al pasar a un plan que ya trae el módulo,** deja de ser aparte. Si luego baja de plan, hay que agregarlo otra vez.
 - **Módulo encendido sin contratar:** la ficha lo avisa a quien puede actuar, Administrador y Soporte.
 - **Reglas:** son las que usa una empresa hasta que pone la suya. No es una copia al registrarse: un cambio rige en el momento para todas las que no tienen la propia, y la ventana dice cuántas son. El valor de cada una se ve igual en los Ajustes de la empresa.
@@ -56,7 +56,6 @@ El acceso de soporte solo se muestra con el rol Soporte.
 
 - **Accesos en el backend:** todavía no existen. Las propuestas están en `openspec/changes/clave-temporal/` y `openspec/changes/recuperar-contrasena/`, aprobadas y sin programar.
 - La pantalla "Olvidé mi contraseña" está en [Inicio de sesión](../03-inicio-de-sesion/DISENO.md).
-- **¿Se cobran los módulos aparte del plan?** El sistema no les pone precio. El prototipo dice que el monto del plan no cambia. Si se cobran, hoy se registran en el pago, explicando el monto distinto.
 - Las rutas de marca dependen del cambio `marca-de-empresa` de OpenSpec.
 
 ## Falta en el backend
@@ -65,13 +64,14 @@ Módulos por empresa, vencimientos, pasarelas, proveedores y parámetros globale
 
 - **Historial de los parámetros globales:** se guarda, pero ninguna ruta lo entrega.
 - **Cuántas empresas tienen su propia regla,** y qué empresas usan cada pasarela o proveedor, con lo que tienen en curso.
+- **Precio de los módulos aparte:** no existe. Hay que guardarlo, sumarlo al monto esperado del pago y conservar en cada pago cuánto fue por el plan y cuánto por cada módulo.
 - **Agregar juntos un módulo y los que necesita:** hoy se agregan de uno en uno.
 - **Fechas entre módulos:** el servidor deja que un módulo termine antes que otro que lo necesita.
 - **Mínimo y máximo** de la mayoría de las reglas.
 
 ## Datos inventados
 
-"Pasarela de ejemplo", "Proveedor de ejemplo" y todas las fechas de vencimiento son inventados. En el catálogo real solo existen la pasarela y el proveedor simulados.
+"Pasarela de ejemplo", "Proveedor de ejemplo" todas las fechas de vencimiento y los precios de los módulos aparte son inventados. En el catálogo real solo existen la pasarela y el proveedor simulados.
 
 ## Fuera de alcance
 

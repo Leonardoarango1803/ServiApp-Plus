@@ -151,7 +151,7 @@ Los cobros, las devoluciones y la conexión de la pasarela están en [Pagos en l
 
 ## Necesita tu decisión
 
-- **La dirección final de las tiendas.** Hoy es `serviapp.example/nombre`, un ejemplo. Falta comprar el dominio y elegir la forma: `dominio.pe/mi-tienda` o `mi-tienda.dominio.pe`. Lo ya construido funciona con la primera, que es la recomendada. En el prototipo se cambia en un solo lugar (`DOM`).
+- **El dominio de las tiendas.** La forma ya está decidida: `dominio.pe/mi-tienda`, que funciona con lo construido. Falta elegir y comprar el dominio. Mientras tanto se usa `serviapp.example`, un ejemplo que se cambia en un solo lugar (`DOM`).
 - **Anunciar ofertas antes de que empiecen.** Vende la visita de mañana, pero alguien puede esperar en vez de comprar hoy. El diseño lo deja a cada tienda; en una tienda nueva viene apagado.
 
 ## Fuera de alcance
