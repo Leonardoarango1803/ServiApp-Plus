@@ -141,7 +141,8 @@ body{background:var(--h3)}
   <main class="lado" id="lado"><div class="lm" id="lm"></div><section class="v" id="v"></section></main>
 </div>
 <details class="demo" id="demo"><summary>Prototipo</summary><form class="glass" onsubmit="return false">
-<label>Al entrar<select id="caso"><option value="varias">Varias empresas</option><option value="una">Una sola empresa</option><option value="equipo">Equipo de ServiApp Plus</option><option value="temporal">Clave temporal</option><option value="vencida">Clave temporal vencida</option><option value="mala">Contraseña equivocada</option></select></label>
+<label>Al entrar<select id="caso"><option value="varias">Varias empresas</option><option value="una">Una sola empresa</option><option value="equipo">Equipo de ServiApp Plus</option><option value="temporal">Clave temporal</option><option value="vencida">Clave temporal vencida</option><option value="mala">Contraseña equivocada</option><option value="espera">Su tienda se está preparando</option><option value="ninguna">Sin acceso a ninguna empresa</option></select></label>
+<label>Conexión<select id="red2"><option value="">Funciona</option><option value="sin">Sin internet</option><option value="muchos">Muchos intentos seguidos</option></select></label>
 <label>Al recuperar<select id="correo2"><option value="ok">El enlace sirve</option><option value="venc">El enlace venció</option><option value="sin">No hay correo saliente</option></select></label>
 <label>Invitación<select id="inv2"><option value="nueva">Persona sin cuenta</option><option value="tiene">Ya tiene cuenta</option><option value="venc">Venció o la cancelaron</option></select></label>
 <label>Código<select id="cod2"><option value="no">Sin código</option><option value="si">Pedir código</option></select></label>
@@ -184,6 +185,10 @@ codigo:{t:'Código de verificación',lado:0,luces:3,h:()=>`<h1 tabindex="-1">Esc
 empresa:{t:'Elegir empresa',lado:0,luces:4,h:()=>`<h1 tabindex="-1">Elige tu empresa</h1><div class="em">${EM.map(([n,l,p,x,on],i)=>`<button data-emp="${i}" ${on?'':'disabled'}><span class="lo" style="background:var(--soft)">${l?`<svg viewBox="0 0 120 120" aria-hidden="true">${LG[l]}</svg>`:n.split(' ').map(y=>y[0]).join('').slice(0,2)}</span><span><b>${n}</b>${x||st.unida&&!i?`<span class="sm mute">${x||'Acabas de unirte como '+IN.r}</span>`:''}</span>${on?I(SIG):''}</button>`).join('')}</div><div class="f"><button class="lk" data-ir="entrar">Salir</button></div>`},
 crear:{t:'Crear contraseña',lado:0,luces:3,h:()=>`<h1 tabindex="-1">Crea tu contraseña</h1><p>Entraste con una clave temporal. Desde ahora usarás la que elijas aquí.</p><form class="f" novalidate>${dosClaves}${err}<button class="go">Guardar y entrar</button></form>`,
 async al(f){const e=valida(f);if(e)return e;await espera(f,'Guardando');st.temp='';sigue(f)}},
+/* Entró bien, pero no hay adónde llevarlo */
+preparando:{t:'Tu tienda se está preparando',lado:0,luces:3,h:()=>`<h1 tabindex="-1">Tu tienda todavía se está preparando</h1><p>No hace falta que esperes aquí. Si hubo un problema, nuestro equipo ya recibió el aviso.</p><form class="f" novalidate>${err}<button class="go">Ver si ya está lista</button><button type="button" class="lk" data-ir="entrar">Salir</button></form>`,
+async al(f){await espera(f,'Revisando');if(!st.miro){st.miro=1;return['','Todavía no. Prueba otra vez en unos minutos.']}st.miro=0;sale(casa(0),f.querySelector('.go'))}},
+ninguna:{t:'Sin acceso a una empresa',lado:0,luces:1,h:()=>`<h1 tabindex="-1">No tienes acceso a ninguna empresa</h1><p>Tu cuenta sigue activa. Si trabajas en una tienda, pide a quien la administra que te dé acceso otra vez.</p><div class="f"><a class="go" style="text-decoration:none;display:grid;place-items:center" href="../17-web-publica/index.html${dentro?'?dentro=1':''}#registro">Crear mi tienda</a><button class="lk" data-ir="entrar">Salir</button></div>`},
 recuperar:{t:'Recuperar contraseña',lado:1,luces:1,h:()=>`<h1 tabindex="-1">Recupera tu contraseña</h1><p>Te enviaremos un enlace para crear otra. Vence en 1 hora.</p><form class="f" novalidate>${campoCorreo()}${err}<button class="go">Enviar enlace</button>${volver}</form>`,
 async al(f){const c=st.correo=f.correo.value.trim();if(!correoOk(c))return['correo','Escribe un correo válido'];await espera(f,'Enviando');if($('#correo2').value=='sin')return['','Ahora no podemos enviar correos. Escribe a ServiApp Plus para recuperar tu acceso.'];st.hasta=Date.now()+6e4;ir('enviado')}},
 enviado:{t:'Revisa tu correo',lado:1,luces:2,h:()=>`${sobre}<h1 tabindex="-1">Revisa tu correo</h1><p>Si <b style="font-weight:600;overflow-wrap:anywhere">${esc(st.correo||'ese correo')}</b> tiene una cuenta, recibirá un enlace en unos minutos. Mira también en correo no deseado.</p><div class="f"><button class="ln" id="otra">Enviar otra vez</button><button class="lk" data-ir="recuperar">Usar otro correo</button>${volver}</div><button class="pro" data-pro="enlace">Prototipo: abrir el enlace del correo</button>`},
@@ -199,9 +204,11 @@ caducado:{t:'Enlace vencido',lado:1,luces:0,h:()=>`<h1 tabindex="-1">Este enlace
 const oculto=c=>c?c.replace(/^(.{2})[^@]*/,'$1•••'):'tu correo';
 const valida=f=>{const a=f.a.value;return a.length<8?['a','Usa 8 caracteres o más']:a===st.temp?['a','Elige una distinta de tu clave temporal']:a!=f.b.value?['b','Las contraseñas no son iguales']:null};
 async function guarda(f){const e=valida(f);if(e)return e;await espera(f,'Guardando');st.aviso='Contraseña guardada. Inicia sesión con ella.';st.fallos=0;if($('#caso').value!='varias')$('#caso').value='varias';ir('entrar')}
-const espera=(f,t)=>{const b=f.querySelector('.go');b.dataset.t=b.textContent;b.textContent=t+'…';b.disabled=true;return w(650)};
+/* Lo que puede fallar en cualquier formulario. Lo escrito se queda en su sitio */
+const RED={sin:'No hay conexión. Revisa tu internet y vuelve a intentar: lo que escribiste sigue aquí.',muchos:'Hay muchos intentos seguidos desde esta conexión. Espera un minuto y vuelve a intentar.'};
+const espera=async(f,t)=>{const b=f.querySelector('.go');b.dataset.t=b.textContent;b.textContent=t+'…';b.disabled=true;await w(650);const r=RED[$('#red2').value];if(r)throw['',r]};
 const sigue=f=>$('#cod2').value=='si'&&!st.verificado?ir('codigo'):destino(f);
-const destino=()=>{const k=$('#caso').value;k=='varias'?ir('empresa'):sale(k=='equipo'?GES:casa(0))};
+const destino=()=>{const k=$('#caso').value;k=='varias'?ir('empresa'):k=='espera'?ir('preparando'):k=='ninguna'?ir('ninguna'):sale(k=='equipo'?GES:casa(0))};
 
 /* Al entrar se abren los seis locales y el color de la carga cubre la pantalla */
 const sale=async(u,o)=>{calle(6);const r=(o||document.activeElement).getBoundingClientRect(),x=r.width?r.left+r.width/2:innerWidth/2,y=r.width?r.top+r.height/2:innerHeight/2;$('#all').inert=true;if(!quieto)await w(420);const c=document.createElement('div');c.className='cierra';document.body.append(c);
@@ -250,7 +257,7 @@ i.oninput=async()=>{i.value=i.value.replace(/\D/g,'').slice(0,6);pon();c.classLi
 if(i.value=='000000'){c.classList.add('mal');i.value='';i.readOnly=false;pon();s.textContent='Escribe tu código';$('#err').textContent='Ese código no es correcto. Revisa el último que te llegó.';return i.focus()}
 c.classList.add('bien');s.textContent='Código correcto';await w(850);if(vista=='codigo'){st.verificado=1;destino();st.verificado=0}}};
 
-document.addEventListener('submit',async v=>{const f=v.target;if(!f.classList.contains('f'))return;v.preventDefault();const x=V[vista];if(!x.al||f.dataset.va)return;f.dataset.va=1;$('#err').textContent='';f.querySelectorAll('[aria-invalid]').forEach(i=>i.removeAttribute('aria-invalid'));const r=await x.al(f);delete f.dataset.va;
+document.addEventListener('submit',async v=>{const f=v.target;if(!f.classList.contains('f'))return;v.preventDefault();const x=V[vista];if(!x.al||f.dataset.va)return;f.dataset.va=1;$('#err').textContent='';f.querySelectorAll('[aria-invalid]').forEach(i=>i.removeAttribute('aria-invalid'));let r;try{r=await x.al(f)}catch(a){if(!Array.isArray(a))throw a;r=a}delete f.dataset.va;
 if(Array.isArray(r)){const b=f.querySelector('.go');if(b.dataset.t)b.textContent=b.dataset.t;b.disabled=false;$('#err').textContent=r[1];if(r[0]){f[r[0]].setAttribute('aria-invalid',true);f[r[0]].setAttribute('aria-describedby','err');f[r[0]].focus()}}});
 document.addEventListener('click',v=>{const b=v.target.closest('button');if(!b)return;const d=b.dataset;
 if(d.ir){const c=$('#v [name=correo]');if(c)st.correo=c.value.trim();ir(d.ir)}

@@ -21,6 +21,8 @@ En una invitación, del cielo cuelga el fotocheck que la persona tiene en blanco
 | Una empresa | Entra directo a su inicio |
 | Varias empresas | Elige una. La suspendida avisa que solo podrá consultar; la que se está creando no se puede elegir |
 | Equipo de ServiApp Plus | Entra a [Gestión de empresas](../02-gestion-de-empresas/DISENO.md) |
+| Su tienda se está preparando | Aviso y botón para ver si ya está lista |
+| Sin acceso a ninguna empresa | Se le dice que pida acceso a quien administra, o que cree su tienda |
 | Clave temporal | Crea su contraseña y entra |
 | Clave temporal vencida | Aviso para pedir un enlace u otro acceso |
 | Contraseña olvidada | Correo, aviso de envío, enlace, contraseña nueva y vuelta a iniciar sesión |
@@ -34,6 +36,7 @@ En una invitación, del cielo cuelga el fotocheck que la persona tiene en blanco
 
 - El mensaje de error es igual si falla el correo, la contraseña o la cuenta está bloqueada. Al recuperar tampoco se dice si el correo tiene cuenta.
 - Después de cinco fallos, el mensaje sugiere esperar 15 minutos o crear otra contraseña. Los cuenta la pantalla, así que no revela si la cuenta existe.
+- Sin internet, o con muchos intentos seguidos desde la misma conexión, el formulario lo dice y conserva lo escrito.
 - El enlace se puede volver a pedir cada 60 segundos. El máximo de 3 por hora lo aplica el servidor.
 - Crear una contraseña desde un enlace no abre sesión. Con la clave temporal sí. Aceptar una invitación tampoco la abre.
 - La invitación vence a las 72 horas y sirve una vez. Si venció, se usó, la cancelaron o no existe, el aviso es el mismo.
