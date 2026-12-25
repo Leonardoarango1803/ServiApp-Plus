@@ -13,6 +13,7 @@ Vender es armar una bolsa: el estante a un lado y la venta siempre a la vista al
 | Vender | Buscar por nombre o código, leer el código de barras, armar la venta y cobrar en el mismo panel |
 | Elegir talla | Al tocar un producto con tallas y colores, elegir la variante en una tabla. Un toque la agrega a la venta |
 | Ventas | Ver lo vendido hoy por medio de pago, abrir una venta, devolver productos o anularla |
+| Cambiar talla o color | Recibir una prenda vendida, entregar otra del mismo producto y cobrar o devolver la diferencia, en un solo paso |
 | Por cobrar | Ver quién debe, cuánto y desde cuándo, y registrar el cobro |
 | Caja | Abrir, ver cuánto debe haber en el cajón y registrar ingresos, egresos y dinero guardado |
 | Cerrar caja | Contar por billetes o escribir el total, comparar, y decidir cuánto se guarda y cuánto queda |
@@ -30,6 +31,11 @@ En celular, la venta queda resumida en una barra y se abre a pantalla completa. 
 - En una línea de la venta se puede cambiar la talla, el color o la tercera característica sin perder la cantidad.
 - Sin una caja abierta no se cobra en efectivo. Los otros medios sí.
 - Una devolución descuenta primero la deuda del cliente y el resto sale en efectivo.
+- Una venta de otro día se busca con el número de venta o de comprobante que está en el papel del cliente.
+- El cambio de talla compara los precios de hoy. Si las dos prendas valen lo mismo no se cobra nada, aunque el cliente haya comprado con descuento. Nunca se devuelve más de lo que pagó.
+- Lo que vuelve con una falla queda aparte y no regresa a la venta. En ese caso se puede entregar una igual.
+- El cambio queda como una venta nueva unida a la anterior, y no cuenta como otra venta del día. Solo suma o resta la diferencia.
+- Una venta con cambios no se anula. Se puede devolver lo que queda o volver a cambiarlo.
 - Al cerrar se cuenta primero y se compara después, para no copiar el monto esperado.
 - Si falta más que la tolerancia, hay que explicar qué pasó. Lo que sobra se puede marcar como ventas sin registro.
 - Lo que queda en el cajón es el fondo sugerido de la siguiente apertura. Si se abre con otro monto, la diferencia queda registrada.
@@ -37,7 +43,7 @@ En celular, la venta queda resumida en una barra y se abre a pantalla completa. 
 
 | Rol | Alcance |
 |---|---|
-| Cajero | Su sede y su caja. No anula ni devuelve |
+| Cajero | Su sede y su caja. No anula ni devuelve. Cambia una talla si no hay que devolver dinero |
 | Encargada de sede | Todas las cajas de su sede, anulaciones, devoluciones y cierres anteriores |
 | Administrador | Todas las sedes, anulaciones, devoluciones y cierres anteriores |
 
@@ -52,12 +58,17 @@ Falta en el backend:
 - **Lista de ventas:** se puede pedir una venta o el resumen, pero no la lista del día. La pantalla Ventas la necesita.
 - **Efectivo recibido y vuelto:** no se guardan. La pantalla los calcula y se pierden al terminar.
 - **Buscar productos:** exige el permiso de ver inventario, así que el rol de cajero también debe tenerlo.
+- **Cambio de talla:** no existe. Hoy serían una devolución y una venta aparte, sin unir, y la caja movería el importe completo en vez de la diferencia.
+- **Permiso para cambiar:** devolver exige el permiso de anular ventas, que el cajero no tiene. El cambio sin salida de dinero necesita uno propio.
+- **Prenda con falla:** la devolución siempre regresa el stock a un almacén. Falta poder apartarla.
 
 Necesita tu decisión:
 
+- **Plazo para cambiar:** el prototipo no pone un límite de días. Puedes fijar uno, y la pantalla avisaría cuando ya pasó.
+- **Comprobante del cambio:** el prototipo emite una nota de crédito y una boleta nueva, aunque no haya diferencia. Confírmalo con tu contador.
 - **Monto esperado:** el cajero lo ve en Caja durante el día. Ocultárselo haría el conteo más confiable.
 - **Devolver un pago con Yape o tarjeta:** el sistema no devuelve ese dinero. La pantalla avisa que se hace a mano.
 - **Descuento manual:** hoy lo puede dar cualquiera que venda, porque el backend no tiene un permiso aparte.
 - **Tolerancia:** cada empresa define la suya. El prototipo usa S/ 5.00 como ejemplo.
 
-Sin diseñar: cambiar la talla de una venta ya cobrada, descuento por planilla, consumo del personal, venta en espera, anular un cobro, elegir entre varias cajas abiertas, venta sin caja obligatoria, leer códigos con la cámara, configurar cajas y mover el fondo guardado. "Imprimir" solo muestra un aviso.
+Sin diseñar: cambiar por un producto distinto, descuento por planilla, consumo del personal, venta en espera, anular un cobro, elegir entre varias cajas abiertas, venta sin caja obligatoria, leer códigos con la cámara, configurar cajas y mover el fondo guardado. "Imprimir" solo muestra un aviso.
