@@ -13,6 +13,7 @@ Vender es armar una bolsa: el estante a un lado y la venta siempre a la vista al
 | Vender | Buscar por nombre o código, leer el código de barras, armar la venta y cobrar en el mismo panel |
 | Elegir talla | Al tocar un producto con tallas y colores, elegir la variante en una tabla. Un toque la agrega a la venta |
 | En espera | Guardar la venta de un cliente que vuelve luego, atender a otro y retomarla |
+| ¿Quién compra? | Elegir a un cliente o a alguien del equipo, con su descuento de personal y la opción de cargarlo a su sueldo |
 | Ventas | Ver lo vendido hoy por medio de pago, abrir una venta, devolver productos o anularla |
 | Cambiar talla o color | Recibir una prenda vendida, entregar otra del mismo producto y cobrar o devolver la diferencia, en un solo paso |
 | Por cobrar | Ver quién debe, cuánto y desde cuándo, y registrar el cobro |
@@ -32,6 +33,11 @@ En celular, la venta queda resumida en una barra y se abre a pantalla completa. 
 - En una línea de la venta se puede cambiar la talla, el color o la tercera característica sin perder la cantidad.
 - Sin una caja abierta no se cobra en efectivo. Los otros medios sí.
 - Una devolución descuenta primero la deuda del cliente y el resto sale en efectivo.
+- Al elegir a alguien del equipo se aplica el descuento de personal, que se puede quitar en esa venta. Si un producto tiene promoción, vale la mayor de las dos y no se suman.
+- "A su sueldo" solo aparece con alguien del equipo. No mueve la caja: se descuenta de su siguiente pago en [Personal y planilla](../09-personal-y-planilla/DISENO.md). Antes de confirmar se ve cuánto tendría por descontar.
+- Una venta cargada al sueldo no se devuelve en partes ni se cambia. Se anula completa, y ya no se le descuenta.
+- Si alguien se cobra a sí mismo, la venta queda marcada.
+- Con el total del día, lo que el equipo se llevó se anota aparte y se suma al total.
 - Una venta en espera la ven todas las cajas de la sede, y cualquiera puede retomarla. Se le puede poner un nombre para reconocerla.
 - La espera no aparta stock ni fija el precio. Al retomarla se avisa si algo ya se vendió, y se quita o se reduce.
 - Si se retoma una venta con otra a medias, la que estaba a medias queda en espera.
@@ -63,6 +69,8 @@ Falta en el backend:
 - **Lista de ventas:** se puede pedir una venta o el resumen, pero no la lista del día. La pantalla Ventas la necesita.
 - **Efectivo recibido y vuelto:** no se guardan. La pantalla los calcula y se pierden al terminar.
 - **Buscar productos:** exige el permiso de ver inventario, así que el rol de cajero también debe tenerlo.
+- **Venta a uno mismo:** el servidor no la marca.
+- **Buscar al equipo:** la lista de empleados y lo que tienen por descontar piden el permiso de ver personal, que también muestra cuánto gana cada uno. El cajero necesita solo los nombres y ese total.
 - **Venta en espera:** no existe. Si se guardara solo en el equipo, otra caja no podría retomarla.
 - **Cambio de talla:** no existe. Hoy serían una devolución y una venta aparte, sin unir, y la caja movería el importe completo en vez de la diferencia.
 - **Permiso para cambiar:** devolver exige el permiso de anular ventas, que el cajero no tiene. El cambio sin salida de dinero necesita uno propio.
@@ -75,6 +83,8 @@ Necesita tu decisión:
 - **Monto esperado:** el cajero lo ve en Caja durante el día. Ocultárselo haría el conteo más confiable.
 - **Devolver un pago con Yape o tarjeta:** el sistema no devuelve ese dinero. La pantalla avisa que se hace a mano.
 - **Descuento manual:** hoy lo puede dar cualquiera que venda, porque el backend no tiene un permiso aparte.
+- **Tope para cargar al sueldo:** hoy no hay uno. Lo que no alcanza en un pago pasa al siguiente, así que alguien podría deber varios pagos.
+- **Descuento de personal:** el prototipo usa 10 % como ejemplo. En Ajustes empieza en 0 y cada sede pone el suyo.
 - **Tolerancia:** cada empresa define la suya. El prototipo usa S/ 5.00 como ejemplo.
 
-Sin diseñar: cambiar por un producto distinto, descuento por planilla, consumo del personal, anular un cobro, elegir entre varias cajas abiertas, venta sin caja obligatoria, leer códigos con la cámara, configurar cajas y mover el fondo guardado. "Imprimir" solo muestra un aviso.
+Sin diseñar: cambiar por un producto distinto, anular un cobro, elegir entre varias cajas abiertas, venta sin caja obligatoria, leer códigos con la cámara, configurar cajas y mover el fondo guardado. "Imprimir" solo muestra un aviso.
