@@ -51,6 +51,18 @@ Cambiar el inicio de un rol no toca el de quien ya lo personalizó.
 - Una empresa que paga y no subió su logo ve solo su nombre.
 - El nombre y el logo se configuran desde el sitio de [gestión de empresas](../02-gestion-de-empresas/DISENO.md).
 
+## Avisos
+
+La campana reúne lo que vence: por cobrar, proveedores, gastos fijos, alquileres, préstamos e impuestos. El servidor ya tiene todo esto en el módulo Notificaciones.
+
+- Lo vencido va primero. Se filtra por tipo y cada aviso abre la pantalla donde se resuelve.
+- Un aviso se marca como leído al abrirlo, o todos juntos. Quitarlo vale solo para esa persona, y vuelve si cambia su fecha o su monto.
+- Cada quien ve los tipos que su rol permite y solo sus sedes. Quien no tiene ninguno, como la encargada de personal, no ve la campana.
+- **Resumen de avisos**, en los ajustes de cada persona: por correo y por WhatsApp. Empiezan apagados. WhatsApp pide el número y aceptar los mensajes. Si no hay nada que avisar, no se envía.
+- Quien administra elige la hora y con cuántos días avisa cada tipo, de 0 a 30. También ve los envíos de toda la empresa; los demás, solo los suyos.
+- Sin el módulo Notificaciones no hay campana ni resumen. El prototipo no tiene ese plan.
+- Los pedidos por llegar, los turnos y los comprobantes por enviar están en la Agenda y en las tarjetas, no en la campana.
+
 ## Carga inicial
 
 1. Aparecen el logo y el nombre, al centro.
