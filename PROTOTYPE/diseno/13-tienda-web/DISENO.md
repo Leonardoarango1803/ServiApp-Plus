@@ -16,9 +16,9 @@ Las dos caras comparten los datos: un pedido hecho como cliente aparece en la ba
 |---|---|
 | Pedidos | Ver tres repisas, por confirmar, preparando y listos, quiénes están pagando en línea, y buscar los terminados |
 | Un pedido | Confirmarlo, ajustarlo, marcar lo que ya está en la bolsa, entregarlo y cobrarlo, o cancelarlo |
-| Vitrina | Encender lo que se muestra, producto por producto o por categoría, describirlo, escribir sus medidas, ponerlo en portada y elegir qué tallas y colores se ven |
+| Vitrina | Encender lo que se muestra, producto por producto o por categoría, describirlo, escribir sus medidas, elegir qué tallas y colores se ven, y ordenar los productos arrastrándolos o con su número de puesto |
 | Entregas | Habilitar el recojo por sede y las zonas de envío con su costo y mínimo |
-| Tienda | Abrirla o cerrarla, y cambiar sus datos, canales, medios de pago, aspecto, stock y límites, viendo cómo queda |
+| Tienda | Abrirla o cerrarla, y cambiar sus datos, canales, medios de pago, aspecto, anuncios con sus fechas, stock y límites, viendo cómo queda |
 
 Una tienda recién creada muestra qué falta para abrirla.
 
@@ -67,6 +67,8 @@ Una tienda recién creada muestra qué falta para abrirla.
 | La tienda decide si dice cuántas unidades quedan | Se elige en Tienda, junto al stock. Apagado, dice "Unidades limitadas". En una tienda nueva viene apagado; la de ejemplo lo tiene encendido |
 | El pedido guarda su precio de oferta y aparta sus unidades. Si se cancela o vence, vuelven | Igual en el prototipo. Al ajustar el pedido también conserva su oferta |
 | Si el total ya no es el que vio el cliente, el pedido no se registra | Un aviso dice qué producto cambió, por qué y el total nuevo. El cliente decide si sigue o vuelve a su bolsa, sin perder sus datos |
+| Cada producto publicado tiene un orden | El número de la tarjeta es su lugar en la tienda. Ordenar es un borrador: nada cambia hasta tocar "Listo" |
+| Hay hasta 5 anuncios, con orden, fechas y un enlace a una categoría o a un modelo | Una tira de seis semanas muestra cuándo sale cada uno y qué días quedan sin anuncio. Se puede ver cómo quedará la portada ese día |
 | La tienda cerrada no se ve, pero un pedido hecho sí | Igual en el prototipo |
 
 ## Quién ve qué
@@ -98,6 +100,9 @@ Una tienda recién creada muestra qué falta para abrirla.
 - Las ofertas con hora de fin o con unidades limitadas salen primero en la portada, en "Por poco tiempo". Al buscar o elegir una categoría, esa parte se esconde.
 - El reloj no corre segundo a segundo ni parpadea: informa sin apurar.
 - Si el total baja mientras compra, el pedido sigue sin preguntar y el cliente ve cuánto paga de menos. Solo se pregunta cuando sube.
+- Un producto que se enciende va al final. Desde su ficha se puede poner primero.
+- Un anuncio sale y se va solo en sus fechas, las dos incluidas. Sin fecha inicial sale ya; sin fecha final queda hasta quitarlo.
+- Si varios anuncios coinciden, salen juntos en su orden y se pasan con el dedo. No giran solos. Uno terminado cuenta dentro de los 5 hasta que se quita.
 - Si dos ofertas alcanzan a un producto, se aplica la que más descuenta.
 - Sin animación, si la persona pidió menos movimiento.
 
@@ -112,6 +117,9 @@ Una tienda recién creada muestra qué falta para abrirla.
 - **El máximo por compra de una oferta:** el servidor lo aplica, pero no se lo dice al cliente antes de llenar la bolsa.
 - **Seguir solo si el total baja:** el servidor también rechaza el pedido cuando el total baja. La página tendría que enviarlo otra vez con el total nuevo.
 - **La guía de medidas:** no existe en el servidor. Hay que guardar las medidas por modelo y talla, y entregarlas con el producto.
+- **Guardar el orden de una vez:** el servidor lo cambia producto por producto. Hace falta una ruta que reciba la lista completa.
+- **El lugar de un producto recién publicado:** el servidor le pone 0 y sale primero. El prototipo lo pone al final.
+- **La marca "destacado":** el servidor la guarda, pero no cambia el orden. El diseño ya no la usa.
 - **La campaña en la portada:** un anuncio solo lleva a una categoría o a un modelo, y la tienda no informa qué campañas están en curso.
 - **El total por cada canal:** hay que confirmar que la bolsa puede calcular los dos antes de pedir.
 
@@ -122,10 +130,9 @@ Los cobros, las devoluciones y la conexión de la pasarela están en [Pagos en l
 ## Sin diseñar
 
 - Los modelos con un tercer atributo.
-- Los anuncios que llevan a un modelo.
 - Anunciar una oferta con horario antes de que empiece.
 - Las ofertas por poco tiempo en productos con tallas y colores.
-- El orden manual de los productos y la fecha de los anuncios que todavía no empiezan.
+- La imagen propia de cada anuncio. El prototipo la pide, pero dibuja los productos.
 - Elegir el almacén cuando una sede tiene varios. El prototipo usa uno por sede.
 - La verificación contra robots.
 - La conversación del chat: el botón solo envía el primer mensaje, que se responde en [Mesa de ayuda](../07-clientes-y-mesa-de-ayuda/DISENO.md).
