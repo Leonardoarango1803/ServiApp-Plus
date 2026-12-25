@@ -14,7 +14,7 @@ Debajo está la resta completa: cobrado, menos comisión, menos devuelto, igual 
 
 | Pantalla | Qué se hace |
 |---|---|
-| Cobros | Ver el tubo, lo que te queda en el período, lo que falta resolver y la lista de cobros |
+| Cobros | Ver el tubo, lo que te queda en el período, lo que falta resolver y la lista de cobros. Elegir fechas y descargar la lista |
 | Un cobro | Ver dónde está, sus montos y qué pasó, y devolver todo o una parte |
 | Tu pasarela | Conectar la cuenta de prueba y la real, revisarla, apagarla, cambiar sus claves o desconectarla |
 | Pagar | Lo que ve el cliente en la pasarela, con botones para probar otros finales |
@@ -58,6 +58,8 @@ El módulo necesita Tienda web y viene en los planes de prueba y Profesional.
 - Solo suman los pagos confirmados. Los que esperan, vencen o están en revisión no cuentan.
 - La tienda no decide si un pago llegó: siempre se comprueba con la pasarela, y "Qué pasó" dice cómo se supo.
 - La dirección de avisos se pega en la cuenta de la pasarela. Cada cuenta tiene la suya.
+- Las fechas libres llegan hasta hoy y abarcan 366 días como máximo, igual que en Reportes.
+- La descarga trae lo mismo que se ve: esas fechas, ese estado y ese tipo de cobro. Sus sumas coinciden con la resta de arriba. Basta el permiso de ver.
 - Sin animación, si la persona pidió menos movimiento.
 
 "Pasarela de ejemplo", con sus claves y direcciones, es inventada. La comisión del ejemplo es de 4 %.
@@ -67,11 +69,13 @@ El módulo necesita Tienda web y viene en los planes de prueba y Profesional.
 - **Una pasarela real:** el catálogo solo tiene la simulada, que no cobra de verdad. Hay que elegir con cuál empezar.
 - **Cerrar un cobro en revisión:** nada lo saca de ese estado. No se puede aceptar ni devolver, el pedido sigue esperando el pago y la cuenta ya no se puede eliminar. Por eso el prototipo solo lo explica. Además, vencido el plazo, cada revisión automática vuelve a anotar el mismo aviso en el historial del pedido.
 
+- **Descargar los cobros:** el backend no genera este archivo.
+
 ## En la tienda web
 
 La bolsa del cliente y los pedidos que esperan pago o ya están pagados están en [Tienda web](../13-tienda-web/DISENO.md). Los pedidos 119 a 127 son los mismos en los dos, y cada cobro de hoy lleva a su pedido.
 
-## Sin diseñar
+## Fuera de alcance
 
-- Descargar los cobros y elegir fechas libres. Hoy se ve hoy, 7 días o este mes.
-- El catálogo de pasarelas, que maneja el equipo de ServiApp Plus.
+- **El catálogo de pasarelas:** lo maneja el equipo de ServiApp Plus. Está en [Gestión de empresas](../02-gestion-de-empresas/DISENO.md).
+- **Comisión de ServiApp Plus por cobro, suscripciones y cobro con tarjeta en el mostrador:** la propuesta original los dejó fuera.
