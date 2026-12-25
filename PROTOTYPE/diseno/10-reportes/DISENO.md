@@ -14,7 +14,8 @@ La ganancia se ve como un billete de S/ 100 cortado en dos: la parte que paga la
 | Ganancia | Ver cuánto queda de cada S/ 100 y qué producto o categoría deja más |
 | Sedes | Comparar ventas, ganancia, venta promedio, mercadería, diferencias de caja y traslados |
 | Tus reportes | Buscar y abrir los reportes que armó la empresa. Quien administra y la encargada de sede también abren el [resumen del mes del personal](../09-personal-y-planilla/index.html) |
-| Reporte | Ver el gráfico y la tabla con totales, cambiar las fechas y descargar |
+| Reporte | Ver el gráfico y la tabla con totales, y cambiar las fechas |
+| Descargar | Elegir Excel, CSV o PDF viendo cómo queda cada uno. El PDF se recorre hoja por hoja y se puede acercar |
 | Armar un reporte | Elegir los datos, juntar filas, y poner columnas, cálculos, filtros, orden y gráfico, viendo cómo queda |
 
 En celular, el menú de abajo cambia a estas pantallas, y "Diseño" y "Cómo queda" se ven por separado.
@@ -57,14 +58,24 @@ El menú Reportes aparece si la persona puede abrir al menos una. Los planes de 
 - Un cálculo usa las columnas con números del reporte. Dividir entre cero deja la celda vacía.
 - El gráfico necesita filas juntas y dibuja hasta 50 grupos. La torta muestra cinco y suma el resto en "Otros".
 - Dos reportes no pueden llamarse igual, aunque cambien las mayúsculas.
+- La descripción es opcional, de hasta 500 letras, y se escribe debajo del nombre. Sin ella se ve la de los datos que usa.
+- El PDF lleva el nombre, los filtros con sus fechas y cuándo se generó. Va vertical hasta 6 columnas y horizontal con más. El encabezado se repite en cada hoja y lo que no entra se corta con "…".
+- El archivo se llama como el reporte, con la fecha de hoy.
+- Con más de 5,000 grupos el reporte no se muestra. Con más de 50,000 filas se ve en pantalla, pero no se descarga en ningún formato. El aviso dice cuántos salen, cuántos caben y qué cambiar.
+- A los 30 segundos el cálculo se detiene. Antes, la pantalla avisa que está tardando y deja salir. Los avisos salen también mientras se arma el reporte.
 - Un mes en curso se compara con los mismos días del mes anterior.
 - La ganancia usa el costo que tenía el producto el día de la venta.
 - Sin animación, si la persona pidió menos movimiento.
 
 ## Falta en el backend
 
-Nada para estas pantallas. El total por hora, por día, medio de pago y canal, la ganancia y la comparación de sedes ya existen. El período anterior se obtiene con una segunda consulta.
+- **Fechas del PDF:** hoy salen como 2026-12-24. El diseño usa 24/12/2026.
+- **Textos del PDF:** los filtros dicen "mes actual" y un grupo sin dato dice "(vacío)". El diseño usa las palabras de la pantalla: "este mes" y "sin dato".
 
-## Sin diseñar
+Lo demás ya existe. El total por hora, por día, medio de pago y canal, la ganancia y la comparación de sedes ya existen. El período anterior se obtiene con una segunda consulta.
 
-La hoja del PDF, los avisos de reporte demasiado grande o que tarda demasiado, y escribir la descripción de un reporte propio. El prototipo descarga solo el CSV; Excel y PDF aparecen como opción. El envío programado y los reportes privados quedaron fuera del alcance desde la propuesta original.
+## Fuera de alcance
+
+El envío programado y los reportes privados, desde la propuesta original. Tampoco se indica en el PDF que el reporte se limita a las sedes de la persona.
+
+El prototipo descarga solo el CSV. De Excel y PDF muestra cómo quedan. En el control "Prototipo", "Al pedirlo" enseña los avisos de tamaño y demora; ahí los 30 segundos pasan en 4.
