@@ -16,7 +16,7 @@ Las dos caras comparten los datos: un pedido hecho como cliente aparece en la ba
 |---|---|
 | Pedidos | Ver tres repisas, por confirmar, preparando y listos, quiénes están pagando en línea, y buscar los terminados |
 | Un pedido | Confirmarlo, ajustarlo, marcar lo que ya está en la bolsa, entregarlo y cobrarlo, o cancelarlo |
-| Vitrina | Encender lo que se muestra, producto por producto o por categoría, describirlo, ponerlo en portada y elegir qué tallas y colores se ven |
+| Vitrina | Encender lo que se muestra, producto por producto o por categoría, describirlo, escribir sus medidas, ponerlo en portada y elegir qué tallas y colores se ven |
 | Entregas | Habilitar el recojo por sede y las zonas de envío con su costo y mínimo |
 | Tienda | Abrirla o cerrarla, y cambiar sus datos, canales, medios de pago, aspecto, stock y límites, viendo cómo queda |
 
@@ -30,7 +30,8 @@ Una tienda recién creada muestra qué falta para abrirla.
 | Producto | Ver el precio, la oferta y si quedan pocos |
 | Producto con oferta por poco tiempo | Ver en un reloj cuánto falta para que termine, o las unidades que quedan a ese precio, con las de su bolsa atenuadas |
 | Producto con tallas y colores | Elegir el color y la talla en una prenda colgada del puesto, que se tiñe y cambia de tamaño |
-| Tu bolsa | Cambiar cantidades, elegir la entrega, dejar los datos, usar un cupón, y pagar en línea o pedir |
+| Guía de medidas | Ver el producto entre dos reglas que crecen con cada talla, y escribir cuánto mide una prenda propia para saber qué talla le queda |
+| Tu bolsa | Cambiar cantidades, cambiar la talla o el color de lo que ya puso, elegir la entrega, dejar los datos, usar un cupón, y pagar en línea o pedir |
 | Pagar | La página de la pasarela, con botones para probar otros finales |
 | Página de una campaña | Llegar desde el enlace compartido, ver hasta cuándo dura, sus ofertas y sus productos, y ponerlos en la bolsa |
 | Mi pedido | Ver en qué va, cancelarlo si aún no se confirma, o encontrarlo con su número y código |
@@ -89,6 +90,9 @@ Una tienda recién creada muestra qué falta para abrirla.
 - Una talla agotada se ve tachada, pero se puede tocar: dice que se agotó y, si la hay en otro color, lo ofrece.
 - Cada talla y color es una línea aparte en la bolsa y en el pedido, para que quien prepara no se confunda.
 - Al menos una variante queda a la vista. Para quitarlas todas se apaga el modelo, y al volver a encenderlo recuerda las que se habían ocultado.
+- La guía tiene hasta cuatro medidas en centímetros. Cada medida se llena para todas las tallas o para ninguna. Sin medidas, el enlace no aparece.
+- La talla sugerida es la primera cuya primera medida iguala o pasa la que escribió el cliente. No se guarda lo que escribe.
+- Al cambiar una talla en la bolsa se conserva la cantidad, hasta lo que haya. Si esa talla ya estaba, se juntan en una línea.
 - Tocar una oferta de la campaña muestra solo sus productos. Tocarla otra vez los muestra todos.
 - Mientras dura una campaña, su lona sale en la portada, encima del anuncio.
 - Las ofertas con hora de fin o con unidades limitadas salen primero en la portada, en "Por poco tiempo". Al buscar o elegir una categoría, esa parte se esconde.
@@ -107,6 +111,7 @@ Una tienda recién creada muestra qué falta para abrirla.
 - **Qué ofrece cada promoción de la campaña:** el servidor entrega el nombre, el tipo y la fecha final, pero no el descuento ni sus productos. Sin eso no se pueden dibujar los carteles.
 - **El máximo por compra de una oferta:** el servidor lo aplica, pero no se lo dice al cliente antes de llenar la bolsa.
 - **Seguir solo si el total baja:** el servidor también rechaza el pedido cuando el total baja. La página tendría que enviarlo otra vez con el total nuevo.
+- **La guía de medidas:** no existe en el servidor. Hay que guardar las medidas por modelo y talla, y entregarlas con el producto.
 - **La campaña en la portada:** un anuncio solo lleva a una categoría o a un modelo, y la tienda no informa qué campañas están en curso.
 - **El total por cada canal:** hay que confirmar que la bolsa puede calcular los dos antes de pedir.
 
@@ -116,7 +121,7 @@ Los cobros, las devoluciones y la conexión de la pasarela están en [Pagos en l
 
 ## Sin diseñar
 
-- Los modelos con un tercer atributo, una guía de medidas y cambiar la talla desde la bolsa.
+- Los modelos con un tercer atributo.
 - Los anuncios que llevan a un modelo.
 - Anunciar una oferta con horario antes de que empiece.
 - Las ofertas por poco tiempo en productos con tallas y colores.
