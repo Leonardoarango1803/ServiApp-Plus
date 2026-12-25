@@ -11,7 +11,7 @@ Referencias para el diseño del frontend, separadas por plataforma y módulo. Ca
 
 - [Inicio y menú](diseno/01-inicio-y-menu/DISENO.md): carga con la marca de la empresa, tema y tarjetas configurables, en escritorio y celular.
 - [Gestión de empresas](diseno/02-gestion-de-empresas/DISENO.md): sitio interno para empresas, planes, pagos y marca, en escritorio y celular.
-- [Inicio de sesión y recuperación](diseno/03-inicio-de-sesion/DISENO.md): ingreso, elección de empresa, recuperación de contraseña y código, en escritorio y celular.
+- [Inicio de sesión y recuperación](diseno/03-inicio-de-sesion/DISENO.md): ingreso, elección de empresa, recuperación de contraseña, código e invitaciones, en escritorio y celular.
 - [Ventas y caja](diseno/04-ventas-y-caja/DISENO.md): venta, cobro, devoluciones, cuentas por cobrar, caja y cierre, en escritorio y celular.
 - [Productos y almacén](diseno/05-productos-y-almacen/DISENO.md): catálogo, precios, plano del almacén, stock y traslados, en escritorio y celular.
 - [Compras](diseno/06-compras/DISENO.md): lista de faltantes, pedidos, recepción, compras y proveedores, en escritorio y celular.

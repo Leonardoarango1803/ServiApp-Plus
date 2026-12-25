@@ -1,10 +1,12 @@
-# Inicio de sesión y recuperación
+# Inicio de sesión, recuperación e invitaciones
 
-Prototipo navegable: abrir [index.html](index.html) en el navegador. Cualquier correo y contraseña sirven. El botón "Prototipo" no es parte del producto: elige qué pasa al entrar o recuperar, pide el código y cambia la hora. Los botones con borde punteado tampoco son del producto.
+Prototipo navegable: abrir [index.html](index.html) en el navegador. Cualquier correo y contraseña sirven. El botón "Prototipo" no es parte del producto: elige qué pasa al entrar o recuperar, pide el código, cambia la hora y abre una invitación. Los botones con borde punteado tampoco son del producto.
 
 ## Idea
 
 El paisaje de la calle ocupa toda la pantalla y el formulario va en una hoja líquida. Al tocar "Olvidé mi contraseña", la hoja fluye al otro lado sin cambiar de página. En celular sube, cubre la pantalla y vuelve a bajar. Los locales se abren a medida que la persona avanza, y al entrar se abren los seis.
+
+En una invitación, del cielo cuelga el fotocheck que la persona tiene en blanco en [Ajustes](../12-ajustes/DISENO.md). Al aceptar gira y sale impreso con su color, y se abren los seis locales.
 
 | Decisión | Referencia |
 |---|---|
@@ -24,13 +26,19 @@ El paisaje de la calle ocupa toda la pantalla y el formulario va en una hoja lí
 | Contraseña olvidada | Correo, aviso de envío, enlace, contraseña nueva y vuelta a iniciar sesión |
 | Enlace de primer acceso | Crea su contraseña y luego inicia sesión |
 | Enlace vencido o usado | Aviso y botón para pedir otro |
+| Invitación, sin cuenta | Abre el correo, ve a qué empresa y con qué rol entra, crea su contraseña, acepta e inicia sesión |
+| Invitación, con cuenta | Solo acepta y sigue usando su contraseña. Al entrar, la empresa nueva dice "Acabas de unirte" |
+| Invitación vencida, usada o cancelada | Aviso para pedir otra a quien la invitó |
 
 ## Reglas
 
 - El mensaje de error es igual si falla el correo, la contraseña o la cuenta está bloqueada. Al recuperar tampoco se dice si el correo tiene cuenta.
 - Después de cinco fallos, el mensaje sugiere esperar 15 minutos o crear otra contraseña. Los cuenta la pantalla, así que no revela si la cuenta existe.
 - El enlace se puede volver a pedir cada 60 segundos. El máximo de 3 por hora lo aplica el servidor.
-- Crear una contraseña desde un enlace no abre sesión. Con la clave temporal sí.
+- Crear una contraseña desde un enlace no abre sesión. Con la clave temporal sí. Aceptar una invitación tampoco la abre.
+- La invitación vence a las 72 horas y sirve una vez. Si venció, se usó, la cancelaron o no existe, el aviso es el mismo.
+- El correo de la invitación no se puede cambiar.
+- Mientras no acepta, se usa el nombre que escribió quien invitó. Después, el de su cuenta.
 - Al abrir un enlace, la página debe quitar el token de la dirección del navegador.
 - La marca es siempre ServiApp Plus: antes de entrar no se sabe a qué empresa pertenece la persona.
 - Sin animación, si la persona pidió menos movimiento.
@@ -41,4 +49,6 @@ El paisaje de la calle ocupa toda la pantalla y el formulario va en una hoja lí
 - **Backend de contraseñas:** la clave temporal, el primer acceso y la recuperación están aprobados y sin programar (`openspec/changes/clave-temporal/` y `openspec/changes/recuperar-contrasena/`).
 - **Logo en la lista de empresas:** al iniciar sesión, el backend solo devuelve la razón social y el estado. Falta agregar el nombre comercial y el logo.
 - **Operador que también tiene una empresa:** falta decidir si elige entre Gestión y su empresa al entrar.
-- **Sin diseñar:** aceptar una invitación y registrar una empresa desde la web.
+- **Ver la invitación antes de aceptarla:** el servidor solo tiene la ruta para aceptar. Falta una que, con el enlace, diga la empresa, el nombre, el correo, el rol, la sede y si hace falta contraseña. Sin ella la página no puede mostrar nada de esto.
+- **Fecha del correo de invitación:** hoy sale en hora UTC, cinco horas adelantada para Lima. El diseño usa la hora local con el día escrito.
+- **Sin diseñar:** registrar una empresa desde la web.

@@ -78,5 +78,4 @@ Proteger a la última persona administradora, borrar un rol, elegirlo sin poder 
 ## Sin diseñar
 
 - Quién configura el inicio de cada rol, que sigue por definir en [Inicio y menú](../01-inicio-y-menu/DISENO.md).
-- La página donde la persona invitada crea su contraseña.
 - El historial de cambios de una sola regla.
