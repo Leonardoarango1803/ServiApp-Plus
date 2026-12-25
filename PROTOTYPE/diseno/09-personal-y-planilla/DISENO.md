@@ -33,6 +33,10 @@ Asistencia y turnos:
 - Con dos días seguidos sin venir sale un aviso, hasta anotar qué pasó.
 - Un día que ya está en un pago hecho no se cambia sin anular ese pago.
 - Dos turnos de una persona no se pueden cruzar. Un turno puede pasar la medianoche.
+- "Copiar semana" repite el horario de una semana en una, dos, tres o cuatro semanas seguidas, para todos o para algunos. Antes de copiar se ve cuántos turnos son, quién tiene permiso y si hay un feriado.
+- Una semana sin horario ofrece copiar la última que lo tiene.
+- Al copiar, los días que ya tienen turno se quedan como están, salvo que se elija cambiarlos. Nunca se tocan los días pasados, los ya marcados ni los permisos. Un turno que tenía alguien antes de su permiso sí se copia.
+- La copia se puede deshacer. Lo que se cambió o se marcó después se queda.
 
 Pagos:
 
@@ -109,4 +113,6 @@ Falta en el backend: los pedidos y sus respuestas, y marcar una falta justificad
 
 **Vista del cajero:** en el control "Prototipo" se elige el rol. El cajero ve solo la asistencia de su sede y marca los días. No ve turnos, pagos, equipo ni cuánto gana cada persona. En la libreta sí ve lo que cada uno tiene por descontar y el día en que cobró. Un día que ya está en un pago no lo puede cambiar: se lo pide a la administradora. En el backend falta separar ese permiso: `PERSONAL:VER`, que hace falta para ver la libreta, también permite consultar las condiciones de pago de cada empleado. Lo mismo pasa con las dos encargadas.
 
-Sin diseñar: avisar la respuesta por WhatsApp, copiar el horario de una semana a otra, planilla oficial y reportes de personal. Las personas y los montos son de ejemplo.
+Falta en el backend: copiar una semana de turnos y la lista de feriados. En el prototipo los feriados son de ejemplo.
+
+Sin diseñar: avisar la respuesta por WhatsApp, planilla oficial y reportes de personal. Las personas y los montos son de ejemplo.
