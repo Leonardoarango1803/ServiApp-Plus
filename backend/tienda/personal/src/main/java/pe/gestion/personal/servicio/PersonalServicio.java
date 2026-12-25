@@ -13,7 +13,9 @@ import org.springframework.stereotype.Service;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import org.springframework.transaction.annotation.Transactional;
 
+import pe.gestion.auth.AdministradoresApi;
 import pe.gestion.auth.CuentasApi;
+import pe.gestion.auth.RolesApi;
 import pe.gestion.compartido.api.AccesoModulo;
 import pe.gestion.compartido.api.ListasValores;
 import pe.gestion.compartido.api.SedeConsulta;
@@ -67,12 +69,15 @@ public class PersonalServicio implements VerificadorUsoLista {
     private final ListasValores listas;
     private final SedeConsulta sedes;
     private final CuentasApi cuentas;
+    private final AdministradoresApi administradores;
+    private final RolesApi roles;
     private final CargosServicio cargos;
     private final CondicionesPagoServicio condiciones;
     private final AccesoModulo acceso;
 
     PersonalServicio(PuestoRepositorio puestos, RemuneracionRepositorio remuneraciones, EmpleadoRepositorio empleados,
                      HorarioRepositorio horarios, ListasValores listas, SedeConsulta sedes, CuentasApi cuentas,
+                     AdministradoresApi administradores, RolesApi roles,
                      CargosServicio cargos, CondicionesPagoServicio condiciones, AccesoModulo acceso) {
         this.cargos = cargos;
         this.condiciones = condiciones;
@@ -84,6 +89,8 @@ public class PersonalServicio implements VerificadorUsoLista {
         this.listas = listas;
         this.sedes = sedes;
         this.cuentas = cuentas;
+        this.administradores = administradores;
+        this.roles = roles;
     }
 
     // ---------- Puestos ----------
@@ -275,7 +282,7 @@ public class PersonalServicio implements VerificadorUsoLista {
         }
     }
 
-    /** Cesa al empleado: conserva su historial, retira su programación futura y desactiva su acceso a la empresa. */
+    /** Cesa al empleado: conserva su historial, retira su programación futura y le quita el acceso a la empresa. */
     @Transactional
     public EmpleadoVista cesar(UUID id, LocalDate fecha, String motivo) {
         Empleado e = empleado(id);
@@ -289,10 +296,16 @@ public class PersonalServicio implements VerificadorUsoLista {
         if (f.isBefore(e.getFechaIngreso())) {
             throw ErrorNegocio.validacion("fecha", "La fecha de cese no puede ser anterior al ingreso");
         }
+        if (e.getUsuarioId() != null) {
+            administradores.exigirOtraAdministradora(e.getUsuarioId());
+        }
         e.cesar(f, motivo);
         horarios.eliminarPosteriores(e.getId(), f);
         if (e.getUsuarioId() != null) {
-            cuentas.desactivarMembresia(e.getUsuarioId(), ContextoEmpresa.requerida());
+            // Sin membresía tampoco conserva sus roles.
+            if (cuentas.quitarAcceso(e.getUsuarioId(), ContextoEmpresa.requerida())) {
+                roles.asignarRoles(e.getUsuarioId(), Set.of());
+            }
         }
         // Los cargos pendientes se informan para su liquidación; no impiden el cese.
         var adelantos = cargos.adelantos(e.getId()).totalPendiente();

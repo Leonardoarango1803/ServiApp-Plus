@@ -22,6 +22,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 import pe.gestion.auth.servicio.UsuariosEmpresaServicio;
 import pe.gestion.auth.servicio.UsuariosEmpresaServicio.UsuarioEmpresa;
@@ -37,9 +38,9 @@ class UsuariosEmpresaController {
 
     /** {@code claveTemporal} se acepta por compatibilidad y se ignora: quien invita no fija la clave de nadie. */
     record Invitacion(@NotBlank @Email String correo, @NotBlank String nombre, String claveTemporal,
-                      @NotNull Set<UUID> roles) {}
+                      @NotEmpty Set<@NotNull UUID> roles) {}
     record Estado(@NotNull Boolean activo) {}
-    record Roles(@NotNull Set<UUID> roles) {}
+    record Roles(@NotEmpty Set<@NotNull UUID> roles) {}
 
     private final UsuariosEmpresaServicio servicio;
 

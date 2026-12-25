@@ -48,9 +48,10 @@ class LimitesConcurrentesTest extends PruebaBackoffice {
     @Test
     void invitacionesEnParaleloConUnLugarLibre() throws Exception {
         EmpresaPrueba e = empresaConPlan(planPropio(new BigDecimal("50"), null, Map.of("USUARIOS", 3)));
+        Set<String> roles = rolMinimo(e.token());
         // El administrador y un usuario que aceptó: queda un lugar.
         Respuesta segundo = invitarYAceptar(e.token(), Map.of("correo", correoNuevo("activo"), "nombre", "Activo",
-                "roles", Set.of()));
+                "roles", roles));
         assertThat(segundo.estado()).as(segundo.cuerpo().toString()).isEqualTo(201);
         assertThat(ocupados(e)).isEqualTo(2);
 
@@ -58,7 +59,7 @@ class LimitesConcurrentesTest extends PruebaBackoffice {
         for (int i = 1; i <= 4; i++) {
             String correo = correoNuevo("paralelo" + i);
             tareas.add(() -> post_("/api/v1/usuarios", e.token(), Map.of("correo", correo, "nombre", "Invitado",
-                    "roles", Set.of())));
+                    "roles", roles)));
         }
         List<Respuesta> respuestas = enParalelo(tareas);
 

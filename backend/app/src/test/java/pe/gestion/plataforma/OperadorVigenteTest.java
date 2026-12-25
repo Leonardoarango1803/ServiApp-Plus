@@ -53,7 +53,7 @@ class OperadorVigenteTest extends PruebaBackoffice {
         EmpresaPrueba e = nuevaEmpresa();
         String correo = "verificada" + e.ruc() + "@empresa.test";
         invitarYAceptar(e.token(), Map.of("correo", correo, "nombre", "Usuaria verificada",
-                "roles", java.util.Set.of()));
+                "roles", rolMinimo(e.token())));
         String renovacion = login(correo, CLAVE).texto("tokenRenovacion");
 
         Respuesta r = post_("/api/v1/plataforma/operadores", tokenOperador(), Map.of("correo", correo,

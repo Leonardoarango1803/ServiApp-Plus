@@ -9,10 +9,13 @@ import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import pe.gestion.auth.EmpresaDirectorio;
 import pe.gestion.auth.EmpresaDirectorio.EmpresaResumen;
@@ -28,7 +31,6 @@ import pe.gestion.compartido.auditoria.RegistroAuditoria;
 import pe.gestion.compartido.contexto.ContextoEmpresa;
 import pe.gestion.compartido.error.ErrorNegocio;
 import pe.gestion.compartido.persistencia.ConfiguracionPersistencia;
-import pe.gestion.compartido.persistencia.TrasCommit;
 
 /** Inicio de sesión, selección de empresa, renovación y cierre de sesión. */
 @Service
@@ -50,11 +52,14 @@ public class AutenticacionServicio {
     private final String hashFicticio;
     private final RegistroIntentos intentos;
     private final ObjectProvider<RegistroAuditoria> auditoria;
+    private final TransactionTemplate txControl;
 
     AutenticacionServicio(UsuarioRepositorio usuarios, MembresiaRepositorio membresias, TokenRenovacionRepositorio tokens,
                           EmpresaDirectorio directorio, RolesApi roles, EmisorTokens emisor, PasswordEncoder encoder,
                           PropiedadesSeguridad.Auth propiedades, RegistroIntentos intentos,
-                          ObjectProvider<RegistroAuditoria> auditoria) {
+                          ObjectProvider<RegistroAuditoria> auditoria,
+                          @Qualifier(ConfiguracionPersistencia.TX_CONTROL) PlatformTransactionManager controlTx) {
+        this.txControl = new TransactionTemplate(controlTx);
         this.auditoria = auditoria;
         this.usuarios = usuarios;
         this.membresias = membresias;
@@ -95,33 +100,78 @@ public class AutenticacionServicio {
         return emitir(usuario, null, Set.of(), 0, UUID.randomUUID());
     }
 
-    @Transactional(transactionManager = ConfiguracionPersistencia.TX_CONTROL)
+    /**
+     * Los permisos se leen entre las dos transacciones de control y no dentro de una: la gestión de usuarios retiene
+     * una conexión de la empresa mientras pide una de control, y hacerlo aquí al revés las dejaría esperándose. Por lo
+     * mismo la auditoría se guarda con la transacción ya cerrada: tras el commit la conexión de control sigue tomada.
+     */
     public Sesion seleccionarEmpresa(UUID usuarioId, UUID empresaId) {
-        Usuario usuario = usuarios.findById(usuarioId).filter(Usuario::isActivo)
+        // La versión se lee antes que los permisos: si cambian en medio, el token sale con la versión vieja y se
+        // rechaza, nunca con permisos viejos y la versión nueva.
+        int version = txControl.execute(tx -> membresiaSeleccionable(usuarioId, empresaId).getVersion());
+        Set<String> permisos = permisosEn(usuarioId, empresaId);
+        Sesion sesion = txControl.execute(tx -> {
+            // Pudo perder el acceso mientras se leían los permisos.
+            membresiaSeleccionable(usuarioId, empresaId);
+            return emitir(usuarios.findById(usuarioId).orElseThrow(), empresaId, permisos, version,
+                    UUID.randomUUID());
+        });
+        // La sesión confirmada queda en la auditoría de la empresa (las renovaciones no se registran).
+        auditoria.ifAvailable(a -> a.sesionIniciada(empresaId, usuarioId));
+        return sesion;
+    }
+
+    private Membresia membresiaSeleccionable(UUID usuarioId, UUID empresaId) {
+        usuarios.findById(usuarioId).filter(Usuario::isActivo)
                 .orElseThrow(() -> ErrorNegocio.noAutorizado("Usuario no válido"));
         Membresia membresia = membresias.findById(new Membresia.Clave(usuarioId, empresaId))
                 .filter(Membresia::isActivo).orElse(null);
         if (membresia == null) {
             throw ErrorNegocio.accesoDenegado("EMPRESA_AJENA", "No tiene acceso a la empresa indicada");
         }
-        // La versión se lee antes que los permisos: si cambian en medio, el token sale con la versión vieja y se
-        // rechaza, nunca con permisos viejos y la versión nueva.
-        int version = membresia.getVersion();
         EmpresaResumen empresa = directorio.buscar(empresaId)
                 .orElseThrow(() -> ErrorNegocio.accesoDenegado("EMPRESA_AJENA", "No tiene acceso a la empresa indicada"));
         if (!empresa.seleccionable()) {
             throw ErrorNegocio.conflicto("La empresa no está disponible (estado " + empresa.estado() + ")")
                     .con("estadoEmpresa", empresa.estado());
         }
-        Set<String> permisos = permisosEn(usuarioId, empresaId);
-        Sesion sesion = emitir(usuario, empresaId, permisos, version, UUID.randomUUID());
-        // Al confirmarse la sesión queda en la auditoría de la empresa (las renovaciones no se registran).
-        auditoria.ifAvailable(a -> TrasCommit.ejecutar(() -> a.sesionIniciada(empresaId, usuarioId)));
-        return sesion;
+        return membresia;
     }
 
-    @Transactional(transactionManager = ConfiguracionPersistencia.TX_CONTROL, noRollbackFor = ErrorNegocio.class)
+    /** Lo que llevará el token renovado: la versión de la membresía, leída antes que los permisos. */
+    private record Acceso(int version, Set<String> permisos) {}
+
+    private record Renovacion(Sesion sesion, ErrorNegocio error) {}
+
+    /** Los permisos se leen fuera de la transacción de control (ver seleccionarEmpresa). */
     public Sesion renovar(String tokenRenovacion) {
+        Acceso acceso = accesoVigente(tokenRenovacion);
+        // Un rechazo también se confirma: puede haber revocado las sesiones de la familia.
+        Renovacion r = txControl.execute(tx -> {
+            try {
+                return new Renovacion(renovar(tokenRenovacion, acceso), null);
+            } catch (ErrorNegocio e) {
+                return new Renovacion(null, e);
+            }
+        });
+        if (r.error() != null) {
+            throw r.error();
+        }
+        return r.sesion();
+    }
+
+    /** Versión y permisos en la empresa del token; sin permisos si el token no sirve, que se rechaza después. */
+    private Acceso accesoVigente(String tokenRenovacion) {
+        Membresia m = txControl.execute(tx -> tokens.findByHash(EmisorTokens.hash(tokenRenovacion))
+                .filter(t -> !t.isUsado() && !t.isRevocado() && t.getEmpresaId() != null)
+                .filter(t -> t.getExpiraEn().isAfter(OffsetDateTime.now()))
+                .flatMap(t -> membresias.findById(new Membresia.Clave(t.getUsuarioId(), t.getEmpresaId())))
+                .filter(Membresia::isActivo).orElse(null));
+        return m == null ? new Acceso(0, Set.of())
+                : new Acceso(m.getVersion(), permisosEn(m.getUsuarioId(), m.getEmpresaId()));
+    }
+
+    private Sesion renovar(String tokenRenovacion, Acceso acceso) {
         TokenRenovacion actual = tokens.findByHash(EmisorTokens.hash(tokenRenovacion))
                 .orElseThrow(() -> ErrorNegocio.noAutorizado("Token de renovación inválido"));
         if (actual.isUsado() || actual.isRevocado()) {
@@ -142,10 +192,7 @@ public class AutenticacionServicio {
             tokens.revocarFamilia(actual.getFamilia());
             throw ErrorNegocio.noAutorizado("La sesión ya no es válida");
         }
-        // Versión antes que permisos (ver seleccionarEmpresa).
-        int version = membresia == null ? 0 : membresia.getVersion();
-        Set<String> permisos = empresaId == null ? Set.of() : permisosEn(usuario.getId(), empresaId);
-        return emitir(usuario, empresaId, permisos, version, actual.getFamilia());
+        return emitir(usuario, empresaId, acceso.permisos(), acceso.version(), actual.getFamilia());
     }
 
     @Transactional(transactionManager = ConfiguracionPersistencia.TX_CONTROL)

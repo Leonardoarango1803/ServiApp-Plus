@@ -26,7 +26,17 @@ Una empresa que tiene una persona administradora activa MUST conservar al menos 
 - **THEN** solo una operación se guarda, la otra es rechazada y la empresa conserva una administradora activa
 
 ### Requirement: Asignación del rol Administrador
-Solo una persona administradora activa SHALL poder invitar con el rol Administrador, darlo, quitarlo o desactivar a quien lo tiene. Cualquier otra persona, aunque tenga CONFIGURACION:USUARIOS, MUST recibir 403 `SOLO_ADMINISTRADOR` sin que nada cambie.
+Solo una persona administradora activa SHALL poder invitar con el rol Administrador, darlo, quitarlo, o desactivar o reactivar a quien lo tiene. Cualquier otra persona, aunque tenga CONFIGURACION:USUARIOS, MUST recibir 403 `SOLO_ADMINISTRADOR` sin que nada cambie.
+
+Dar un rol que incluye CONFIGURACION:ROLES, al invitar o al cambiar roles, y reactivar o reenviar la invitación a quien lo tiene, SHALL exigir también una persona administradora activa, porque quien edita roles puede ampliar el suyo. Conservar o quitar ese rol, o desactivar a quien lo tiene, no lo exige.
+
+#### Scenario: Darse un rol que edita roles
+- **WHEN** una persona con CONFIGURACION:USUARIOS que no es administradora se asigna, o usa para invitar, un rol que incluye CONFIGURACION:ROLES
+- **THEN** el sistema responde 403 `SOLO_ADMINISTRADOR` y nada cambia
+
+#### Scenario: Devolver el acceso a quien edita roles
+- **WHEN** esa persona reactiva a alguien que conserva un rol con CONFIGURACION:ROLES, o le reenvía su invitación
+- **THEN** el sistema responde 403 `SOLO_ADMINISTRADOR` y nada cambia
 
 #### Scenario: Asignarse el rol
 - **WHEN** una persona con CONFIGURACION:USUARIOS que no es administradora se asigna el rol Administrador
@@ -39,6 +49,10 @@ Solo una persona administradora activa SHALL poder invitar con el rol Administra
 #### Scenario: Desactivar a una administradora
 - **WHEN** esa persona desactiva a una de las dos administradoras de la empresa
 - **THEN** el sistema responde 403 `SOLO_ADMINISTRADOR` y la administradora conserva su acceso
+
+#### Scenario: Reactivar a una administradora
+- **WHEN** esa persona reactiva a una administradora que otra administradora desactivó
+- **THEN** el sistema responde 403 `SOLO_ADMINISTRADOR` y la persona sigue desactivada
 
 #### Scenario: Asignar otro rol
 - **WHEN** esa persona cambia los roles de un cajero a "Almacén"

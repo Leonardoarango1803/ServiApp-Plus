@@ -75,17 +75,13 @@ El prototipo muestra tres casos: quien administra ve todo, la encargada de perso
 
 ## Falta en el backend
 
-Proteger a la última persona administradora, borrar un rol, elegirlo sin poder editarlos y pedir al menos uno ya están propuestos en [proteger-usuarios-y-roles](../../../openspec/changes/proteger-usuarios-y-roles/proposal.md). Falta aprobarlos.
+El servidor ya protege a la última persona administradora, borra roles sin uso, deja elegirlos a quien invita y pide al menos uno ([proteger-usuarios-y-roles](../../../openspec/changes/archive/2026-12-25-proteger-usuarios-y-roles/proposal.md)). Falta:
 
-- **Proteger a la última persona administradora:** hoy nada impide quitarle el rol o el acceso, y la empresa quedaría sin nadie que administre. Es lo más importante de esta lista.
-- **Borrar un rol:** no existe. El prototipo ya lo muestra.
-- **Elegir un rol sin poder editarlos:** ver los roles pide `CONFIGURACION:ROLES`. Quien solo invita personas no puede ver la lista para elegir uno.
 - **Lista de permisos:** ninguna ruta entrega a la empresa todos los permisos que existen. Los nombres de esta pantalla están escritos en el prototipo.
 - **Cambios hechos por ServiApp Plus:** el historial de una regla entrega solo los de la empresa y sus sedes, aunque la especificación pide también los globales.
 - **Volver a la regla de la empresa:** ninguna ruta borra la regla propia de una sede. Tampoco está en el diseño.
 - **Tope de días del aviso de fechas especiales:** el servidor no tiene uno.
 - **Dar la llave de ver junto con las demás:** el servidor acepta un rol que puede vender y no puede ver las ventas. Aquí lo resuelve la pantalla.
-- **Pedir al menos un rol:** el servidor acepta dejar a una persona sin ninguno. La pantalla lo impide.
 
 ## Sin diseñar
 

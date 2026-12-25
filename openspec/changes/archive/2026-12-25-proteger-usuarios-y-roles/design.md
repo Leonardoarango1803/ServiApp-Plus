@@ -36,17 +36,25 @@ Dos personas administradoras podrían quitarse el acceso una a la otra al mismo 
 
 Al desactivar y al cesar, la membresía se confirma en la base de control mientras el bloqueo sigue tomado. Al cambiar roles, la versión de la membresía sube después de confirmar los roles, como hoy, para que ningún token nuevo lleve los permisos viejos.
 
+Quien gestiona usuarios retiene así una conexión de la empresa mientras pide una de control. Por eso elegir empresa y renovar la sesión leen los permisos fuera de su transacción de control: pedirlas en el orden contrario permitiría que varias solicitudes a la vez se esperaran entre sí y agotaran las conexiones de control, que comparten todas las empresas. La auditoría del ingreso se guarda después de soltar la conexión de control, por el mismo motivo.
+
+Cancelar una invitación y cambiar roles leen la membresía con el bloqueo ya tomado: si no, una solicitud simultánea podría cambiarla en medio.
+
 Descartado: un bloqueo en la base de control. Al cambiar roles se soltaría antes de confirmar en la base de la empresa.
 
 ### D4. Solo una persona administradora da o quita el rol Administrador
 
-Se comprueba al invitar, al cambiar roles y al desactivar: si la operación agrega o quita ese rol, o desactiva a quien lo tiene, quien la hace debe tenerlo. Si no, responde 403 `SOLO_ADMINISTRADOR` y nada cambia. Se lee de la base, no del token.
+Se comprueba al invitar, al reenviar o cancelar una invitación, al cambiar roles, al desactivar y al reactivar: si la operación agrega o quita ese rol, o desactiva o reactiva a quien lo tiene, quien la hace debe ser una persona administradora activa. Reactivar cuenta porque devuelve todo el poder del rol, contra la decisión de quien la desactivó. Si no, responde 403 `SOLO_ADMINISTRADOR` y nada cambia. Se lee de la base, no del token.
+
+La misma exigencia vale para dar un rol que incluye `CONFIGURACION:ROLES`: quien lo recibe puede sumarle cualquier permiso, así que equivale casi a ser administradora. También para reactivar o reenviar la invitación a quien lo conserva, que es devolvérselo. Quien ya lo tiene lo conserva al cambiar sus otros roles.
 
 El cese queda fuera de esta regla. Es un acto laboral con su propio permiso, y no da poder a nadie.
 
 Al invitar, la comprobación va antes de crear la cuenta y de enviar el correo.
 
 Descartado: impedir que se asigne cualquier permiso que uno no tiene. Es más completo, pero impediría que quien gestiona usuarios asigne el rol Cajero sin poder vender.
+
+Si la persona cesada aún no aceptó su invitación, el cese la cancela y le quita los roles. Desactivar la membresía no bastaba: el enlace seguía sirviendo y, al aceptarlo, quedaba activa.
 
 ### D5. Un rol en uso no se borra
 

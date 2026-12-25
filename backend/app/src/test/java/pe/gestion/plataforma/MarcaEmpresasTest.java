@@ -57,7 +57,7 @@ class MarcaEmpresasTest extends PruebaBackoffice {
 
         String correo = "cajero" + e.ruc() + "@empresa.test";
         assertThat(invitarYAceptar(e.token(), Map.of("correo", correo, "nombre", "Cajero", "claveTemporal", CLAVE,
-                "roles", Set.of())).estado()).isEqualTo(201);
+                "roles", rolMinimo(e.token()))).estado()).isEqualTo(201);
         String cajero = tokenEmpresa(correo, CLAVE, e.id());
         exigirMarca(cajero, "Mercado Don Julio", true, huella, false);
         MockHttpServletResponse logo = descargarLogo(LOGO, cajero);

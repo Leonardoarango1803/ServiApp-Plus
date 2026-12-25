@@ -315,6 +315,24 @@ public class CuentasApi {
         estadoMembresias.invalidarTrasCommit(usuarioId, empresaId);
     }
 
+    /**
+     * Quita el acceso de quien deja la empresa. Si aún no aceptó su invitación, la cancela: desactivarla no cerraría el
+     * enlace, y al aceptarlo quedaría activo. Devuelve si ya no pertenece a la empresa y hay que quitarle los roles; también
+     * si la invitación se canceló antes, en un intento que falló a medias.
+     */
+    @TransaccionControl
+    public boolean quitarAcceso(UUID usuarioId, UUID empresaId) {
+        if (pendiente(usuarioId, empresaId)) {
+            cancelarInvitacion(usuarioId, empresaId);
+            return true;
+        }
+        if (membresia(usuarioId, empresaId).isEmpty()) {
+            return true;
+        }
+        desactivarMembresia(usuarioId, empresaId);
+        return false;
+    }
+
     /** Sube la versión de la membresía tras un cambio de permisos: los tokens vigentes deben renovarse. */
     @TransaccionControl
     public void subirVersion(UUID usuarioId, UUID empresaId) {
@@ -338,6 +356,18 @@ public class CuentasApi {
 
     /** Usuarios con membresía en la empresa (activa o no), con su estado en ella. */
     public record Miembro(UUID id, String correo, String nombre, boolean activo) {}
+
+    /** Usuarios con membresía activa en la empresa; las invitaciones pendientes no cuentan. */
+    @TransaccionControl(readOnly = true)
+    public List<UUID> usuariosActivos(UUID empresaId) {
+        return membresias.usuariosActivos(empresaId);
+    }
+
+    /** Cuenta que ya tiene ese correo, si existe. */
+    @TransaccionControl(readOnly = true)
+    public Optional<UUID> usuarioConCorreo(String correo) {
+        return usuarios.buscarPorCorreo(correo).map(Usuario::getId);
+    }
 
     @TransaccionControl(readOnly = true)
     public List<Miembro> miembros(UUID empresaId) {

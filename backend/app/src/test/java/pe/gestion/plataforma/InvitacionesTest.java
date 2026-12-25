@@ -22,7 +22,7 @@ class InvitacionesTest extends PruebaBackoffice {
 
     private Respuesta invitar(EmpresaPrueba e, String correo, Map<String, Object> extra) {
         Map<String, Object> cuerpo = new java.util.HashMap<>(Map.of("correo", correo, "nombre", "Invitado",
-                "roles", Set.of()));
+                "roles", rolMinimo(e.token())));
         cuerpo.putAll(extra);
         return post_("/api/v1/usuarios", e.token(), cuerpo);
     }
@@ -79,7 +79,8 @@ class InvitacionesTest extends PruebaBackoffice {
         EmpresaPrueba a = nuevaEmpresa();
         EmpresaPrueba b = nuevaEmpresa();
         String correo = correoNuevo("compartido");
-        invitarYAceptar(a.token(), Map.of("correo", correo, "nombre", "Compartido", "roles", Set.of()));
+        invitarYAceptar(a.token(), Map.of("correo", correo, "nombre", "Compartido",
+                "roles", rolMinimo(a.token())));
 
         Respuesta r = invitar(b, correo, Map.of());
         assertThat(r.estado()).as(r.cuerpo().toString()).isEqualTo(201);
@@ -99,7 +100,8 @@ class InvitacionesTest extends PruebaBackoffice {
         EmpresaPrueba a = nuevaEmpresa();
         EmpresaPrueba b = nuevaEmpresa();
         String correo = correoNuevo("anamaria");
-        invitarYAceptar(a.token(), Map.of("correo", correo, "nombre", "Ana María Torres", "roles", Set.of()));
+        invitarYAceptar(a.token(), Map.of("correo", correo, "nombre", "Ana María Torres",
+                "roles", rolMinimo(a.token())));
 
         Respuesta r = invitar(b, correo, Map.of("nombre", "Ana"));
         assertThat(r.estado()).as(r.cuerpo().toString()).isEqualTo(201);
@@ -162,7 +164,8 @@ class InvitacionesTest extends PruebaBackoffice {
     void pendientesCuentanParaElLimiteDelPlan() {
         String plan = planPropio(new BigDecimal("50"), null, Map.of("USUARIOS", 3));
         EmpresaPrueba e = empresaConPlan(plan);
-        invitarYAceptar(e.token(), Map.of("correo", correoNuevo("activo"), "nombre", "Activo", "roles", Set.of()));
+        invitarYAceptar(e.token(), Map.of("correo", correoNuevo("activo"), "nombre", "Activo",
+                "roles", rolMinimo(e.token())));
         assertThat(invitar(e, correoNuevo("pendiente"), Map.of()).estado()).isEqualTo(201);
         Respuesta excedido = invitar(e, correoNuevo("excedido"), Map.of());
         assertThat(excedido.estado()).as(excedido.cuerpo().toString()).isIn(409, 422);

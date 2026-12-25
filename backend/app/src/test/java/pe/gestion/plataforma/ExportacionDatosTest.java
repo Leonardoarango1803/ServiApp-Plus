@@ -64,7 +64,7 @@ class ExportacionDatosTest extends PruebaBackoffice {
         archivos.guardar(e.id(), "productos", "png", new byte[] {1, 2, 3});
         archivos.guardar(e.id(), "logos", "png", new byte[] {4});
         assertThat(invitarYAceptar(e.token(), Map.of("correo", "cajero" + e.ruc() + "@empresa.test",
-                "nombre", "Cajero", "claveTemporal", CLAVE, "roles", Set.of())).estado()).isEqualTo(201);
+                "nombre", "Cajero", "claveTemporal", CLAVE, "roles", rolMinimo(e.token()))).estado()).isEqualTo(201);
         sql(CONTROL, "UPDATE auth.usuario SET nombre = '+Cajero' WHERE correo = 'cajero" + e.ruc() + "@empresa.test'");
 
         Respuesta pedido = post_(URL, e.token(), null);
@@ -141,7 +141,7 @@ class ExportacionDatosTest extends PruebaBackoffice {
         EmpresaPrueba e = nuevaEmpresa();
         String correo = "sinpermiso" + e.ruc() + "@empresa.test";
         assertThat(invitarYAceptar(e.token(), Map.of("correo", correo, "nombre", "Sin permiso",
-                "claveTemporal", CLAVE, "roles", Set.of())).estado()).isEqualTo(201);
+                "claveTemporal", CLAVE, "roles", rolMinimo(e.token()))).estado()).isEqualTo(201);
         String token = tokenEmpresa(correo, CLAVE, e.id());
         assertThat(post_(URL, token, null).estado()).isEqualTo(403);
 

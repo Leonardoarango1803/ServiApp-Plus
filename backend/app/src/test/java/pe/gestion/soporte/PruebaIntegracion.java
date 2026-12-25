@@ -201,6 +201,17 @@ public abstract class PruebaIntegracion {
         return r;
     }
 
+    /** Un rol sin permisos, para usuarios cuyo rol no importa en la prueba: invitar exige al menos uno. */
+    protected java.util.Set<String> rolMinimo(String token) {
+        for (JsonNode rol : get_("/api/v1/roles", token).cuerpo()) {
+            if ("Sin permisos".equals(rol.path("nombre").asText())) {
+                return java.util.Set.of(rol.path("id").asText());
+            }
+        }
+        return java.util.Set.of(post_("/api/v1/roles", token, Map.of("nombre", "Sin permisos",
+                "permisos", java.util.Set.of())).texto("id"));
+    }
+
     protected String tokenOperador() {
         return login(OPERADOR, CLAVE).texto("tokenAcceso");
     }
