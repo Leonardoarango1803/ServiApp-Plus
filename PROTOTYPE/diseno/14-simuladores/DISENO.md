@@ -17,6 +17,8 @@ El título dice el resultado en una frase: "Ganarías S/ 448.18 menos".
 | Campaña | Probar juntas todas las promociones de una campaña |
 | Guardadas | Volver a una simulación, crear su promoción y comparar lo esperado con lo que pasó |
 
+Un producto con tallas y colores se elige una sola vez, entero o solo algunas de sus tallas. Si se prueba solo, el detalle va talla por talla. Junto a otros productos ocupa una fila que se abre.
+
 En una simulación que ya empezó, la balanza compara lo que esperabas con lo que ganaste.
 
 ## Contraste con lo ya decidido
@@ -33,6 +35,7 @@ En una simulación que ya empezó, la balanza compara lo que esperabas con lo qu
 | Una simulación crea una sola promoción | Después el botón desaparece |
 | Una simulación de precio o de campaña no crea promociones | No ofrece el botón |
 | Antes de empezar no se puede comparar | Dice desde qué día se podrá |
+| Una promoción de un producto con tallas alcanza también a las que se agreguen después | Al elegirlo entero vale para todas. Si se quita alguna, vale solo para las marcadas |
 | Un reporte del total del día no tiene productos | Explica que hacen falta ventas con sus productos |
 
 Las promociones, los cupones y las campañas se manejan en [Promociones](../15-promociones/DISENO.md). La ganancia por producto está en [Reportes](../10-reportes/DISENO.md), aunque la entrega este módulo.
@@ -50,6 +53,8 @@ El módulo viene en los planes de prueba y Profesional. Sin él, no aparece en e
 ## Reglas
 
 - La ganancia es la venta menos el costo de los productos. No incluye gastos fijos.
+- El aumento de ventas se aplica por igual a todas las tallas. Una talla sin ventas en esos días lo dice y no suma.
+- El empate de un producto con tallas se muestra si todas tienen el mismo precio y el mismo costo.
 - El aumento de una promoción va de −100 a 1000 %. El control llega a 200 %; más allá se escribe.
 - El cambio de precio se prueba con las ventas de los mismos días usados como base.
 - Lo esperado de una promoción en curso cuenta solo los días que ya pasaron.
@@ -59,11 +64,14 @@ El módulo viene en los planes de prueba y Profesional. Sin él, no aparece en e
 ## Falta en el backend
 
 - **Empate de varios precios a la vez:** el servidor da cuánto pueden cambiar las ventas producto por producto, no para el total. Por eso la marca del empate aparece solo al probar un producto.
+- **Probar un precio nuevo para un producto con tallas:** el servidor lo acepta en promociones, pero para un precio pide talla por talla.
+- **Resultado agrupado:** el servidor devuelve cada talla como un producto aparte, sin decir de cuál es. Hace falta para juntarlas en una fila.
 - **Empate de una campaña:** tampoco lo entrega. La pantalla no muestra la marca.
 
 ## Sin diseñar
 
 - Elegir las fechas exactas de las ventas usadas, que el servidor acepta.
-- Las promociones por horario y los modelos con tallas o colores.
+- Las promociones por horario.
+- Un precio distinto para cada talla en una misma prueba. Se prueba eligiendo solo esa talla.
 - La descarga en Excel. El prototipo descarga solo CSV.
 - Los productos sin costo registrado, que salen sin ganancia. En el ejemplo todos lo tienen.

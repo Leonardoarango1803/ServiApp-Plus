@@ -99,7 +99,7 @@ Una tienda recién creada muestra qué falta para abrirla.
 - **La campaña en la portada:** un anuncio solo lleva a una categoría o a un modelo, y la tienda no informa qué campañas están en curso.
 - **El total por cada canal:** hay que confirmar que la bolsa puede calcular los dos antes de pedir.
 
-Por definir: mostrar en la página los cupones de la campaña. Por ahora no salen, para que la tienda decida a quién se los da.
+La página no muestra los cupones de la campaña: la tienda decide a quién se los da.
 
 Los cobros, las devoluciones y la conexión de la pasarela están en [Pagos en línea](../16-pagos-en-linea/DISENO.md). Los pedidos 119 a 127 son los mismos en los dos prototipos, pero cada uno guarda sus propios cambios.
 
