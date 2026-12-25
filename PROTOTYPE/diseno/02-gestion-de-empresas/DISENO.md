@@ -16,7 +16,14 @@ El botón **Prototipo** cambia el rol y muestra la vista de celular. No es parte
 - **Primer acceso:** al registrar una empresa o sumar a alguien al equipo se elige entre enviar un enlace por correo, que nadie del equipo ve, o mostrar una clave temporal una sola vez. En ambos casos la persona crea su propia contraseña. Vence a las 72 horas.
 - **Contraseña olvidada:** un administrador puede enviar un enlace para restablecerla al correo registrado. No ve el enlace.
 - **Puesta en marcha:** cada empresa tiene un responsable. Un paso se puede omitir con motivo y retomar después.
-- **Ajustes** reúne equipo, parámetros y respaldos. Soporte solo ve respaldos y Ventas no ve la sección.
+- **Módulos aparte del plan:** la ficha separa lo que trae el plan de lo que se agregó. Si un módulo necesita otro, se agregan los dos y se avisa antes. Con fecha de fin se apaga solo ese día y sus datos se conservan. No se quita un módulo que otro necesita, y ninguno dura más que el que necesita.
+- **Al pasar a un plan que ya trae el módulo,** deja de ser aparte. Si luego baja de plan, hay que agregarlo otra vez.
+- **Módulo encendido sin contratar:** la ficha lo avisa a quien puede actuar, Administrador y Soporte.
+- **Reglas:** son las que usa una empresa hasta que pone la suya. No es una copia al registrarse: un cambio rige en el momento para todas las que no tienen la propia, y la ventana dice cuántas son. El valor de cada una se ve igual en los Ajustes de la empresa.
+- **Vencimientos de impuestos:** una fila por mes con sus fechas agrupadas por último dígito del RUC. Los meses que faltan, hasta dos después de hoy, salen también en Hoy. Se completan a mano o con un archivo CSV que se revisa entero: con una fila mal no se carga nada, y se dice qué fila y por qué.
+- **Proveedores:** pasarelas de pago y facturación electrónica. Solo se encienden o se apagan. Al apagar, la ventana dice qué empresas lo usan y que lo ya iniciado sigue hasta terminar. Los simulados avisan que solo sirven para demostraciones.
+- **Quién cambió cada parámetro** se ve en la misma ventana donde se cambia.
+- **Ajustes** reúne equipo, parámetros, reglas, vencimientos, proveedores y respaldos. Soporte solo ve respaldos y Ventas no ve la sección.
 - **Restaurar** pide motivo y escribir el RUC, y avisa que la empresa se detiene mientras dura.
 - **Dar de baja** explica el plazo para retirar los datos y se puede revertir durante ese plazo. Una empresa eliminada solo aparece en la lista, con su registro mínimo.
 
@@ -33,7 +40,10 @@ El botón **Prototipo** cambia el rol y muestra la vista de celular. No es parte
 | Generar otro acceso y enviar enlace para restablecer | Sí | No | No |
 | Ver y pedir respaldos | Sí | No | Sí |
 | Restaurar y eliminar respaldos, dar de baja y revertir | Sí | No | No |
-| Equipo y parámetros | Sí | No | No |
+| Ver los módulos de una empresa | Sí | Sí | Sí |
+| Agregar, quitar y poner fechas a módulos aparte del plan | Sí | No | No |
+| Ver el aviso de módulo encendido sin contratar | Sí | No | Sí |
+| Equipo, parámetros, reglas, vencimientos y proveedores | Sí | No | No |
 
 El acceso de soporte solo se muestra con el rol Soporte.
 
@@ -46,6 +56,27 @@ El acceso de soporte solo se muestra con el rol Soporte.
 
 - **Accesos en el backend:** todavía no existen. Las propuestas están en `openspec/changes/clave-temporal/` y `openspec/changes/recuperar-contrasena/`, aprobadas y sin programar.
 - La pantalla "Olvidé mi contraseña" está en [Inicio de sesión](../03-inicio-de-sesion/DISENO.md).
-- Los parámetros que solo sirven como valor inicial de cada empresa (caja, precios, avisos) no están en Ajustes.
-- Sin diseñar: módulos sueltos por empresa, cronograma tributario, pasarelas de pago y proveedores de facturación.
+- **¿Se cobran los módulos aparte del plan?** El sistema no les pone precio. El prototipo dice que el monto del plan no cambia. Si se cobran, hoy se registran en el pago, explicando el monto distinto.
 - Las rutas de marca dependen del cambio `marca-de-empresa` de OpenSpec.
+
+## Falta en el backend
+
+Módulos por empresa, vencimientos, pasarelas, proveedores y parámetros globales ya tienen sus rutas. Falta:
+
+- **Historial de los parámetros globales:** se guarda, pero ninguna ruta lo entrega.
+- **Cuántas empresas tienen su propia regla,** y qué empresas usan cada pasarela o proveedor, con lo que tienen en curso.
+- **Agregar juntos un módulo y los que necesita:** hoy se agregan de uno en uno.
+- **Fechas entre módulos:** el servidor deja que un módulo termine antes que otro que lo necesita.
+- **Mínimo y máximo** de la mayoría de las reglas.
+
+## Datos inventados
+
+"Pasarela de ejemplo", "Proveedor de ejemplo" y todas las fechas de vencimiento son inventados. En el catálogo real solo existen la pasarela y el proveedor simulados.
+
+## Fuera de alcance
+
+Las propuestas originales dejaron fuera:
+
+- Las pasarelas y los proveedores reales: cada uno se agrega programando su conexión, no desde esta pantalla.
+- Que ServiApp Plus cobre por las empresas y les liquide, o cobre su mensualidad en línea.
+- Enviar los comprobantes directo a SUNAT.
