@@ -8,6 +8,8 @@ La lista de faltantes es una hoja de cuaderno, como la que hoy se escribe a mano
 
 Cada pedido muestra su recorrido: enviado, comprado, recibido y pagado. Sale de tu referencia [pedido de compras](../../escritorio/compras/REFERENCIAS.md). Nadie marca esos pasos a mano: salen de las compras, la recepción y los pagos ligados al pedido.
 
+Un producto con tallas y colores se escribe en un cuadro de cuaderno, con las tallas en filas y los colores en columnas. Es el mismo cuadro para anotar lo que falta, marcar lo comprado, registrar la compra y contar lo que llegó.
+
 ## Pantallas
 
 | Pantalla | Qué se hace |
@@ -23,6 +25,12 @@ En celular, el menú de abajo cambia a estas pantallas.
 ## Reglas
 
 - Cada sede tiene una sola lista abierta. Se puede anotar un producto del catálogo o texto libre.
+- Cada casilla del cuadro es una línea ligada a esa talla y color, para que entre a su propio stock. En pantalla y en el mensaje de WhatsApp van juntas como un solo producto.
+- Al anotar, cada casilla dice cuántos hay. En la recepción dice cuántos se esperaban, salvo a quien cuenta a ciegas.
+- El costo va por talla. El primero que se escribe se copia a las demás, y se puede cambiar.
+- Una casilla con rayas no es parte de ese pedido o recepción. Si llega una talla que no se esperaba, se agrega con "Llegó algo más".
+- Si una talla vuelve a la lista y ya estaba anotada, se suma.
+- Lo que no está en el catálogo se anota como texto y puede llevar tallas y colores, pero no entra al stock hasta vincularlo.
 - Lo que está bajo el mínimo y no se ha anotado aparece como sugerencia.
 - Para cerrar un pedido hay que decidir qué pasa con cada producto que no se compró: pasa al siguiente o se desiste con motivo.
 - Si algo ya estuvo en dos pedidos, la lista lo avisa.
@@ -48,6 +56,8 @@ En celular, el menú de abajo cambia a estas pantallas.
 Falta en el backend:
 
 - **Conteo a ciegas:** la recepción oculta las cantidades esperadas, pero quien cuenta puede verlas en el pedido, porque el permiso de anotar también deja abrirlo.
+- **Mensaje agrupado:** el mensaje del pedido repite el nombre del producto en cada talla y color. El prototipo lo escribe una vez, con sus tallas debajo.
+- **Tallas repetidas en la lista:** una línea que vuelve de otro pedido queda aparte de la que ya estaba. El prototipo las suma y conserva de qué pedidos vienen.
 - **Enviar al proveedor:** quien puede anotar también puede enviar el pedido a un proveedor. Falta separar ese permiso.
 
 Ya decidido, según cómo trabaja tu tienda:
@@ -56,4 +66,4 @@ Ya decidido, según cómo trabaja tu tienda:
 - **Aprobar el conteo:** el dueño da el visto bueno. Cada sede puede apagarlo.
 - **Pagar una compra:** desde la caja, el fondo, el dinero del dueño o a crédito. Con la caja compartida de la sede, la administradora usa la que esté abierta. El flete y los pasajes también salen de la caja, como gasto del día. Si la compra o el pago se anula, el dinero vuelve.
 
-Sin diseñar: pagar una compra con varios medios a la vez, elegir qué deuda cubre un pago parcial, informe de productos desistidos y recurrentes, antigüedad de la deuda, tallas y colores en las líneas de una compra, anular un gasto de recepción, foto del cuaderno de conteo, filtros por fecha y configurar agencias, motivos y mensaje. "Abrir WhatsApp" solo muestra un aviso.
+Sin diseñar: pagar una compra con varios medios a la vez, elegir qué deuda cubre un pago parcial, informe de productos desistidos y recurrentes, antigüedad de la deuda, crear una talla o un color nuevos sin salir de la compra (hoy se hace en Productos y almacén), anular un gasto de recepción, foto del cuaderno de conteo, filtros por fecha y configurar agencias, motivos y mensaje. "Abrir WhatsApp" solo muestra un aviso.
