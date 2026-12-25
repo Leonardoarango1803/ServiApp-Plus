@@ -14,9 +14,12 @@ Vender es armar una bolsa: el estante a un lado y la venta siempre a la vista al
 | Elegir talla | Al tocar un producto con tallas y colores, elegir la variante en una tabla. Un toque la agrega a la venta |
 | En espera | Guardar la venta de un cliente que vuelve luego, atender a otro y retomarla |
 | ¿Quién compra? | Elegir a un cliente o a alguien del equipo, con su descuento de personal y la opción de cargarlo a su sueldo |
+| Leer códigos | Agregar productos con la cámara del celular o de la computadora |
+| Cajas de la sede | Agregar, renombrar o desactivar cajas |
+| Fondo guardado | Ver cuánto hay y en qué apartado, sacar dinero, pasarlo entre apartados y ver adónde fue |
 | Ventas | Ver lo vendido hoy por medio de pago, abrir una venta, devolver productos o anularla |
 | Cambiar un producto | Recibir algo vendido, entregar otra talla o uno o varios productos distintos, y cobrar o devolver la diferencia, en un solo paso |
-| Por cobrar | Ver quién debe, cuánto y desde cuándo, y registrar el cobro |
+| Por cobrar | Ver quién debe, cuánto y desde cuándo, y registrar el cobro. Abajo quedan los cobros hechos, con su recibo, y se puede anular uno |
 | Caja | Abrir, ver cuánto debe haber en el cajón y registrar ingresos, egresos y dinero guardado |
 | Cerrar caja | Contar por billetes o escribir el total, comparar, y decidir cuánto se guarda y cuánto queda |
 
@@ -49,6 +52,16 @@ En celular, la venta queda resumida en una barra y se abre a pantalla completa. 
 - Lo que vuelve con una falla queda aparte y no regresa a la venta. En ese caso se puede entregar una igual.
 - El cambio queda como una venta nueva unida a la anterior, y no cuenta como otra venta del día. Solo suma o resta la diferencia.
 - Una venta con cambios no se anula. Se puede devolver lo que queda o volver a cambiarlo.
+- Anular un cobro pide el motivo y deja la deuda de cada venta como estaba antes de ese cobro. El cobro no se borra: queda marcado como anulado. Después se ofrece registrar el correcto.
+- El efectivo de un cobro anulado sale de la misma caja donde entró. Si esa caja ya cerró, sale de la que está abierta hoy, y la pantalla lo avisa.
+- El efectivo va a la caja de quien cobra. Si no abrió una y la sede comparte caja, va a la única abierta. Si hay dos o más, la pantalla pide elegir y recuerda la elección.
+- Si cada cajero usa la suya, nadie cobra en la caja de otro.
+- Si la sede permite cobrar sin caja abierta, el efectivo queda anotado aparte, en "Efectivo fuera de caja", y la venta sale marcada. Con Yape o tarjeta nunca hace falta una caja.
+- La cámara sigue abierta después de cada lectura y cada código agrega uno. Si no se puede leer, se escribe.
+- Solo el administrador agrega, renombra o desactiva cajas. Una caja abierta no se desactiva. El código no se repite en la sede ni se cambia después.
+- Del fondo guardado se saca para depositar, pagar mercadería, un gasto, el dueño o la caja. Se anota quién lo lleva, la fecha y el motivo. Un depósito pide la cuenta y el número de operación.
+- Cuando el dueño retira un apartado que cumplió su meta, el apartado se cierra.
+- Una venta a cuenta con cobros no se anula hasta anular esos cobros. El aviso los muestra para abrirlos desde ahí.
 - Al cerrar se cuenta primero y se compara después, para no copiar el monto esperado.
 - Si falta más que la tolerancia, hay que explicar qué pasó. Lo que sobra se puede marcar como ventas sin registro.
 - Lo que queda en el cajón es el fondo sugerido de la siguiente apertura. Si se abre con otro monto, la diferencia queda registrada.
@@ -56,7 +69,7 @@ En celular, la venta queda resumida en una barra y se abre a pantalla completa. 
 
 | Rol | Alcance |
 |---|---|
-| Cajero | Su sede y su caja. No anula ni devuelve. Cambia un producto si no hay que devolver dinero |
+| Cajero | Su sede y su caja. No anula ventas ni cobros, ni devuelve. Cambia un producto si no hay que devolver dinero |
 | Encargada de sede | Todas las cajas de su sede, anulaciones, devoluciones y cierres anteriores |
 | Administrador | Todas las sedes, anulaciones, devoluciones y cierres anteriores |
 
@@ -76,10 +89,16 @@ Falta en el backend:
 - **Venta en espera:** no existe. Si se guardara solo en el equipo, otra caja no podría retomarla.
 - **Cambio de un producto:** no existe. Hoy serían una devolución y una venta aparte, sin unir, y la caja movería el importe completo en vez de la diferencia.
 - **Permiso para cambiar:** devolver exige el permiso de anular ventas, que el cajero no tiene. El cambio sin salida de dinero necesita uno propio.
+- **Caja de un cobro anulado:** el efectivo sale de la caja de quien anula, aunque haya entrado en otra. Con varias cajas abiertas, una quedaría con faltante y la otra con sobrante.
+- **Permiso para anular cobros:** hoy lo puede hacer cualquiera que cobre. En el prototipo solo quien dirige la sede.
+- **Efectivo fuera de caja:** la venta se guarda sin caja, pero ninguna consulta suma ese efectivo.
+- **Del fondo a la caja:** hoy son dos registros sueltos, una salida del fondo y un ingreso en la caja.
 - **Prenda con falla:** la devolución siempre regresa el stock a un almacén. Falta poder apartarla.
 
 Necesita tu decisión:
 
+- **Quién saca del fondo:** hoy puede hacerlo cualquiera que opere una caja, también el retiro del dueño. Puedes reservarlo a quien dirige la sede.
+- **Quién anula un cobro:** el prototipo se lo deja a quien dirige la sede, igual que anular una venta. Si el cajero también puede, conviene limitarlo a los cobros de su caja del día.
 - **Qué se puede cambiar:** el prototipo permite todo lo que no se vende por peso, también alimentos. Puedes dejar fuera algunas categorías.
 - **Plazo para cambiar:** el prototipo no pone un límite de días. Puedes fijar uno, y la pantalla avisaría cuando ya pasó.
 - **Comprobante del cambio:** el prototipo emite una nota de crédito y una boleta nueva, aunque no haya diferencia. Confírmalo con tu contador.
@@ -90,4 +109,4 @@ Necesita tu decisión:
 - **Descuento de personal:** el prototipo usa 10 % como ejemplo. En Ajustes empieza en 0 y cada sede pone el suyo.
 - **Tolerancia:** cada empresa define la suya. El prototipo usa S/ 5.00 como ejemplo.
 
-Sin diseñar: anular un cobro, elegir entre varias cajas abiertas, venta sin caja obligatoria, leer códigos con la cámara, configurar cajas y mover el fondo guardado. "Imprimir" solo muestra un aviso.
+"Imprimir" solo muestra un aviso. La cámara es una simulación.
