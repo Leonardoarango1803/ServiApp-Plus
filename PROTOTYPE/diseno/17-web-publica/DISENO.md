@@ -18,7 +18,7 @@ La portada no muestra funciones en una lista. Cuenta un día: a las 7:30 se abre
 | Preguntas | Fin de la prueba, RUC, celular y datos |
 | Tu tienda | Letrero, RUC, razón social y rubro |
 | Tus datos | Nombre, correo, celular opcional, contraseña y verificación de seguridad |
-| Preparando | Se puede cerrar la página: el servidor sigue solo |
+| Preparando | Se puede cerrar la página: el servidor sigue solo. Si tarda más de lo normal, lo dice y pide no crearla otra vez |
 | Abierta | Hasta cuándo dura la prueba, por dónde empezar y la entrada |
 | No se pudo preparar | El equipo ya fue avisado y no hay que registrarse otra vez |
 
@@ -40,6 +40,7 @@ La portada no muestra funciones en una lista. Cuenta un día: a las 7:30 se abre
 
 - No se inventan clientes, opiniones ni cifras de uso.
 - La contraseña vive solo mientras la página está abierta.
+- Si se bloquea la cuenta, no responde la verificación, hay muchos intentos o no hay internet, el formulario lo explica y conserva lo escrito.
 - Al entrar desde "Abierta" se usa lo que la persona acaba de escribir para iniciar sesión.
 - Sin animación, si la persona pidió menos movimiento.
 
