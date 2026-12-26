@@ -162,3 +162,10 @@ Un usuario sin acceso a todas las sedes SHALL ver, corregir y anular solo las co
 #### Scenario: Pago desde la cuenta de otra sede
 - **WHEN** un usuario de NORTE paga una compra de NORTE con la cuenta bancaria de CENTRO
 - **THEN** recibe 403, no se registra la compra y el saldo de la cuenta no cambia
+
+### Requirement: Préstamos visibles en una compra
+El detalle de una compra SHALL mostrar solo los préstamos que la financian y que son de las sedes del usuario.
+
+#### Scenario: Préstamo de otra sede
+- **WHEN** un préstamo de CENTRO financia una compra de NORTE y la consulta un usuario de NORTE
+- **THEN** el detalle de la compra no muestra ese préstamo

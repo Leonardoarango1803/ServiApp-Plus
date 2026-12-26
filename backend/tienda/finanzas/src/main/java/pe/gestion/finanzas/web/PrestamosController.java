@@ -146,7 +146,7 @@ class PrestamosController {
     @PreAuthorize("hasAuthority('FINANZAS:VER')")
     @Operation(summary = "Cuotas y períodos con saldo vencidos o que vencen en los próximos días")
     public List<Vencimiento> vencimientos(@RequestParam(required = false) Integer dias) {
-        return prestamos.vencimientos(dias);
+        return prestamos.vencimientosVisibles(dias);
     }
 
     @GetMapping("/intereses")

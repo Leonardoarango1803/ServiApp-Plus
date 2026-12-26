@@ -3,7 +3,9 @@ package pe.gestion.finanzas.servicio;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
+import java.util.UUID;
 
+import pe.gestion.compartido.api.SedeConsulta;
 import pe.gestion.compartido.error.ErrorNegocio;
 import pe.gestion.compartido.seguridad.UsuarioActual;
 import pe.gestion.compartido.tiempo.Fechas;
@@ -83,6 +85,22 @@ final class SoporteFinanzas {
         if (!UsuarioActual.permisos().contains(permiso)) {
             throw ErrorNegocio.accesoDenegado("PERMISO_REQUERIDO", mensaje);
         }
+    }
+
+    /** 403 si el registro es de una sede sin acceso para el usuario; sin sede, es de toda la empresa. */
+    static void exigirSede(SedeConsulta sedes, UUID sede) {
+        if (sede != null) {
+            sedes.resolver(sede);
+        }
+    }
+
+    /** Lo que no tiene sede vale para toda la empresa: lo configura quien tiene acceso a todas. */
+    static void exigirSedeOTodas(SedeConsulta sedes, UUID sede) {
+        if (sede == null && !sedes.accesoTotal()) {
+            throw ErrorNegocio.accesoDenegado("SEDE_NO_PERMITIDA",
+                    "Solo quien tiene acceso a todas las sedes configura lo que es de toda la empresa");
+        }
+        exigirSede(sedes, sede);
     }
 
     static String clave(String clave) {

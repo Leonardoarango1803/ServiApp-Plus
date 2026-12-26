@@ -584,6 +584,14 @@ El módulo `FINANZAS` depende de `VENTAS` y está en los planes PRUEBA y PRO. Ll
 
 Lista nueva: `ENTIDAD_FINANCIERA` (BCP, BBVA, Interbank, Scotiabank, Banco de la Nación, Mibanco, cajas municipales, Yape, Plin, Niubiz, Izipay y Otra). Categorías nuevas de caja: `PRESTAMO_OTORGADO` y `COBRO_PRESTAMO` (FINANCIAMIENTO), `COMISION_TARJETA` (GASTO_FINANCIERO, de sistema), `INTERES_COBRADO` (INGRESO_FINANCIERO, una naturaleza solo de ingreso) y `RETIRO_BANCO` (TRASLADO, de sistema). `DEPOSITO_BANCO` lleva el atributo `deposito`.
 
+**Por sede.** Vale para cuentas, préstamos, gastos fijos y alquileres. Quien no tiene acceso a todas las sedes trabaja solo con lo de las suyas y con lo que no tiene sede:
+
+- Consultar algo de otra sede responde 404; cambiarlo o mover su dinero responde 403 `SEDE_NO_PERMITIDA`, igual que repetir una `Idempotency-Key` usada en otra sede. Listas, totales, vencimientos e intereses cuentan solo sus sedes.
+- Ningún pago, cobro, traslado, retiro ni desembolso usa la cuenta de una sede a la que la persona no tiene acceso. Anular un pago devuelve el dinero a la cuenta de donde salió.
+- Lo que no tiene sede vale para toda la empresa. Crear, editar o desactivar una cuenta o un gasto fijo así, ponerle o quitarle la sede, y asociar un medio de pago sin `sedeId` exige acceso a todas las sedes. Usarlo (pagar ese gasto, mover dinero de esa cuenta) pide solo el permiso de finanzas.
+- Desactivar una cuenta le quita sus medios de pago. Si alguno es de toda la empresa, exige acceso a todas las sedes; si es de otra sede, acceso a esa sede.
+- Un préstamo muestra el monto que asigna a una compra de otra sede, pero no su fecha, total ni proveedor. Una compra no muestra los préstamos de otra sede.
+
 **Cuentas** (`/api/v1/cuentas-dinero`):
 
 - Tipos `BANCO`, `BILLETERA`, `TARJETA` y `OTRA`, todas en soles, con saldo inicial a una fecha. Una cuenta `TARJETA` indica su comisión (%), sus días de abono y la cuenta `BANCO` donde abona. Solo se desactiva con saldo y monto por liquidar en cero (`CUENTA_CON_SALDO`).

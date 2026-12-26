@@ -15,6 +15,7 @@ import org.springframework.stereotype.Component;
 
 import pe.gestion.compartido.api.ListasValores;
 import pe.gestion.compartido.api.OperacionesDineroCaja;
+import pe.gestion.compartido.api.SedeConsulta;
 import pe.gestion.compartido.error.ErrorNegocio;
 import pe.gestion.compartido.tiempo.Fechas;
 import pe.gestion.finanzas.datos.CuentaDinero;
@@ -61,13 +62,15 @@ class DineroFinanzas {
     private final MovimientoRepositorio movimientos;
 
     private final ListasValores listas;
+    private final SedeConsulta sedes;
 
     DineroFinanzas(ObjectProvider<OperacionesDineroCaja> caja, LibroCuentas libro, MovimientoRepositorio movimientos,
-                   ListasValores listas) {
+                   ListasValores listas, SedeConsulta sedes) {
         this.caja = caja;
         this.libro = libro;
         this.movimientos = movimientos;
         this.listas = listas;
+        this.sedes = sedes;
     }
 
     /** Concepto de una categoría activa de las listas de caja (de ingreso si entra, de egreso si sale). */
@@ -126,6 +129,8 @@ class DineroFinanzas {
                 return new Registro(m.movimientoId(), null);
             }
             default -> {
+                // La sede antes que el nombre o el estado, para no contar nada de una cuenta ajena
+                SoporteFinanzas.exigirSede(sedes, libro.bloquear(l.cuentaId(), "cuentaId").getSedeId());
                 CuentaDinero cuenta = libro.operable(l.cuentaId(), "cuentaId");
                 CuentaMovimiento m = libro.mover(cuenta, c.entra(), fecha, monto, c.naturaleza(), c.categoria(), origen,
                         referenciaCuenta, motivo, true);

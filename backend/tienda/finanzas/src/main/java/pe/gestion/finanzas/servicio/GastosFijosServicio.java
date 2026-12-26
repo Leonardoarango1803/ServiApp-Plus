@@ -169,6 +169,7 @@ public class GastosFijosServicio {
 
     @Transactional
     public GastoVista registrar(GastoDatos d) {
+        SoporteFinanzas.exigirSedeOTodas(sedes, d.sedeId());
         GastoFijo g = new GastoFijo();
         aplicar(g, d);
         g = gastos.saveAndFlush(g);
@@ -184,6 +185,8 @@ public class GastosFijosServicio {
     @Transactional
     public GastoVista editar(UUID id, GastoDatos d) {
         GastoFijo g = bloquear(id);
+        SoporteFinanzas.exigirSedeOTodas(sedes, g.getSedeId());
+        SoporteFinanzas.exigirSedeOTodas(sedes, d.sedeId());
         int mesesAntes = g.getMeses();
         LocalDate inicioAntes = g.getMesInicio();
         aplicar(g, d);
@@ -224,6 +227,7 @@ public class GastosFijosServicio {
     @Transactional
     public GastoVista activar(UUID id, boolean activo) {
         GastoFijo g = bloquear(id);
+        SoporteFinanzas.exigirSedeOTodas(sedes, g.getSedeId());
         if (activo && !g.isActivo()) {
             g.setActivo(true);
         } else if (!activo) {
@@ -284,8 +288,21 @@ public class GastosFijosServicio {
         return gastos.bloquear(id).orElseThrow(() -> ErrorNegocio.noEncontrado("Gasto fijo no encontrado"));
     }
 
+    /** Gasto bloqueado que el usuario puede ver; uno de otra sede responde como inexistente. */
+    private GastoFijo visible(UUID id) {
+        GastoFijo g = bloquear(id);
+        if (!sedes.visible(g.getSedeId())) {
+            throw ErrorNegocio.noEncontrado("Gasto fijo no encontrado");
+        }
+        return g;
+    }
+
+    /** Obligación bloqueada de un gasto de las sedes del usuario o de toda la empresa, antes de mirar su estado. */
     private GastoObligacion bloquearObligacion(UUID id) {
-        return obligaciones.bloquear(id).orElseThrow(() -> ErrorNegocio.noEncontrado("Obligación no encontrada"));
+        GastoObligacion o = obligaciones.bloquear(id)
+                .orElseThrow(() -> ErrorNegocio.noEncontrado("Obligación no encontrada"));
+        SoporteFinanzas.exigirSede(sedes, gastos.findById(o.getGastoId()).orElseThrow().getSedeId());
+        return o;
     }
 
     // =====================================================================
@@ -351,8 +368,10 @@ public class GastosFijosServicio {
             Optional<GastoPago> previo = pagos.findByIdempotencia(idem);
             if (previo.isPresent()) {
                 GastoObligacion o = obligaciones.findById(previo.get().getObligacionId()).orElseThrow();
-                return new ResultadoPago(vista(previo.get()), vista(o, gastos.findById(o.getGastoId()).orElseThrow()),
-                        true);
+                GastoFijo g = gastos.findById(o.getGastoId()).orElseThrow();
+                SoporteFinanzas.exigirSede(sedes, g.getSedeId());
+                SoporteFinanzas.exigirSede(sedes, previo.get().getSedeId());
+                return new ResultadoPago(vista(previo.get()), vista(o, g), true);
             }
         }
         GastoObligacion o = bloquearObligacion(obligacionId);
@@ -407,12 +426,13 @@ public class GastosFijosServicio {
     @Transactional
     public PagoVista anularPago(UUID pagoId, String motivo, UUID cajaId) {
         GastoPago p = pagos.bloquear(pagoId).orElseThrow(() -> ErrorNegocio.noEncontrado("Pago no encontrado"));
+        GastoObligacion o = bloquearObligacion(p.getObligacionId());
+        SoporteFinanzas.exigirSede(sedes, p.getSedeId());
         if (!p.vigente()) {
             throw ErrorNegocio.conflicto("El pago ya está anulado");
         }
         String texto = largo(obligatorio(motivo, "motivo", "Indique el motivo de la anulación"), 300, "motivo");
         dinero.exigirDisponible(p.getOrigen());
-        GastoObligacion o = bloquearObligacion(p.getObligacionId());
         Lugar lugar = new Lugar(p.getOrigen(), p.getSedeId(), p.getCajaId(), p.getApartadoId(), p.getCuentaId());
         dinero.revertir(lugar, p.getMovimientoId(), cajaId, ORIGEN_ANULACION, texto);
         o.setPagado(o.getPagado().subtract(p.getMonto()));
@@ -438,13 +458,13 @@ public class GastosFijosServicio {
 
     @Transactional
     public GastoVista consultar(UUID id) {
-        GastoFijo g = bloquear(id);
+        GastoFijo g = visible(id);
         return vista(g, generar(g));
     }
 
     @Transactional
     public List<ObligacionVista> obligacionesDe(UUID gastoId) {
-        GastoFijo g = bloquear(gastoId);
+        GastoFijo g = visible(gastoId);
         return generar(g).stream().map(o -> vista(o, g)).toList();
     }
 
