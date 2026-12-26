@@ -310,4 +310,36 @@ class TrasladosTest extends PruebaIntegracion {
         assertThat(anular.estado()).isEqualTo(403);
         assertThat(anular.codigo()).isEqualTo("SEDE_NO_PERMITIDA");
     }
+
+    /** Cambio no-redondear-cantidades-del-inventario (issue #34): cantidades con más de 3 decimales. */
+    @Test
+    void cantidadesConDecimalesDeMasEnTraslados() {
+        preparar();
+        String url = "/api/v1/inventario/traslados";
+        int antes = get_(url, e.token()).cuerpo().size();
+
+        Respuesta despacho = post_(url, e.token(), Map.of("almacenOrigenId", almCentro, "sedeDestinoId", miraflores,
+                "lineas", List.of(Map.of("productoId", martillo, "cantidad", new java.math.BigDecimal("2.0005")))));
+        assertThat(despacho.estado()).as(despacho.cuerpo().toString()).isEqualTo(400);
+        assertThat(despacho.cuerpo().toString()).contains("\"linea\":1").contains("\"campo\":\"cantidad\"");
+        assertThat(get_(url, e.token()).cuerpo().size()).isEqualTo(antes);
+        assertThat(stockEn(martillo, almCentro)).isEqualTo(50.0);
+
+        Respuesta pedido = post_("/api/v1/inventario/solicitudes-traslado", e.token(), Map.of("sedeOrigenId", miraflores,
+                "sedeSolicitanteId", centro, "lineas", List.of(Map.of("productoId", martillo,
+                        "cantidad", new java.math.BigDecimal("0.0004")))));
+        assertThat(pedido.estado()).as(pedido.cuerpo().toString()).isEqualTo(400);
+        assertThat(pedido.cuerpo().toString()).contains("\"campo\":\"cantidad\"");
+        assertThat(get_("/api/v1/inventario/solicitudes-traslado", e.token()).cuerpo()).isEmpty();
+
+        JsonNode t = despachar(e.token(), almCentro, miraflores, martillo, 6).cuerpo();
+        String lineaId = t.path("lineas").get(0).path("id").asText();
+        Respuesta recibe = post_(url + "/" + t.path("id").asText() + "/recepcion", e.token(), Map.of("lineas",
+                List.of(Map.of("lineaId", lineaId, "cantidadRecibida", new java.math.BigDecimal("5.9999"),
+                        "motivoDiferencia", "FALTANTE"))));
+        assertThat(recibe.estado()).as(recibe.cuerpo().toString()).isEqualTo(400);
+        assertThat(recibe.cuerpo().toString()).contains("\"campo\":\"cantidadRecibida\"");
+        assertThat(get_(url + "/" + t.path("id").asText(), e.token()).texto("estado")).isEqualTo("EN_TRANSITO");
+        assertThat(stockEn(martillo, tiendaMira)).isEqualTo(0.0);
+    }
 }

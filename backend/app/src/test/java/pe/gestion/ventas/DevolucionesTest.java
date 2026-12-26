@@ -335,4 +335,36 @@ class DevolucionesTest extends PruebaPagos {
                         Map.of("codigo", "importe"))))), 200);
         assertThat(fuente.path("totalFilas").asInt()).isEqualTo(1);
     }
+
+    // ---------- Cambio no-redondear-cantidades-del-inventario (issue #34) ----------
+
+    @Test
+    void devolucionQueQuedariaEnCeroSeRechaza() {
+        preparar();
+        JsonNode v = venta(e.token(), 3, List.of(pago("EFECTIVO", 105)), null);
+        Respuesta r = devolver(e.token(), v.path("id").asText(), lineaId(v), new BigDecimal("0.0004"));
+        assertThat(r.estado()).as(r.cuerpo().toString()).isEqualTo(400);
+        assertThat(r.cuerpo().path("errores").get(0).path("campo").asText()).isEqualTo("lineas");
+        assertThat(stockTienda(polo)).isEqualByComparingTo("7");
+        assertThat(consultar(v.path("id").asText()).path("estado").asText()).isEqualTo("CONFIRMADA");
+    }
+
+    @Test
+    void devolucionYAnulacionConCostoPorUnidadNoExacto() {
+        // Una caja de 12 a 10.00: la unidad cuesta 0.8333 y la devolución calcula su costo con más decimales (D3).
+        String clavo = exigir(post_("/api/v1/productos", e.token(), Map.of("codigo", "CLAVO", "nombre", "Clavo",
+                "unidad", "UND", "costo", 0, "precio", 1)), 201).path("id").asText();
+        String caja = exigir(post_("/api/v1/productos/" + clavo + "/presentaciones", e.token(),
+                Map.of("nombre", "Caja", "factor", 12)), 201).path("id").asText();
+        exigir(post_("/api/v1/inventario/ingresos", e.token(), Map.of("almacenId", tienda, "motivo", "COMPRA",
+                "lineas", List.of(Map.of("productoId", clavo, "presentacionId", caja, "cantidad", 1,
+                        "costoUnitario", new BigDecimal("10.00"))))), 201);
+        JsonNode v = exigir(post_(VENTAS, e.token(), Map.of("lineas", List.of(linea(clavo, 3)),
+                "pagos", List.of(pago("EFECTIVO", 3)))), 201);
+        String id = v.path("id").asText();
+        exigir(devolver(e.token(), id, lineaId(v), 1), 201);
+        assertThat(stockTienda(clavo)).isEqualByComparingTo("10");
+        exigir(post_(VENTAS + "/" + id + "/anulacion", e.token(), Map.of("motivo", "Error de caja")), 200);
+        assertThat(stockTienda(clavo)).isEqualByComparingTo("12");
+    }
 }

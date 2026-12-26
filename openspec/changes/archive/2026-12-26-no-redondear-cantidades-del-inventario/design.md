@@ -63,6 +63,11 @@ Toda venta detallada y toda devolución mueven el stock en la misma transacción
 
 La tienda web ya exige hasta 3 decimales en su carrito. Lo que sale de datos guardados, como una recepción de compra aprobada o una anulación, ya viene con 3.
 
+## Correcciones de la implementación y de la revisión de seguridad
+
+- En `registrarDevolucionVenta` la cantidad se revisa al comienzo, antes de cualquier consulta. Una consulta guardaba antes la línea de la devolución que el módulo de ventas deja pendiente, ya redondeada, y la base la rechazaba con un 500. Así no hace falta tocar `ventas`.
+- Un mensaje no escribe una cantidad con más de 20 decimales o dígitos y responde el mensaje general "Máximo 3 decimales". Es una defensa extra: el `ObjectMapper` de la aplicación (`NumerosAcotados`) ya rechaza con 400 una escala mayor que 30 y un valor desde 10 000 millones, así que ni una escala enorme ni un desborde de la columna llegan a este código.
+
 ## Risks / Trade-offs
 
 - [Una integración que calcula cantidades, como peso entre precio, empieza a recibir errores] → Es el objetivo: el error dice la línea y el máximo. Se anota en `backend/README.md`.

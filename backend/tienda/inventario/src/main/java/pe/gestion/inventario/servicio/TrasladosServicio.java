@@ -299,6 +299,8 @@ public class TrasladosServicio {
             String motivo = x == null ? null : x.motivoDiferencia();
             if (cantidad.signum() < 0) {
                 errores.add(error(l.orden, "cantidadRecibida", "La cantidad recibida no puede ser negativa"));
+            } else if (DecimalesInventario.sobran(cantidad, DecimalesInventario.CANTIDAD)) {
+                errores.add(error(l.orden, "cantidadRecibida", DecimalesInventario.maximo(DecimalesInventario.CANTIDAD)));
             } else if (cantidad.compareTo(l.cantidadEnviada) > 0) {
                 errores.add(error(l.orden, "cantidadRecibida", "Se recibe más de lo despachado ("
                         + MotorInventario.texto(l.cantidadEnviada) + ")"));
@@ -570,6 +572,8 @@ public class TrasladosServicio {
             }
             if (l.cantidad() == null || l.cantidad().signum() <= 0) {
                 errores.add(error(i + 1, "cantidad", "La cantidad debe ser mayor que cero"));
+            } else if (DecimalesInventario.sobran(l.cantidad(), DecimalesInventario.CANTIDAD)) {
+                errores.add(error(i + 1, "cantidad", DecimalesInventario.maximo(DecimalesInventario.CANTIDAD)));
             }
         }
         if (!errores.isEmpty()) {

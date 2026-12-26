@@ -180,18 +180,30 @@ public class MovimientosServicio implements InventarioApi {
             } else if (exigirActivo && !p.activo()) {
                 errores.add(new ErrorLinea(n, "productoId", "El producto " + p.codigo() + " está desactivado"));
             }
+            BigDecimal factor = BigDecimal.ONE;
+            if (p != null && l.presentacionId() != null) {
+                try {
+                    factor = catalogo.factorPresentacion(p.id(), l.presentacionId());
+                } catch (ErrorNegocio e) {
+                    errores.add(new ErrorLinea(n, "presentacionId", e.getMessage()));
+                    factor = null;
+                }
+            }
             if (l.cantidad() == null || l.cantidad().signum() <= 0) {
                 errores.add(new ErrorLinea(n, "cantidad", "La cantidad debe ser mayor que cero"));
+            } else {
+                // Se revisa la cantidad que se guarda: la escrita por el factor de la presentación (D2).
+                String decimales = DecimalesInventario.errorCantidad(
+                        factor == null ? l.cantidad() : l.cantidad().multiply(factor), l.presentacionId() != null);
+                if (decimales != null) {
+                    errores.add(new ErrorLinea(n, "cantidad", decimales));
+                }
             }
             if (l.costoUnitario() != null && l.costoUnitario().signum() < 0) {
                 errores.add(new ErrorLinea(n, "costoUnitario", "El costo no puede ser negativo"));
-            }
-            if (p != null && l.presentacionId() != null) {
-                try {
-                    catalogo.factorPresentacion(p.id(), l.presentacionId());
-                } catch (ErrorNegocio e) {
-                    errores.add(new ErrorLinea(n, "presentacionId", e.getMessage()));
-                }
+            } else if (DecimalesInventario.sobran(l.costoUnitario(), DecimalesInventario.COSTO)) {
+                // El costo se revisa como se escribe (D3).
+                errores.add(new ErrorLinea(n, "costoUnitario", DecimalesInventario.maximo(DecimalesInventario.COSTO)));
             }
         }
     }
@@ -277,9 +289,13 @@ public class MovimientosServicio implements InventarioApi {
             }
             if (l.cantidad() == null || l.cantidad().signum() <= 0) {
                 errores.add(new ErrorLinea(n, "cantidad", "La cantidad debe ser mayor que cero"));
+            } else if (DecimalesInventario.sobran(l.cantidad(), DecimalesInventario.CANTIDAD)) {
+                errores.add(new ErrorLinea(n, "cantidad", DecimalesInventario.maximo(DecimalesInventario.CANTIDAD)));
             }
             if (l.costoUnitario() != null && l.costoUnitario().signum() < 0) {
                 errores.add(new ErrorLinea(n, "costoUnitario", "El costo no puede ser negativo"));
+            } else if (DecimalesInventario.sobran(l.costoUnitario(), DecimalesInventario.COSTO)) {
+                errores.add(new ErrorLinea(n, "costoUnitario", DecimalesInventario.maximo(DecimalesInventario.COSTO)));
             }
             p.ifPresent(x -> convertidas.add(new Linea(x.id(), null, l.cantidad(), l.costoUnitario(), null)));
         }
@@ -289,14 +305,6 @@ public class MovimientosServicio implements InventarioApi {
     /** El código como se devuelve en un error: el archivo puede traer cualquier texto. */
     private static String recortar(String codigo) {
         return codigo == null || codigo.length() <= 60 ? codigo : codigo.substring(0, 60) + "…";
-    }
-
-    /** Decimales que se guardan de una cantidad y de un costo: con más, entraría otro valor. */
-    private static final int DECIMALES_CANTIDAD = 3;
-    private static final int DECIMALES_COSTO = MotorInventario.ESCALA_COSTO;
-
-    private static boolean sobranDecimales(BigDecimal v, int decimales) {
-        return v != null && v.stripTrailingZeros().scale() > decimales;
     }
 
     /** Un número con coma decimal, y uno cuya coma también podría separar miles. */
@@ -401,12 +409,12 @@ public class MovimientosServicio implements InventarioApi {
                     campo = "costo";
                     valor = campos.length > 2 ? campos[2] : "";
                     BigDecimal costo = valor.isBlank() ? null : numeroCsv(valor, separador);
-                    if (sobranDecimales(cantidad, DECIMALES_CANTIDAD)) {
-                        errores.add(new ErrorLinea(n, "cantidad", "Máximo " + DECIMALES_CANTIDAD + " decimales"));
+                    if (DecimalesInventario.sobran(cantidad, DecimalesInventario.CANTIDAD)) {
+                        errores.add(new ErrorLinea(n, "cantidad", DecimalesInventario.maximo(DecimalesInventario.CANTIDAD)));
                         continue;
                     }
-                    if (sobranDecimales(costo, DECIMALES_COSTO)) {
-                        errores.add(new ErrorLinea(n, "costo", "Máximo " + DECIMALES_COSTO + " decimales"));
+                    if (DecimalesInventario.sobran(costo, DecimalesInventario.COSTO)) {
+                        errores.add(new ErrorLinea(n, "costo", DecimalesInventario.maximo(DecimalesInventario.COSTO)));
                         continue;
                     }
                     lineas.add(new LineaCodigo(campos[0].trim(), cantidad, costo));
@@ -545,6 +553,9 @@ public class MovimientosServicio implements InventarioApi {
             }
             if (x.cantidadContada() == null || x.cantidadContada().signum() < 0) {
                 errores.add(new ErrorLinea(i + 1, "cantidadContada", "La cantidad contada no puede ser negativa"));
+            } else if (DecimalesInventario.sobran(x.cantidadContada(), DecimalesInventario.CANTIDAD)) {
+                errores.add(new ErrorLinea(i + 1, "cantidadContada",
+                        DecimalesInventario.maximo(DecimalesInventario.CANTIDAD)));
             }
         }
         if (!errores.isEmpty()) {
@@ -694,6 +705,16 @@ public class MovimientosServicio implements InventarioApi {
                                          String documentoRef) {
         if (lineas == null || lineas.isEmpty()) {
             throw ErrorNegocio.validacion("lineas", "Indique al menos una línea");
+        }
+        // Se revisa la cantidad antes de cualquier consulta: una consulta guardaría antes la línea de la devolución
+        // que el módulo de ventas dejó pendiente, ya redondeada. El costo lo calcula el sistema con más decimales y
+        // no se rechaza (cambio no-redondear-cantidades-del-inventario, D3).
+        for (LineaIngreso l : lineas) {
+            if (DecimalesInventario.sobran(l.cantidad(), DecimalesInventario.CANTIDAD)) {
+                String valor = DecimalesInventario.legible(l.cantidad());
+                throw ErrorNegocio.validacion("lineas", (valor == null ? "Una cantidad" : "La cantidad " + valor)
+                        + " tiene más de " + DecimalesInventario.CANTIDAD + " decimales");
+            }
         }
         AlmacenInfo almacen = almacenes.activoRequerido(almacenId, "almacenId");
         Map<UUID, ProductoInfo> productos = catalogo.productos(lineas.stream().map(LineaIngreso::productoId)
