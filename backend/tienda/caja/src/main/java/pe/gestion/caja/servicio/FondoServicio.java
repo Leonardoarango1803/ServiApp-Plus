@@ -467,7 +467,10 @@ public class FondoServicio {
     @Transactional
     public ApartadoVista cerrarApartado(UUID id) {
         FondoApartado a = apartados.findById(id).orElseThrow(() -> ErrorNegocio.noEncontrado("Apartado no encontrado"));
+        sedes.resolver(a.getSedeId());
         bloquear(a.getSedeId());
+        // Se vuelve a leer con el fondo bloqueado: el saldo pudo cambiar mientras se esperaba.
+        em.refresh(a);
         if (a.getSaldo().signum() != 0) {
             throw ErrorNegocio.regla("APARTADO_CON_SALDO", "El apartado aún tiene " + a.getSaldo().toPlainString()
                     + "; retírelo o trasládelo antes de cerrarlo").con("saldo", a.getSaldo());

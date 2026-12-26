@@ -62,6 +62,13 @@ public class CargosServicio implements CargosPersonal {
     }
 
     @Override
+    @Transactional(readOnly = true)
+    public void verificarActivoEnSede(UUID empleadoId, String campo) {
+        empleados.findById(empleadoId).ifPresent(acceso::escribir);
+        verificarActivo(empleadoId, campo);
+    }
+
+    @Override
     @Transactional
     public UUID registrarCargo(String tipo, UUID empleadoId, LocalDate fecha, BigDecimal monto, String descripcion,
                                String origen, UUID referenciaId) {

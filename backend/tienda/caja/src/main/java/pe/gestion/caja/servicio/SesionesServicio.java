@@ -138,11 +138,11 @@ public class SesionesServicio {
             throw ErrorNegocio.validacion("fondoInicial", "Declare el fondo inicial (cero o más)");
         }
         Caja caja = cajasServicio.requerida(d.cajaId());
+        // La sede de la caja, antes que su estado: el usuario debe tener acceso y la sede debe estar activa.
+        sedes.resolverParaEscribir(caja.getSedeId());
         if (!caja.isActivo()) {
             throw ErrorNegocio.regla("CAJA_INACTIVA", "La caja " + caja.getCodigo() + " está desactivada");
         }
-        // La sede de la caja: el usuario debe tener acceso y la sede debe estar activa.
-        sedes.resolverParaEscribir(caja.getSedeId());
         UUID usuario = UsuarioActual.requerido();
         sesiones.findByCajaIdAndEstado(caja.getId(), CajaSesion.ABIERTA).ifPresent(s -> {
             throw new ErrorNegocio(HttpStatus.CONFLICT, "CAJA_YA_ABIERTA",
@@ -180,6 +180,12 @@ public class SesionesServicio {
             throw new ErrorNegocio(HttpStatus.CONFLICT, "SESION_CERRADA", "La sesión de caja está cerrada");
         }
         return s;
+    }
+
+    /** La sesión que se va a cambiar debe ser de una sede del usuario (403), aunque sea su titular. */
+    private void exigirSede(UUID sesionId) {
+        sedes.resolver(sesiones.sedeDe(sesionId)
+                .orElseThrow(() -> ErrorNegocio.noEncontrado("Sesión no encontrada")));
     }
 
     /** En modo POR_USUARIO solo opera el titular (o un supervisor); en COMPARTIDA, cualquiera con CAJA:OPERAR. */
@@ -223,7 +229,7 @@ public class SesionesServicio {
         if (n != Naturaleza.PAGO_PERSONAL && n != Naturaleza.ADELANTO_PERSONAL) {
             throw ErrorNegocio.validacion("empleadoId", "Solo los pagos y adelantos al personal indican un empleado");
         }
-        personalDisponible().verificarActivo(empleado, "empleadoId");
+        personalDisponible().verificarActivoEnSede(empleado, "empleadoId");
     }
 
     private CargosPersonal personalDisponible() {
@@ -237,6 +243,7 @@ public class SesionesServicio {
 
     @Transactional
     public MovimientoVista registrarMovimiento(UUID sesionId, MovimientoDatos d) {
+        exigirSede(sesionId);
         String tipo = d.tipo() == null ? "" : d.tipo().trim().toUpperCase();
         if (!CajaMovimiento.INGRESO.equals(tipo) && !CajaMovimiento.EGRESO.equals(tipo)) {
             throw ErrorNegocio.validacion("tipo", "El tipo debe ser INGRESO o EGRESO");
@@ -287,6 +294,7 @@ public class SesionesServicio {
 
     @Transactional
     public MovimientoVista separar(UUID sesionId, SeparacionDatos d) {
+        exigirSede(sesionId);
         if (d.monto() == null || d.monto().signum() <= 0) {
             throw ErrorNegocio.validacion("monto", "El monto debe ser mayor que cero");
         }
@@ -377,6 +385,7 @@ public class SesionesServicio {
 
     @Transactional
     public SesionVista cerrar(UUID sesionId, CierreDatos d) {
+        exigirSede(sesionId);
         CajaSesion s = bloquearAbierta(sesionId);
         UUID usuario = UsuarioActual.requerido();
         if (!s.getUsuarioId().equals(usuario) && !supervisor()) {
@@ -487,7 +496,8 @@ public class SesionesServicio {
 
     @Transactional(readOnly = true)
     public SesionVista consultar(UUID id) {
-        CajaSesion s = sesiones.findById(id).orElseThrow(() -> ErrorNegocio.noEncontrado("Sesión no encontrada"));
+        CajaSesion s = sesiones.findById(id).filter(x -> sedes.visible(x.getSedeId()))
+                .orElseThrow(() -> ErrorNegocio.noEncontrado("Sesión no encontrada"));
         if (!s.getUsuarioId().equals(UsuarioActual.requerido()) && !supervisor()) {
             throw ErrorNegocio.accesoDenegado("ACCESO_DENEGADO", "Solo puede consultar sus propias sesiones de caja");
         }

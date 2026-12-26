@@ -112,3 +112,14 @@ Los desembolsos, pagos y cobros de préstamos con origen o destino FONDO SHALL r
 #### Scenario: Fondo sin saldo para la cuota
 - **WHEN** se intenta pagar una cuota de 945.60 desde un saldo general de 700.00
 - **THEN** el sistema rechaza el pago con la regla SALDO_INSUFICIENTE
+
+### Requirement: Fondo de otra sede
+Cerrar un apartado de una sede sin acceso para el usuario MUST responder 403 `SEDE_NO_PERMITIDA`, sin cambiarlo y sin informar su saldo. Un depósito desde el fondo a una cuenta de una sede sin acceso MUST responder 403 `SEDE_NO_PERMITIDA`, sin sacar dinero del fondo.
+
+#### Scenario: Apartado ajeno
+- **WHEN** un usuario con acceso solo a "NORTE" cierra un apartado de "CENTRO" que tiene S/ 500
+- **THEN** el sistema responde 403 `SEDE_NO_PERMITIDA`, sin el saldo, y el apartado sigue abierto
+
+#### Scenario: Depósito a otra sede
+- **WHEN** ese usuario deposita desde el fondo de "NORTE" en la cuenta de "CENTRO"
+- **THEN** el sistema responde 403 `SEDE_NO_PERMITIDA` y no cambian el fondo ni la cuenta

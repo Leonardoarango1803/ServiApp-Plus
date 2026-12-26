@@ -15,6 +15,7 @@ import org.springframework.transaction.annotation.Transactional;
 import pe.gestion.compartido.api.AccesoModulo;
 import pe.gestion.compartido.api.ListasValores;
 import pe.gestion.compartido.api.MovimientosCuentas;
+import pe.gestion.compartido.api.SedeConsulta;
 import pe.gestion.compartido.seguridad.Modulos;
 import pe.gestion.finanzas.datos.CuentaDinero;
 import pe.gestion.finanzas.datos.CuentaMovimiento;
@@ -38,10 +39,12 @@ class CuentasAutomaticasServicio implements MovimientosCuentas {
     private final MovimientoRepositorio movimientos;
     private final MedioCuentaRepositorio medios;
     private final AporteRepositorio aportes;
+    private final SedeConsulta sedes;
 
     CuentasAutomaticasServicio(AccesoModulo acceso, ListasValores listas, LibroCuentas libro,
                                CuentaRepositorio cuentas, MovimientoRepositorio movimientos,
-                               MedioCuentaRepositorio medios, AporteRepositorio aportes) {
+                               MedioCuentaRepositorio medios, AporteRepositorio aportes, SedeConsulta sedes) {
+        this.sedes = sedes;
         this.acceso = acceso;
         this.listas = listas;
         this.libro = libro;
@@ -179,6 +182,11 @@ class CuentasAutomaticasServicio implements MovimientosCuentas {
     @Override
     @Transactional
     public String validarCuentaDeposito(UUID cuentaId, String campo) {
+        // La sede primero, para no revelar el nombre ni el estado de una cuenta ajena. Sin sede, es de toda la empresa.
+        UUID sede = libro.bloquear(cuentaId, campo).getSedeId();
+        if (sede != null) {
+            sedes.resolver(sede);
+        }
         CuentaDinero c = libro.operable(cuentaId, campo);
         return listas.item(ListasValores.ENTIDAD_FINANCIERA, c.getEntidad()).map(ListasValores.Item::nombre)
                 .orElse(c.getEntidad());

@@ -32,6 +32,10 @@ public final class RepositoriosCaja {
 
         long countBySedeIdAndEstado(UUID sedeId, String estado);
 
+        /** Solo la sede, sin cargar la sesión: así la lectura con bloqueo que sigue trae su estado vigente. */
+        @org.springframework.data.jpa.repository.Query("select s.sedeId from CajaSesion s where s.id = ?1")
+        Optional<UUID> sedeDe(UUID id);
+
         /** [sede, suma de diferencias] de los cierres con fecha en el rango. */
         @org.springframework.data.jpa.repository.Query("""
                 select s.sedeId, coalesce(sum(s.diferencia), 0) from CajaSesion s

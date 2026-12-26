@@ -83,6 +83,16 @@ public class AlmacenesServicio implements AlmacenesApi, InicializadorEmpresa {
         return almacenes.findById(id).orElseThrow(() -> ErrorNegocio.noEncontrado("Almacén no encontrado"));
     }
 
+    /**
+     * Almacén cuya fila se va a cambiar, bloqueado desde la primera lectura: la sede que se revisa es la vigente y no se
+     * deshace una mudanza simultánea.
+     */
+    private Almacen almacenPorCambiar(UUID id) {
+        Almacen a = almacenes.bloquear(id).orElseThrow(() -> ErrorNegocio.noEncontrado("Almacén no encontrado"));
+        sedes.resolver(a.getSedeId());
+        return a;
+    }
+
     /** Almacén que el usuario puede consultar: uno de otra sede responde 404, igual que uno inexistente. */
     private Almacen almacenVisible(UUID id) {
         return almacenes.findById(id).filter(a -> sedes.tieneAcceso(a.getSedeId()))
@@ -131,7 +141,7 @@ public class AlmacenesServicio implements AlmacenesApi, InicializadorEmpresa {
 
     @Transactional
     public AlmacenVista actualizar(UUID id, String nombre, String tipo, UUID sedeId, String direccion) {
-        Almacen a = almacenEntidad(id);
+        Almacen a = almacenPorCambiar(id);
         validarTipo(tipo);
         a.setNombre(nombre);
         a.setTipo(tipo);
@@ -151,7 +161,7 @@ public class AlmacenesServicio implements AlmacenesApi, InicializadorEmpresa {
 
     @Transactional
     public AlmacenVista cambiarEstado(UUID id, boolean activo) {
-        Almacen a = almacenEntidad(id);
+        Almacen a = almacenPorCambiar(id);
         if (activo && !a.isActivo()) {
             // No se reactiva un almacén en una sede cerrada (409 SEDE_INACTIVA).
             sedes.resolverParaEscribir(a.getSedeId());
@@ -171,6 +181,10 @@ public class AlmacenesServicio implements AlmacenesApi, InicializadorEmpresa {
     /** Redefine la jerarquía de niveles (el primero es el más alto). */
     @Transactional
     public List<NivelVista> definirNiveles(List<String> nombres) {
+        if (!sedes.accesoTotal()) {
+            throw ErrorNegocio.accesoDenegado("SEDE_NO_PERMITIDA",
+                    "Los niveles son de toda la empresa: los cambia quien tiene acceso a todas las sedes");
+        }
         if (nombres == null || nombres.isEmpty() || nombres.stream().anyMatch(n -> n == null || n.isBlank())) {
             throw ErrorNegocio.validacion("niveles", "Indique al menos un nivel con nombre");
         }
@@ -307,7 +321,7 @@ public class AlmacenesServicio implements AlmacenesApi, InicializadorEmpresa {
     /** Registra las medidas del almacén: las tres son obligatorias (se quitan con {@link #quitarMedidas}). */
     @Transactional
     public AlmacenVista definirMedidas(UUID almacenId, BigDecimal ancho, BigDecimal alto, BigDecimal profundidad) {
-        Almacen a = almacenEntidad(almacenId);
+        Almacen a = almacenPorCambiar(almacenId);
         sedes.resolverParaEscribir(a.getSedeId());
         exigirActivo(a);
         String[] campos = {"ancho", "alto", "profundidad"};
@@ -325,7 +339,7 @@ public class AlmacenesServicio implements AlmacenesApi, InicializadorEmpresa {
     /** Quita las medidas del almacén. */
     @Transactional
     public AlmacenVista quitarMedidas(UUID almacenId) {
-        Almacen a = almacenEntidad(almacenId);
+        Almacen a = almacenPorCambiar(almacenId);
         sedes.resolverParaEscribir(a.getSedeId());
         exigirActivo(a);
         a.medidas(null, null, null);

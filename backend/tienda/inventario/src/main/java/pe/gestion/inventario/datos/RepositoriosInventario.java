@@ -53,6 +53,9 @@ public final class RepositoriosInventario {
     public interface KardexRepositorio extends JpaRepository<Kardex, Long> {
         List<Kardex> findByMovimientoIdOrderByIdAsc(UUID movimientoId);
 
+        @Query("select distinct k.almacenId from Kardex k where k.movimientoId = ?1")
+        List<UUID> almacenesDe(UUID movimientoId);
+
         @Query("select k from Kardex k where k.productoId = ?1 and k.fecha between ?2 and ?3 order by k.id asc")
         List<Kardex> deProducto(UUID productoId, LocalDate desde, LocalDate hasta);
 

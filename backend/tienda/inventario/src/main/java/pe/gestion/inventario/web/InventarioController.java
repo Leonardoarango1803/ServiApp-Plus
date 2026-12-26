@@ -141,7 +141,7 @@ class InventarioController {
     public ResponseEntity<MovimientoVista> revertir(@PathVariable UUID id,
                                                     @RequestBody(required = false) ReversionSolicitud s) {
         return ResponseEntity.status(HttpStatus.CREATED)
-                .body(movimientos.revertirMovimiento(id, s == null ? null : s.observacion()));
+                .body(movimientos.revertirDeMisSedes(id, s == null ? null : s.observacion()));
     }
 
     @GetMapping("/movimientos/{id}")

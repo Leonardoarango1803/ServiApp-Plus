@@ -232,6 +232,15 @@ Cada usuario opera en las sedes que tiene asignadas, y una de ellas es su sede p
 - `GET /promociones/uso` sin `sedeId` suma solo los usos de las sedes del usuario.
 - Los reportes personalizados traen solo las filas de las sedes del usuario: ver [Reportes personalizados](#reportes-personalizados-módulo-reportes).
 
+**Cambiar almacenes y mover stock.** Con un almacén de una sede sin acceso responden 403 `SEDE_NO_PERMITIDA`, sin guardar nada:
+
+- editar, activar o desactivar el almacén. Mudarlo exige acceso a la sede actual y a la nueva;
+- ingresos (también masivos y por archivo), salidas, transferencias y ajustes. En una sede cerrada responden 409 `SEDE_INACTIVA`;
+- revertir un movimiento, que exige las sedes de todas sus líneas;
+- repetir una `Idempotency-Key` usada en otra sede.
+
+Los niveles de ubicación son de toda la empresa: los cambia quien tiene acceso a todas las sedes.
+
 **Disponibilidad en otras sedes.** `GET /inventario/productos/{productoId}/disponibilidad` detalla almacén y ubicación (`otrosLugares`) solo en las sedes del usuario. De las demás da el total por sede en `otrasSedes` (`sedeId`, `sede`, `cantidad`), sin almacén ni ubicación, para poder pedir un traslado. Con acceso total, `otrasSedes` viene vacío y `otrosLugares` cubre todo. `enTransito` muestra solo los traslados con origen o destino en una sede del usuario, y `totalEmpresa` sigue contando todo el stock y todo el tránsito. El 422 `STOCK_INSUFICIENTE` de una venta sigue la misma regla: `lugaresConStock` con el detalle de las sedes del usuario y `otrasSedes` con el total de las demás.
 
 Las vistas de una sola sede (lista de faltantes, grilla de asistencia, planilla por hacer, cuentas por pagar por antigüedad) siguen usando la sede indicada o la sede por defecto.
@@ -257,7 +266,7 @@ En un archivo con coma no se distingue una coma decimal de un separador: `ACE-01
 
 ## Traslados entre sedes (módulo `INVENTARIO`)
 
-Llevan mercadería de una sede a otra con seguimiento. Entre almacenes de una misma sede se sigue usando `POST /api/v1/inventario/transferencias`; entre sedes distintas esa transferencia responde 409 `TRASLADO_REQUERIDO`.
+Llevan mercadería de una sede a otra con seguimiento. Entre almacenes de una misma sede se sigue usando `POST /api/v1/inventario/transferencias`; entre sedes distintas esa transferencia responde 409 `TRASLADO_REQUERIDO`, o 403 a quien no tiene acceso a las dos.
 
 - `POST /api/v1/inventario/traslados {almacenOrigenId, ubicacionOrigenId?, sedeDestinoId, fecha?, observacion?, solicitudId?, lineas: [{productoId, cantidad}]}` (`INVENTARIO:TRASLADAR` y acceso a la sede de origen) despacha. El stock sale del almacén de origen y el traslado queda `EN_TRANSITO` con el número `TR-<código de sede>-000001`, correlativo por sede de origen. Si falta stock responde 409 `STOCK_INSUFICIENTE` con `faltantes`; si el destino es la misma sede, 400.
 - `POST /traslados/{id}/recepcion {almacenDestinoId?, fecha?, lineas: [{lineaId, cantidadRecibida, motivoDiferencia}]}` (`INVENTARIO:RECIBIR` y acceso a la sede de destino) ingresa lo recibido; por defecto va al almacén TIENDA. Una línea no indicada llega completa. Si se recibe menos, el motivo es obligatorio (`FALTANTE`, `DANADO`, `OTRO`) y el traslado queda `RECIBIDO_CON_DIFERENCIAS`; si no, `RECIBIDO`. No se recibe más de lo despachado (400), y la recepción bloquea el traslado para que no se reciba dos veces.
@@ -438,6 +447,13 @@ Las categorías de egreso (`CATEGORIA_EGRESO_CAJA`) e ingreso (`CATEGORIA_INGRES
 | `RETIRO_DUENO` | Lo que se lleva el dueño | No |
 
 Las categorías de ingreso solo admiten `FINANCIAMIENTO` y `TRASLADO`. El medio de pago efectivo se reconoce por el atributo `{"efectivo": true}`.
+
+**Por sede.** Quien no tiene acceso a todas las sedes trabaja solo con la caja de las suyas:
+
+- Consultar una sesión de otra sede responde 404, aunque la persona sea su titular o supervise la caja. Editar una caja, abrirla, mover o separar dinero, cerrar la sesión o cerrar un apartado responde 403 `SEDE_NO_PERMITIDA`.
+- Un depósito no puede ir a la cuenta de otra sede, ni un pago o adelanto a un empleado de otra sede (403). Las cuentas sin sede sirven a todos.
+- Cambiar la configuración de caja sin indicar `sedeId`, que vale para toda la empresa, exige acceso a todas las sedes. Vale también para `MODO_CAJA`, `CAJA_OBLIGATORIA` y `TOLERANCIA_CAJA` en `PUT /api/v1/parametros/{codigo}`.
+- Si a un cajero le quitan la sede con la caja abierta, la cierra un supervisor de esa sede.
 
 El fondo de guardado (`/api/v1/fondo-guardado`) tiene un saldo general y apartados con meta y fecha objetivo opcionales; cada apartado informa su avance y el aporte sugerido por día. Los depósitos exigen el banco y el número de operación.
 

@@ -23,6 +23,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import pe.gestion.almacenes.AlmacenesApi;
 import pe.gestion.almacenes.AlmacenesApi.AlmacenInfo;
+import pe.gestion.compartido.api.SedeConsulta;
 import pe.gestion.catalogo.CatalogoApi;
 import pe.gestion.catalogo.CatalogoApi.ProductoInfo;
 import pe.gestion.compartido.auditoria.Accion;
@@ -88,10 +89,13 @@ public class MovimientosServicio implements InventarioApi {
 
     private final ReservasServicio reservas;
     private final RegistroAuditoria auditoria;
+    private final SedeConsulta sedes;
 
     MovimientosServicio(MotorInventario motor, MovimientoRepositorio movimientos, KardexRepositorio kardex,
                         CatalogoApi catalogo, AlmacenesApi almacenes, ConsultasInventario consultas,
-                        StockRepositorio stock, ReservasServicio reservas, RegistroAuditoria auditoria) {
+                        StockRepositorio stock, ReservasServicio reservas, RegistroAuditoria auditoria,
+                        SedeConsulta sedes) {
+        this.sedes = sedes;
         this.auditoria = auditoria;
         this.reservas = reservas;
         this.consultas = consultas;
@@ -119,6 +123,17 @@ public class MovimientosServicio implements InventarioApi {
         }
     }
 
+    /**
+     * Las operaciones que piden las personas exigen la sede del almacén (403) y que esté activa (409), antes de decir
+     * nada del almacén. El ingreso de una compra también pasa por aquí. Las ventas y sus anulaciones no.
+     */
+    private void exigirSede(UUID almacenId) {
+        if (almacenId != null) {
+            almacenes.almacen(almacenId).ifPresent(a -> sedes.resolverParaEscribir(a.sedeId()));
+        }
+    }
+
+    /** Resultado de una clave ya usada, con las líneas de las sedes del usuario; si ninguna lo es, 403. */
     private Optional<Resultado> previo(String clave) {
         if (clave == null || clave.isBlank()) {
             return Optional.empty();
@@ -126,7 +141,9 @@ public class MovimientosServicio implements InventarioApi {
         if (clave.length() > 100) {
             throw ErrorNegocio.validacion("Idempotency-Key", "La clave de idempotencia admite hasta 100 caracteres");
         }
-        return movimientos.findByIdempotencia(clave).map(m -> new Resultado(vista(m), true));
+        return movimientos.findByIdempotencia(clave).map(m -> new Resultado(
+                vista(m, lineasVisibles(m).orElseThrow(() -> ErrorNegocio.accesoDenegado("SEDE_NO_PERMITIDA",
+                        "La clave de idempotencia ya se usó en una sede a la que no tiene acceso"))), true));
     }
 
     private Movimiento nuevo(String tipo, String motivo, LocalDate fecha, String documentoRef, String observacion,
@@ -193,6 +210,7 @@ public class MovimientosServicio implements InventarioApi {
         if (previo.isPresent()) {
             return previo.get();
         }
+        exigirSede(c.almacenId());
         motivo(c.motivo(), MOTIVOS_INGRESO);
         LocalDate fecha = fecha(c.fecha());
         AlmacenInfo almacen = almacenes.activoRequerido(c.almacenId(), "almacenId");
@@ -227,6 +245,7 @@ public class MovimientosServicio implements InventarioApi {
         if (previo.isPresent()) {
             return previo.get();
         }
+        exigirSede(c.almacenId());
         if (lineas == null || lineas.isEmpty()) {
             throw ErrorNegocio.validacion("lineas", "Indique al menos una línea");
         }
@@ -319,6 +338,7 @@ public class MovimientosServicio implements InventarioApi {
         if (previo.isPresent()) {
             return previo.get();
         }
+        exigirSede(c.almacenId());
         List<LineaCodigo> lineas = new ArrayList<>();
         List<Integer> numeros = new ArrayList<>();
         List<ErrorLinea> errores = new ArrayList<>();
@@ -414,6 +434,7 @@ public class MovimientosServicio implements InventarioApi {
         if (previo.isPresent()) {
             return previo.get();
         }
+        exigirSede(c.almacenId());
         motivo(c.motivo(), MOTIVOS_SALIDA);
         return new Resultado(vista(salida(c.almacenId(), c.ubicacionId(), c.motivo(), fecha(c.fecha()),
                 c.documentoRef(), c.observacion(), lineas, clave, false)), false);
@@ -447,6 +468,8 @@ public class MovimientosServicio implements InventarioApi {
         if (previo.isPresent()) {
             return previo.get();
         }
+        exigirSede(t.origenAlmacenId());
+        exigirSede(t.destinoAlmacenId());
         AlmacenInfo origen = almacenes.activoRequerido(t.origenAlmacenId(), "origenAlmacenId");
         AlmacenInfo destino = almacenes.activoRequerido(t.destinoAlmacenId(), "destinoAlmacenId");
         UUID ubicOrigen = ubicacion(origen, null, t.origenUbicacionId(), "origenUbicacionId");
@@ -496,6 +519,7 @@ public class MovimientosServicio implements InventarioApi {
         if (previo.isPresent()) {
             return previo.get();
         }
+        exigirSede(c.almacenId());
         motivo(c.motivo(), MOTIVOS_AJUSTE);
         AlmacenInfo almacen = almacenes.activoRequerido(c.almacenId(), "almacenId");
         UUID ubic = ubicacion(almacen, null, c.ubicacionId(), "ubicacionId");
@@ -551,8 +575,19 @@ public class MovimientosServicio implements InventarioApi {
         return revertirMovimiento(movimientoId, motivo).id();
     }
 
+    /** Reversión pedida por una persona: exige las sedes de todas las líneas, porque las cambia todas. */
     @Transactional
-    public MovimientoVista revertirMovimiento(UUID movimientoId, String observacion) {
+    public MovimientoVista revertirDeMisSedes(UUID movimientoId, String observacion) {
+        List<UUID> ids = kardex.almacenesDe(movimientoId);
+        if (ids.isEmpty() && !sedes.accesoTotal() && movimientos.existsById(movimientoId)) {
+            // Sin líneas (un traslado del que no llegó nada) no se sabe de qué sede es.
+            throw ErrorNegocio.accesoDenegado("SEDE_NO_PERMITIDA", "El movimiento no es de una de sus sedes");
+        }
+        almacenes.almacenes(ids).values().forEach(a -> sedes.resolver(a.sedeId()));
+        return revertirMovimiento(movimientoId, observacion);
+    }
+
+    private MovimientoVista revertirMovimiento(UUID movimientoId, String observacion) {
         Movimiento original = movimientos.findById(movimientoId)
                 .orElseThrow(() -> ErrorNegocio.noEncontrado("Movimiento no encontrado"));
         if (Movimiento.REVERSION.equals(original.getTipo())) {
@@ -759,17 +794,18 @@ public class MovimientosServicio implements InventarioApi {
     @Transactional(readOnly = true)
     public MovimientoVista consultar(UUID id) {
         Movimiento m = movimientos.findById(id).orElseThrow(() -> ErrorNegocio.noEncontrado("Movimiento no encontrado"));
+        return vista(m, lineasVisibles(m).orElseThrow(() -> ErrorNegocio.noEncontrado("Movimiento no encontrado")));
+    }
+
+    /** Líneas de almacenes de las sedes del usuario; vacío si no hay ninguna, también en un movimiento sin líneas. */
+    private Optional<List<Kardex>> lineasVisibles(Movimiento m) {
         List<Kardex> lineas = kardex.findByMovimientoIdOrderByIdAsc(m.getId());
-        // Solo las líneas de almacenes de las sedes del usuario; sin ninguna, el movimiento no es suyo.
         var visibles = consultas.almacenesVisibles();
-        if (visibles.isPresent()) {
-            List<Kardex> propias = lineas.stream().filter(k -> visibles.get().contains(k.getAlmacenId())).toList();
-            if (propias.isEmpty() && !lineas.isEmpty()) {
-                throw ErrorNegocio.noEncontrado("Movimiento no encontrado");
-            }
-            lineas = propias;
+        if (visibles.isEmpty()) {
+            return Optional.of(lineas);
         }
-        return vista(m, lineas);
+        List<Kardex> propias = lineas.stream().filter(k -> visibles.get().contains(k.getAlmacenId())).toList();
+        return propias.isEmpty() ? Optional.empty() : Optional.of(propias);
     }
 
     MovimientoVista vista(Movimiento m) {
