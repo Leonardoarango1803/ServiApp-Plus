@@ -34,7 +34,11 @@ class ChatPublicoController {
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     @Operation(summary = "Inicia el chat con nombre, primer mensaje, captcha y teléfono opcional; exige "
-            + "Idempotency-Key y devuelve el token de la conversación; 404 CHAT_NO_DISPONIBLE")
+            + "Idempotency-Key y devuelve el token de la conversación; 404 CHAT_NO_DISPONIBLE",
+            description = "Idempotency-Key debe ser aleatoria (generador seguro) y nueva en cada inicio, nunca armada "
+                    + "con datos del visitante ni con la fecha. Repetirla devuelve la misma conversación con un token "
+                    + "nuevo solo dentro de los 10 minutos, desde la misma IP y con el mismo nombre, teléfono y primer "
+                    + "mensaje; si no, 409 CONFLICTO sin historial ni token.")
     public ChatAtencion.Inicio iniciar(@PathVariable String slug, @RequestBody ChatPublicoServicio.Inicio s,
                                        @RequestHeader(value = "Idempotency-Key", required = false) String clave,
                                        HttpServletRequest req) {
