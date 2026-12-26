@@ -3,6 +3,8 @@ package pe.gestion.inventario.servicio;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.Collection;
+import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 import org.springframework.stereotype.Component;
@@ -52,6 +54,28 @@ class MotorInventario {
                 em.createNativeQuery("select cast(pg_advisory_xact_lock(:clave) as text)")
                         .setParameter("clave", p.getMostSignificantBits() ^ p.getLeastSignificantBits())
                         .getSingleResult());
+    }
+
+    /**
+     * Bloquea los productos y después fija los almacenes de la operación ({@code FOR SHARE}, en orden de identificador):
+     * varios movimientos comparten ese bloqueo, pero una mudanza o un cierre esperan. Si la sede o el estado de un
+     * almacén ya no son los que se leyeron al empezar, responde 409 ALMACEN_CAMBIO sin mover stock (cambio
+     * cuadrar-stock-al-revertir-y-mudar, D2).
+     */
+    void bloquear(Collection<UUID> productos, Collection<AlmacenInfo> almacenes) {
+        bloquear(productos);
+        Map<UUID, AlmacenInfo> porId = new java.util.TreeMap<>();
+        almacenes.stream().filter(java.util.Objects::nonNull).forEach(a -> porId.put(a.id(), a));
+        for (AlmacenInfo a : porId.values()) {
+            // Solo las dos columnas, leídas de la base: no la entidad que pudiera estar en memoria.
+            List<?> fila = em.createNativeQuery("select sede_id, activo from almacen where id = :id for share")
+                    .setParameter("id", a.id()).getResultList();
+            Object[] f = fila.isEmpty() ? null : (Object[]) fila.get(0);
+            if (f == null || !java.util.Objects.equals(f[0], a.sedeId()) || !Boolean.valueOf(a.activo()).equals(f[1])) {
+                throw new ErrorNegocio(org.springframework.http.HttpStatus.CONFLICT, "ALMACEN_CAMBIO",
+                        "El almacén cambió mientras se registraba la operación; vuelva a intentarlo");
+            }
+        }
     }
 
     BigDecimal saldo(UUID productoId, UUID almacenId, UUID ubicacionId) {

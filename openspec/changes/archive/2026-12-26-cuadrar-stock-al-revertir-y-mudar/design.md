@@ -54,6 +54,12 @@ Un movimiento toma productos y luego almacenes; una mudanza o un cierre nunca to
 
 Mismo error que un traslado inexistente. Recibir y anular siguen en 403, que es la regla para escribir. Ninguna prueba actual espera el 403 del detalle: los de `TrasladosTest` son de escrituras, del filtro por sede y del módulo apagado.
 
+## Correcciones de la revisión de seguridad
+
+- La reversión a mano pasa a `motor.bloquear` los almacenes que leyó al revisar el acceso, sin volver a leerlos, para no depender de lo que Hibernate tenga en memoria.
+- `SedeConsulta.fijarParaEscribir` incluye la revisión de acceso de `resolverParaEscribir`: no se puede fijar una sede sin acceso a ella.
+- Queda fuera, como dice la propuesta: un despacho en curso hacia una sede que se cierra a la vez puede dejar un traslado en camino hacia una sede inactiva, que solo se puede anular.
+
 ## Risks / Trade-offs
 
 - [Una mudanza o un cierre esperan a que terminen las ventas en curso del almacén] → Son segundos, y son operaciones poco frecuentes.

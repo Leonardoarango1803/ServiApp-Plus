@@ -275,4 +275,39 @@ class TrasladosTest extends PruebaIntegracion {
         assertThat(despachar(e.token(), almCentro, miraflores, martillo, 1).estado()).isEqualTo(403);
         assertThat(get_("/api/v1/inventario/solicitudes-traslado", e.token()).estado()).isEqualTo(403);
     }
+
+    /** Cambio cuadrar-stock-al-revertir-y-mudar (issue #41): el detalle de un traslado ajeno es 404, no 403. */
+    @Test
+    void detalleDeUnTrasladoDeOtraSede() {
+        preparar();
+        Set<String> permisos = new HashSet<>();
+        get_("/api/v1/auth/sesiones/actual", e.token()).cuerpo().path("permisos").forEach(p -> permisos.add(p.asText()));
+        permisos.remove("CONFIGURACION:TODAS_LAS_SEDES");
+        String rol = post_("/api/v1/roles", e.token(), Map.of("nombre", "Encargado", "permisos", permisos)).texto("id");
+        String correo = "encargado" + e.ruc() + "@empresa.test";
+        String usuario = invitarYAceptar(e.token(), Map.of("correo", correo, "nombre", "Encargado",
+                "claveTemporal", CLAVE, "roles", Set.of(rol))).texto("id");
+        assertThat(put_("/api/v1/usuarios/" + usuario + "/sedes", e.token(), Map.of("sedeIds", List.of(miraflores),
+                "sedePorDefectoId", miraflores)).estado()).isEqualTo(200);
+        String encargado = tokenEmpresa(correo, CLAVE, e.id());
+
+        String ajeno = despachar(e.token(), almCentro, surco, martillo, 5).texto("id");
+        String propio = despachar(e.token(), almCentro, miraflores, martillo, 5).texto("id");
+
+        Respuesta deOtraSede = get_("/api/v1/inventario/traslados/" + ajeno, encargado);
+        Respuesta inexistente = get_("/api/v1/inventario/traslados/" + java.util.UUID.randomUUID(), encargado);
+        assertThat(deOtraSede.estado()).as(deOtraSede.cuerpo().toString()).isEqualTo(404);
+        assertThat(deOtraSede.cuerpo().path("detail").asText()).isEqualTo(inexistente.cuerpo().path("detail").asText());
+        assertThat(inexistente.estado()).isEqualTo(404);
+
+        Respuesta haciaMiSede = get_("/api/v1/inventario/traslados/" + propio, encargado);
+        assertThat(haciaMiSede.estado()).as(haciaMiSede.cuerpo().toString()).isEqualTo(200);
+        assertThat(haciaMiSede.texto("sedeDestinoId")).isEqualTo(miraflores);
+
+        // Cambiarlo sin acceso sigue en 403.
+        Respuesta anular = post_("/api/v1/inventario/traslados/" + ajeno + "/anulacion", encargado,
+                Map.of("motivo", "Error"));
+        assertThat(anular.estado()).isEqualTo(403);
+        assertThat(anular.codigo()).isEqualTo("SEDE_NO_PERMITIDA");
+    }
 }

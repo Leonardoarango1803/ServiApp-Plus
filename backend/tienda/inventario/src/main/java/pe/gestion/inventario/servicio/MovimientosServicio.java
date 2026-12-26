@@ -223,7 +223,7 @@ public class MovimientosServicio implements InventarioApi {
         if (!errores.isEmpty()) {
             throw errores(errores);
         }
-        motor.bloquear(productos.keySet());
+        motor.bloquear(productos.keySet(), List.of(almacen));
         Movimiento mov = nuevo(Movimiento.INGRESO, c.motivo(), fecha, c.documentoRef(), c.observacion(), clave);
         for (Linea l : lineas) {
             ProductoInfo p = productos.get(l.productoId());
@@ -456,7 +456,7 @@ public class MovimientosServicio implements InventarioApi {
         if (!errores.isEmpty()) {
             throw errores(errores);
         }
-        motor.bloquear(productos.keySet());
+        motor.bloquear(productos.keySet(), List.of(almacen));
         Movimiento mov = nuevo(Movimiento.SALIDA, motivo, fecha, documentoRef, observacion, clave);
         for (Linea l : lineas) {
             ProductoInfo p = productos.get(l.productoId());
@@ -494,7 +494,7 @@ public class MovimientosServicio implements InventarioApi {
         if (!errores.isEmpty()) {
             throw errores(errores);
         }
-        motor.bloquear(productos.keySet());
+        motor.bloquear(productos.keySet(), List.of(origen, destino));
         Movimiento mov = nuevo(Movimiento.TRANSFERENCIA, Movimiento.TRANSFERENCIA, fecha(t.fecha()), t.documentoRef(),
                 t.observacion(), clave);
         List<Map<String, Object>> transferidas = new ArrayList<>();
@@ -551,7 +551,7 @@ public class MovimientosServicio implements InventarioApi {
         if (!errores.isEmpty()) {
             throw errores(errores);
         }
-        motor.bloquear(productos.keySet());
+        motor.bloquear(productos.keySet(), List.of(almacen));
         Movimiento mov = nuevo(Movimiento.AJUSTE, c.motivo(), fecha(c.fecha()), c.documentoRef(), c.observacion(), clave);
         for (Conteo x : conteos) {
             ProductoInfo p = productos.get(x.productoId());
@@ -598,18 +598,10 @@ public class MovimientosServicio implements InventarioApi {
             // Sin líneas (un traslado del que no llegó nada) no se sabe de qué sede es.
             throw ErrorNegocio.accesoDenegado("SEDE_NO_PERMITIDA", "El movimiento no es de una de sus sedes");
         }
-        almacenes.almacenes(ids).values().forEach(a -> sedes.resolver(a.sedeId()));
-        return revertirMovimiento(movimientoId, observacion);
-    }
-
-    private MovimientoVista revertirMovimiento(UUID movimientoId, String observacion) {
-        Movimiento original = movimientos.findById(movimientoId)
-                .orElseThrow(() -> ErrorNegocio.noEncontrado("Movimiento no encontrado"));
-        String deDocumento = deDocumento(original);
-        if (deDocumento != null) {
-            throw ErrorNegocio.regla("MOVIMIENTO_DE_DOCUMENTO", deDocumento);
-        }
-        return revertirSinControl(movimientoId, observacion);
+        Map<UUID, AlmacenInfo> autorizados = almacenes.almacenes(ids);
+        autorizados.values().forEach(a -> sedes.resolver(a.sedeId()));
+        // Al bloqueo van los almacenes que se autorizaron: si cambiaron después, 409 ALMACEN_CAMBIO.
+        return aplicarReversion(bloquearParaRevertir(movimientoId, true), observacion, autorizados);
     }
 
     /**
@@ -639,24 +631,44 @@ public class MovimientosServicio implements InventarioApi {
         return null;
     }
 
-    private MovimientoVista revertirSinControl(UUID movimientoId, String observacion) {
+    /**
+     * Primera lectura de una reversión: bloquea la fila del movimiento y comprueba en la base que no esté revertido.
+     * Una segunda reversión simultánea espera aquí y responde 409 (cambio cuadrar-stock-al-revertir-y-mudar, D1).
+     */
+    private Movimiento bloquearParaRevertir(UUID movimientoId, boolean manual) {
+        boolean revertido = movimientos.revertidoBloqueado(movimientoId)
+                .orElseThrow(() -> ErrorNegocio.noEncontrado("Movimiento no encontrado"));
         Movimiento original = movimientos.findById(movimientoId)
                 .orElseThrow(() -> ErrorNegocio.noEncontrado("Movimiento no encontrado"));
+        // A mano, un movimiento de documento se rechaza antes que cualquier otra regla (proteger-reversion-chat-y-avisos).
+        String deDocumento = manual ? deDocumento(original) : null;
+        if (deDocumento != null) {
+            throw ErrorNegocio.regla("MOVIMIENTO_DE_DOCUMENTO", deDocumento);
+        }
         if (Movimiento.REVERSION.equals(original.getTipo())) {
             throw ErrorNegocio.conflicto("Una reversión no se puede revertir");
         }
-        List<Kardex> lineas = kardex.findByMovimientoIdOrderByIdAsc(original.getId());
-        motor.bloquear(lineas.stream().map(Kardex::getProductoId).toList());
-        // Relee bajo bloqueo para impedir dos reversiones simultáneas.
-        movimientos.flush();
-        if (movimientos.findById(movimientoId).map(Movimiento::isRevertido).orElse(false)) {
+        if (revertido) {
             throw ErrorNegocio.conflicto("El movimiento ya fue revertido");
         }
+        return original;
+    }
+
+    private MovimientoVista revertirSinControl(UUID movimientoId, String observacion) {
+        return aplicarReversion(bloquearParaRevertir(movimientoId, false), observacion, null);
+    }
+
+    /** @param autorizados almacenes leídos al revisar el acceso; nulo si no hubo revisión (reversión interna) */
+    private MovimientoVista aplicarReversion(Movimiento original, String observacion,
+                                             Map<UUID, AlmacenInfo> autorizados) {
+        List<Kardex> lineas = kardex.findByMovimientoIdOrderByIdAsc(original.getId());
+        Map<UUID, AlmacenInfo> almacenesMov = autorizados != null ? autorizados
+                : almacenes.almacenes(lineas.stream().map(Kardex::getAlmacenId).toList());
+        motor.bloquear(lineas.stream().map(Kardex::getProductoId).toList(), almacenesMov.values());
         Movimiento inverso = nuevo(Movimiento.REVERSION, original.getTipo(), Fechas.hoy(), original.getDocumentoRef(),
                 observacion, null);
         inverso.setRevierteA(original.getId());
         Map<UUID, ProductoInfo> productos = catalogo.productos(lineas.stream().map(Kardex::getProductoId).toList());
-        Map<UUID, AlmacenInfo> almacenesMov = almacenes.almacenes(lineas.stream().map(Kardex::getAlmacenId).toList());
         boolean ingreso = Movimiento.INGRESO.equals(original.getTipo());
         for (Kardex k : lineas) {
             motor.aplicar(inverso, productos.get(k.getProductoId()), almacenesMov.get(k.getAlmacenId()),
@@ -696,7 +708,7 @@ public class MovimientosServicio implements InventarioApi {
         AlmacenInfo almacen = almacenes.activoRequerido(almacenId, "almacenId");
         Map<UUID, ProductoInfo> productos = catalogo.productos(lineas.stream().map(LineaIngreso::productoId)
                 .filter(java.util.Objects::nonNull).collect(Collectors.toSet()));
-        motor.bloquear(productos.keySet());
+        motor.bloquear(productos.keySet(), List.of(almacen));
         Movimiento mov = nuevo(Movimiento.INGRESO, MOTIVO_DEVOLUCION_VENTA, fecha(fecha), documentoRef, null, null);
         for (LineaIngreso l : lineas) {
             ProductoInfo p = productos.get(l.productoId());

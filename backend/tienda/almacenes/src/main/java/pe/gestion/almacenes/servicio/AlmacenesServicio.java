@@ -93,6 +93,11 @@ public class AlmacenesServicio implements AlmacenesApi, InicializadorEmpresa {
         return a;
     }
 
+    /** Sede vigente del almacén, sin cargarlo ni bloquearlo; 404 si no existe. */
+    private UUID sedeActual(UUID id) {
+        return almacenes.sedeDe(id).orElseThrow(() -> ErrorNegocio.noEncontrado("Almacén no encontrado"));
+    }
+
     /** Almacén que el usuario puede consultar: uno de otra sede responde 404, igual que uno inexistente. */
     private Almacen almacenVisible(UUID id) {
         return almacenes.findById(id).filter(a -> sedes.tieneAcceso(a.getSedeId()))
@@ -134,23 +139,32 @@ public class AlmacenesServicio implements AlmacenesApi, InicializadorEmpresa {
             throw ErrorNegocio.conflicto("Ya existe un almacén con el código " + codigo);
         }
         limites.verificar(VerificadorLimites.ALMACENES, () -> almacenes.count());
-        Almacen a = new Almacen(codigo, nombre, tipo, sedes.resolverParaEscribir(sedeId), direccion);
+        // La sede queda fijada hasta el final: no se cierra mientras se crea el almacén en ella.
+        Almacen a = new Almacen(codigo, nombre, tipo, sedes.fijarParaEscribir(sedeId), direccion);
         validarTiendaUnica(a);
         return AlmacenVista.de(almacenes.saveAndFlush(a));
     }
 
     @Transactional
     public AlmacenVista actualizar(UUID id, String nombre, String tipo, UUID sedeId, String direccion) {
-        Almacen a = almacenPorCambiar(id);
+        // Orden de bloqueo: primero la sede de destino, luego el almacén (cuadrar-stock-al-revertir-y-mudar, D4). El
+        // acceso a la sede actual se revisa antes de fijar nada, para que un almacén ajeno siga dando 403.
+        sedes.resolver(sedeActual(id));
         validarTipo(tipo);
+        UUID destino = sedeId == null ? null : sedes.fijarParaEscribir(sedeId);
+        Almacen a = almacenPorCambiar(id);
         a.setNombre(nombre);
         a.setTipo(tipo);
-        UUID nuevaSede = sedeId == null ? a.getSedeId() : sedes.resolverParaEscribir(sedeId);
+        UUID nuevaSede = destino == null ? a.getSedeId() : destino;
         if (!nuevaSede.equals(a.getSedeId())) {
             InventarioConsulta inv = inventario.getIfAvailable();
             if (inv != null && inv.stockEnAlmacen(a.getId())) {
                 throw ErrorNegocio.conflicto("El almacén " + a.getCodigo()
                         + " tiene stock: traslade primero la mercadería antes de cambiarlo de sede");
+            }
+            if (inv != null && inv.trasladosEnCaminoDesde(a.getId()) > 0) {
+                throw ErrorNegocio.conflicto("El almacén " + a.getCodigo() + " tiene un traslado en camino que salió"
+                        + " de él: primero reciba o anule el traslado antes de cambiarlo de sede");
             }
         }
         a.setSedeId(nuevaSede);
@@ -161,10 +175,15 @@ public class AlmacenesServicio implements AlmacenesApi, InicializadorEmpresa {
 
     @Transactional
     public AlmacenVista cambiarEstado(UUID id, boolean activo) {
+        UUID sede = sedes.resolver(sedeActual(id));
+        if (activo) {
+            // No se reactiva un almacén en una sede cerrada (409 SEDE_INACTIVA): la sede se fija antes que el almacén.
+            sedes.fijarParaEscribir(sede);
+        }
         Almacen a = almacenPorCambiar(id);
-        if (activo && !a.isActivo()) {
-            // No se reactiva un almacén en una sede cerrada (409 SEDE_INACTIVA).
-            sedes.resolverParaEscribir(a.getSedeId());
+        if (activo && !a.isActivo() && !a.getSedeId().equals(sede)) {
+            throw new ErrorNegocio(org.springframework.http.HttpStatus.CONFLICT, "ALMACEN_CAMBIO",
+                    "El almacén cambió de sede mientras se reactivaba; vuelva a intentarlo");
         }
         a.setActivo(activo);
         validarTiendaUnica(a);
@@ -633,6 +652,15 @@ public class AlmacenesServicio implements AlmacenesApi, InicializadorEmpresa {
     @Transactional(readOnly = true)
     public List<UUID> todosDeSede(UUID sedeId) {
         return almacenes.findBySedeId(sedeId).stream().map(Almacen::getId).toList();
+    }
+
+    /**
+     * Antes de buscar los pendientes de una sede que se cierra, bloquea sus almacenes: una mudanza en curso termina antes
+     * y el cierre ve su resultado (cuadrar-stock-al-revertir-y-mudar, D4).
+     */
+    @EventListener
+    void alPrepararCierreDeSede(pe.gestion.compartido.api.SedePorDesactivarse evento) {
+        almacenes.bloquearDeSede(evento.sedeId());
     }
 
     /** Al cerrar una sede, sus almacenes quedan inactivos en la misma transacción. */

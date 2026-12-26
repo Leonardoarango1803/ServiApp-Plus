@@ -38,6 +38,14 @@ public interface SedeConsulta {
     }
 
     /**
+     * Como {@link #resolverParaEscribir}, y además fija la sede hasta el fin de la transacción ({@code FOR SHARE}) y
+     * vuelve a comprobar que esté activa: para dejar algo activo en ella sin que se cierre a la vez.
+     */
+    default UUID fijarParaEscribir(UUID sedeId) {
+        return resolverParaEscribir(sedeId);
+    }
+
+    /**
      * Sedes de una consulta: con {@code sedeId}, solo esa (también inactiva) si el usuario tiene acceso, o 403; sin él,
      * las sedes del usuario. Vacío significa todas las sedes, sin filtrar.
      */

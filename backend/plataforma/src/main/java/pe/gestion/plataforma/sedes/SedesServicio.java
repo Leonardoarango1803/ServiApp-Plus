@@ -232,6 +232,18 @@ public class SedesServicio implements SedeConsulta {
     }
 
     @Override
+    @Transactional
+    public UUID fijarParaEscribir(UUID sedeId) {
+        UUID id = resolverParaEscribir(sedeId);
+        boolean activa = sedes.activaFijada(id).orElseThrow(() -> ErrorNegocio.noEncontrado("Sede no encontrada"));
+        if (!activa) {
+            throw new ErrorNegocio(HttpStatus.CONFLICT, "SEDE_INACTIVA",
+                    "La sede " + existente(id).getNombre() + " está inactiva");
+        }
+        return id;
+    }
+
+    @Override
     @Transactional(readOnly = true)
     public Optional<Set<UUID>> paraConsulta(UUID sedeId) {
         if (sedeId == null) {
@@ -411,7 +423,8 @@ public class SedesServicio implements SedeConsulta {
      */
     @Transactional
     public SedeVista cambiarEstado(UUID sedeId, boolean activo) {
-        Sede s = sedes.findById(sedeId).orElseThrow(() -> ErrorNegocio.noEncontrado("Sede no encontrada"));
+        // La sede se bloquea antes de leer su estado: primero la sede, luego sus almacenes (cuadrar-stock-al-revertir-y-mudar).
+        Sede s = sedes.bloquear(sedeId).orElseThrow(() -> ErrorNegocio.noEncontrado("Sede no encontrada"));
         if (s.isActivo() == activo) {
             return SedeVista.de(s, porDefecto());
         }
@@ -422,6 +435,7 @@ public class SedesServicio implements SedeConsulta {
             auditoria.accion(Accion.de(Modulos.CONFIGURACION, "SEDES.SEDE_REACTIVADA", "SEDE", sedeId).sede(sedeId)
                     .cambios(Cambios.nuevos().de("activo", false, true)));
         } else {
+            eventos.publishEvent(new pe.gestion.compartido.api.SedePorDesactivarse(sedeId));
             List<String> motivos = pendientes(s);
             if (!motivos.isEmpty()) {
                 throw new ErrorNegocio(HttpStatus.CONFLICT, "SEDE_CON_PENDIENTES",

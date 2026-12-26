@@ -18,6 +18,15 @@ public final class RepositoriosAlmacenes {
         @Query("select a from Almacen a where a.id = ?1")
         Optional<Almacen> bloquear(UUID id);
 
+        /** Sede del almacén sin cargar la entidad, para revisar el acceso antes de bloquear nada. */
+        @Query("select a.sedeId from Almacen a where a.id = ?1")
+        Optional<UUID> sedeDe(UUID id);
+
+        /** Almacenes de una sede, bloqueados en orden de identificador (cierre de la sede). */
+        @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
+        @Query("select a from Almacen a where a.sedeId = ?1 order by a.id")
+        List<Almacen> bloquearDeSede(UUID sedeId);
+
         @Query("select a from Almacen a where a.sedeId = ?1 and a.tipo = 'TIENDA' and a.activo = true")
         Optional<Almacen> tiendaDeSede(UUID sedeId);
 

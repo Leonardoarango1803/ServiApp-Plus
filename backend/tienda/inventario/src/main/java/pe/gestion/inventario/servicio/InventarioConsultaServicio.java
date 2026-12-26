@@ -43,6 +43,12 @@ class InventarioConsultaServicio implements InventarioConsulta, pe.gestion.compa
         return traslados.pendientesDeSede(sedeId);
     }
 
+    @Override
+    @Transactional(readOnly = true)
+    public long trasladosEnCaminoDesde(UUID almacenId) {
+        return traslados.enCaminoDesde(almacenId);
+    }
+
     @jakarta.persistence.PersistenceContext
     private jakarta.persistence.EntityManager em;
 
