@@ -40,8 +40,11 @@ public class CargosServicio implements CargosPersonal {
     private final CargoRepositorio cargos;
     private final EmpleadoRepositorio empleados;
     private final DescuentoCargoRepositorio descuentos;
+    private final AccesoPersonal acceso;
 
-    CargosServicio(CargoRepositorio cargos, EmpleadoRepositorio empleados, DescuentoCargoRepositorio descuentos) {
+    CargosServicio(CargoRepositorio cargos, EmpleadoRepositorio empleados, DescuentoCargoRepositorio descuentos,
+                   AccesoPersonal acceso) {
+        this.acceso = acceso;
         this.cargos = cargos;
         this.empleados = empleados;
         this.descuentos = descuentos;
@@ -95,9 +98,8 @@ public class CargosServicio implements CargosPersonal {
     }
 
     private List<CargoVista> lista(UUID empleadoId, String tipo, String estado) {
-        if (!empleados.existsById(empleadoId)) {
-            throw ErrorNegocio.noEncontrado("Empleado no encontrado");
-        }
+        acceso.leer(empleados.findById(empleadoId)
+                .orElseThrow(() -> ErrorNegocio.noEncontrado("Empleado no encontrado")));
         if (tipo != null && !TIPOS.contains(tipo)) {
             throw ErrorNegocio.validacion("tipo", "Tipo de cargo no válido; use uno de " + TIPOS);
         }

@@ -74,11 +74,14 @@ public class PersonalServicio implements VerificadorUsoLista {
     private final CargosServicio cargos;
     private final CondicionesPagoServicio condiciones;
     private final AccesoModulo acceso;
+    private final AccesoPersonal accesoSede;
 
     PersonalServicio(PuestoRepositorio puestos, RemuneracionRepositorio remuneraciones, EmpleadoRepositorio empleados,
                      HorarioRepositorio horarios, ListasValores listas, SedeConsulta sedes, CuentasApi cuentas,
                      AdministradoresApi administradores, RolesApi roles,
-                     CargosServicio cargos, CondicionesPagoServicio condiciones, AccesoModulo acceso) {
+                     CargosServicio cargos, CondicionesPagoServicio condiciones, AccesoModulo acceso,
+                     AccesoPersonal accesoSede) {
+        this.accesoSede = accesoSede;
         this.cargos = cargos;
         this.condiciones = condiciones;
         this.acceso = acceso;
@@ -131,6 +134,7 @@ public class PersonalServicio implements VerificadorUsoLista {
 
     @Transactional
     public PuestoVista crearPuesto(String nombre, String descripcion, String tipo, BigDecimal monto, LocalDate vigenteDesde) {
+        accesoSede.escribirEnTodas();
         validarRemuneracion(tipo, monto);
         if (puestos.existsByNombreIgnoreCase(nombre)) {
             throw ErrorNegocio.conflicto("Ya existe el puesto " + nombre);
@@ -143,6 +147,7 @@ public class PersonalServicio implements VerificadorUsoLista {
 
     @Transactional
     public PuestoVista editarPuesto(UUID id, String nombre, String descripcion, String tipo, Boolean activo) {
+        accesoSede.escribirEnTodas();
         Puesto p = puesto(id);
         if (nombre != null && !nombre.equalsIgnoreCase(p.getNombre()) && puestos.existsByNombreIgnoreCase(nombre)) {
             throw ErrorNegocio.conflicto("Ya existe el puesto " + nombre);
@@ -160,6 +165,7 @@ public class PersonalServicio implements VerificadorUsoLista {
     /** Registra un nuevo monto base con su fecha de vigencia; el historial conserva los anteriores. */
     @Transactional
     public PuestoVista cambiarRemuneracion(UUID id, BigDecimal monto, LocalDate vigenteDesde) {
+        accesoSede.escribirEnTodas();
         Puesto p = puesto(id);
         validarRemuneracion(p.getTipoRemuneracion(), monto);
         LocalDate desde = vigenteDesde == null ? Fechas.hoy() : vigenteDesde;
@@ -175,6 +181,15 @@ public class PersonalServicio implements VerificadorUsoLista {
 
     private Empleado empleado(UUID id) {
         return empleados.findById(id).orElseThrow(() -> ErrorNegocio.noEncontrado("Empleado no encontrado"));
+    }
+
+    /**
+     * Empleado que se va a cambiar, bloqueado desde la primera lectura: la sede que se revisa es la vigente y una mudanza
+     * o un cese simultáneos no se pierden.
+     */
+    private Empleado paraEscribir(UUID id) {
+        return accesoSede.escribir(empleados.bloquear(id)
+                .orElseThrow(() -> ErrorNegocio.noEncontrado("Empleado no encontrado")));
     }
 
     EmpleadoVista vista(Empleado e) {
@@ -202,6 +217,9 @@ public class PersonalServicio implements VerificadorUsoLista {
         empleados.findAll().stream()
                 .filter(x -> usuarioId.equals(x.getUsuarioId()) && !x.getId().equals(empleadoId) && x.activo())
                 .findFirst().ifPresent(x -> {
+                    if (!accesoSede.visible(x.getSedeId())) {
+                        throw ErrorNegocio.conflicto("El usuario ya está vinculado a un empleado de otra sede");
+                    }
                     throw ErrorNegocio.conflicto("El usuario ya está vinculado al empleado " + x.nombreCompleto());
                 });
     }
@@ -217,6 +235,10 @@ public class PersonalServicio implements VerificadorUsoLista {
             throw ErrorNegocio.validacion("numeroDocumento", "El número de documento es obligatorio");
         }
         empleados.findByTipoDocumentoAndNumeroDocumento(d.tipoDocumento(), numero).ifPresent(x -> {
+            if (!accesoSede.visible(x.getSedeId())) {
+                throw ErrorNegocio.conflicto("Ya existe un empleado con " + d.tipoDocumento() + " " + numero
+                        + " en otra sede");
+            }
             throw ErrorNegocio.conflicto("Ya existe un empleado con " + d.tipoDocumento() + " " + numero)
                     .con("empleadoId", x.getId());
         });
@@ -230,7 +252,7 @@ public class PersonalServicio implements VerificadorUsoLista {
 
     @Transactional
     public EmpleadoVista editarEmpleado(UUID id, DatosEmpleado d) {
-        Empleado e = empleado(id);
+        Empleado e = paraEscribir(id);
         if (!e.activo()) {
             throw ErrorNegocio.conflicto("El empleado está cesado");
         }
@@ -250,7 +272,10 @@ public class PersonalServicio implements VerificadorUsoLista {
         e.setTelefono(d.telefono());
         e.setFechaIngreso(d.fechaIngreso() == null ? Fechas.hoy() : d.fechaIngreso());
         e.setPuestoId(p.getId());
-        e.setSedeId(sedes.resolverParaEscribir(d.sedeId()));
+        // Al editar sin indicar la sede, o con la misma, el empleado se queda en la suya aunque esté cerrada.
+        if (e.getSedeId() == null || d.sedeId() != null && !d.sedeId().equals(e.getSedeId())) {
+            e.setSedeId(sedes.resolverParaEscribir(d.sedeId()));
+        }
         e.setUsuarioId(d.usuarioId());
         regimen(e, d);
         return p;
@@ -285,7 +310,7 @@ public class PersonalServicio implements VerificadorUsoLista {
     /** Cesa al empleado: conserva su historial, retira su programación futura y le quita el acceso a la empresa. */
     @Transactional
     public EmpleadoVista cesar(UUID id, LocalDate fecha, String motivo) {
-        Empleado e = empleado(id);
+        Empleado e = paraEscribir(id);
         if (!e.activo()) {
             throw ErrorNegocio.conflicto("El empleado ya está cesado");
         }
@@ -314,7 +339,7 @@ public class PersonalServicio implements VerificadorUsoLista {
 
     @Transactional(readOnly = true)
     public EmpleadoVista consultarEmpleado(UUID id) {
-        return vista(empleado(id));
+        return vista(accesoSede.leer(empleado(id)));
     }
 
     @Transactional(readOnly = true)

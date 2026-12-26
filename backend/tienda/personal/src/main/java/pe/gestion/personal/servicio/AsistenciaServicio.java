@@ -93,11 +93,13 @@ public class AsistenciaServicio {
     private final AlertaAtendidaRepositorio atendidas;
     private final Parametros parametros;
     private final SedeConsulta sedes;
+    private final AccesoPersonal acceso;
 
     AsistenciaServicio(AsistenciaRepositorio asistencias, EmpleadoRepositorio empleados, HorarioRepositorio horarios,
                        TurnoRepositorio turnos, PeriodoRepositorio periodos, CargoRepositorio cargos,
                        PagoPlanillaRepositorio pagos, AlertaAtendidaRepositorio atendidas, Parametros parametros,
-                       SedeConsulta sedes) {
+                       SedeConsulta sedes, AccesoPersonal acceso) {
+        this.acceso = acceso;
         this.asistencias = asistencias;
         this.empleados = empleados;
         this.horarios = horarios;
@@ -110,8 +112,10 @@ public class AsistenciaServicio {
         this.sedes = sedes;
     }
 
-    private Empleado empleado(UUID id) {
-        return empleados.findById(id).orElseThrow(() -> ErrorNegocio.noEncontrado("Empleado no encontrado"));
+    /** Empleado cuya asistencia se va a cambiar. */
+    private Empleado paraEscribir(UUID id) {
+        return acceso.escribir(empleados.findById(id)
+                .orElseThrow(() -> ErrorNegocio.noEncontrado("Empleado no encontrado")));
     }
 
     private static MarcaVista vista(Asistencia a) {
@@ -154,7 +158,7 @@ public class AsistenciaServicio {
 
     @Transactional
     public MarcaVista marcar(UUID empleadoId, LocalDate fecha, Marca m) {
-        Empleado e = empleado(empleadoId);
+        Empleado e = paraEscribir(empleadoId);
         String marca = m.marca() == null ? "" : m.marca().trim().toUpperCase();
         if (!MARCAS.contains(marca)) {
             throw ErrorNegocio.validacion("marca", "Marca no válida; use una de " + MARCAS);
@@ -211,7 +215,7 @@ public class AsistenciaServicio {
 
     @Transactional
     public void eliminar(UUID empleadoId, LocalDate fecha) {
-        Empleado e = empleado(empleadoId);
+        Empleado e = paraEscribir(empleadoId);
         Asistencia a = asistencias.findByEmpleadoIdAndFecha(e.getId(), fecha)
                 .orElseThrow(() -> ErrorNegocio.noEncontrado("No hay marca de asistencia ese día"));
         exigirAbierta(e, fecha, a);
@@ -244,7 +248,7 @@ public class AsistenciaServicio {
         if (p.hasta().isAfter(Fechas.hoy())) {
             throw ErrorNegocio.validacion("hasta", "Las marcas se proponen hasta hoy");
         }
-        List<Empleado> lista = p.empleadoId() != null ? List.of(empleado(p.empleadoId()))
+        List<Empleado> lista = p.empleadoId() != null ? List.of(paraEscribir(p.empleadoId()))
                 : deSede(sedes.resolverParaEscribir(p.sedeId()), p.desde(), p.hasta());
         if (lista.isEmpty()) {
             return new PropuestaResultado(0, List.of());
@@ -403,7 +407,7 @@ public class AsistenciaServicio {
 
     @Transactional
     public Alerta atender(UUID empleadoId, LocalDate desde, String nota) {
-        Empleado e = empleado(empleadoId);
+        Empleado e = paraEscribir(empleadoId);
         if (desde == null) {
             throw ErrorNegocio.validacion("desde", "Indique el inicio de la alerta");
         }

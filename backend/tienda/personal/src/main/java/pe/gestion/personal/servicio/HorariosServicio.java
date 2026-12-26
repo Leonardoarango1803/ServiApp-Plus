@@ -61,9 +61,11 @@ public class HorariosServicio {
     private final HorarioRepositorio horarios;
     private final EmpleadoRepositorio empleados;
     private final SedeConsulta sedes;
+    private final AccesoPersonal acceso;
 
     HorariosServicio(TurnoRepositorio turnos, HorarioRepositorio horarios, EmpleadoRepositorio empleados,
-                     SedeConsulta sedes) {
+                     SedeConsulta sedes, AccesoPersonal acceso) {
+        this.acceso = acceso;
         this.turnos = turnos;
         this.horarios = horarios;
         this.empleados = empleados;
@@ -83,6 +85,7 @@ public class HorariosServicio {
 
     @Transactional
     public TurnoVista crearTurno(String nombre, LocalTime inicio, LocalTime fin, Integer descanso, String jornada) {
+        acceso.escribirEnTodas();
         if (jornada != null && !Turno.COMPLETA.equals(jornada) && !Turno.MEDIA.equals(jornada)) {
             throw ErrorNegocio.validacion("jornada", "Jornada no válida; use COMPLETA o MEDIA");
         }
@@ -108,8 +111,8 @@ public class HorariosServicio {
 
     @Transactional
     public List<Programado> asignar(Asignacion a) {
-        Empleado e = empleados.findById(a.empleadoId())
-                .orElseThrow(() -> ErrorNegocio.validacion("empleadoId", "Empleado no encontrado"));
+        Empleado e = acceso.escribir(empleados.findById(a.empleadoId())
+                .orElseThrow(() -> ErrorNegocio.validacion("empleadoId", "Empleado no encontrado")));
         if (!e.activo()) {
             throw ErrorNegocio.regla("EMPLEADO_CESADO", "No se programan horarios a un empleado cesado");
         }
@@ -175,8 +178,10 @@ public class HorariosServicio {
 
     @Transactional
     public void eliminar(UUID horarioId) {
-        horarios.delete(horarios.findById(horarioId)
-                .orElseThrow(() -> ErrorNegocio.noEncontrado("Horario no encontrado")));
+        Horario h = horarios.findById(horarioId)
+                .orElseThrow(() -> ErrorNegocio.noEncontrado("Horario no encontrado"));
+        acceso.escribir(empleados.findById(h.getEmpleadoId()).orElseThrow());
+        horarios.delete(h);
     }
 
     /** Programación por empleado o por sede (solo empleados activos) con horas totales por empleado. */
@@ -187,8 +192,8 @@ public class HorariosServicio {
         }
         List<Empleado> lista;
         if (empleadoId != null) {
-            lista = List.of(empleados.findById(empleadoId)
-                    .orElseThrow(() -> ErrorNegocio.noEncontrado("Empleado no encontrado")));
+            lista = List.of(acceso.leer(empleados.findById(empleadoId)
+                    .orElseThrow(() -> ErrorNegocio.noEncontrado("Empleado no encontrado"))));
         } else {
             lista = empleados.findBySedeIdOrderByApellidosAscNombresAsc(sedes.resolver(sedeId)).stream()
                     .filter(Empleado::activo).toList();

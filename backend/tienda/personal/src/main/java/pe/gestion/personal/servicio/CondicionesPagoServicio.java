@@ -54,12 +54,27 @@ public class CondicionesPagoServicio {
     private final CondicionPagoRepositorio condiciones;
     private final EmpleadoRepositorio empleados;
     private final PeriodoRepositorio periodos;
+    private final AccesoPersonal acceso;
 
     CondicionesPagoServicio(CondicionPagoRepositorio condiciones, EmpleadoRepositorio empleados,
-                            PeriodoRepositorio periodos) {
+                            PeriodoRepositorio periodos, AccesoPersonal acceso) {
+        this.acceso = acceso;
         this.condiciones = condiciones;
         this.empleados = empleados;
         this.periodos = periodos;
+    }
+
+    private Empleado empleado(UUID id) {
+        return empleados.findById(id).orElseThrow(() -> ErrorNegocio.noEncontrado("Empleado no encontrado"));
+    }
+
+    /**
+     * Empleado que se va a cambiar, bloqueado desde la primera lectura: la sede que se revisa es la vigente y una mudanza
+     * o un cese simultáneos no se pierden.
+     */
+    private Empleado paraEscribir(UUID id) {
+        return acceso.escribir(empleados.bloquear(id)
+                .orElseThrow(() -> ErrorNegocio.noEncontrado("Empleado no encontrado")));
     }
 
     private static BigDecimal dinero(BigDecimal v, String campo) {
@@ -170,7 +185,7 @@ public class CondicionesPagoServicio {
     /** Cambia las condiciones; si se indica la modalidad, crea una vigencia nueva y conserva las anteriores. */
     @Transactional
     public CondicionesVista cambiar(UUID empleadoId, Condiciones c) {
-        Empleado e = empleados.findById(empleadoId).orElseThrow(() -> ErrorNegocio.noEncontrado("Empleado no encontrado"));
+        Empleado e = paraEscribir(empleadoId);
         if (!e.activo()) {
             throw ErrorNegocio.conflicto("El empleado está cesado");
         }
@@ -243,7 +258,7 @@ public class CondicionesPagoServicio {
 
     @Transactional(readOnly = true)
     public CondicionesVista consultar(UUID empleadoId) {
-        return vista(empleados.findById(empleadoId).orElseThrow(() -> ErrorNegocio.noEncontrado("Empleado no encontrado")));
+        return vista(acceso.leer(empleado(empleadoId)));
     }
 
     CondicionesVista vista(Empleado e) {

@@ -450,6 +450,15 @@ La asistencia (`/api/v1/asistencia`) es parte de `PERSONAL`. Cada día de un emp
 - **Alertas:** se genera una alerta cuando hay 2 o más días seguidos con falta o sin marca. Los descansos no cortan la racha.
 - **Días cerrados:** un día que pertenece a un periodo confirmado ya no se puede editar.
 
+**Por sede.** Quien no tiene acceso a todas las sedes trabaja solo con el personal de las suyas:
+
+- Leer por identificador un empleado, sus condiciones de pago, cargos, adelantos u horario, un periodo o su boleta responde 404 si es de otra sede.
+- Cambiar cualquiera de ellos, su asistencia o sus pagos responde 403 `SEDE_NO_PERMITIDA` y no guarda nada. Mudar a un empleado exige acceso a la sede actual y a la nueva; al editarlo sin `sedeId`, se queda en la suya.
+- Del personal de una sede inactiva se ocupa quien tiene acceso a todas las sedes: puede editarlo, cesarlo, liquidarlo y pagarle.
+- Un periodo y sus pagos son de la sede que tenía el empleado al generarlo. El historial de pagos deja fuera los de sedes ajenas.
+- Si el empleado se mudó, los periodos de su sede anterior muestran allí el total de sus cargos, sin el detalle. Si a un borrador le faltan días por marcar, los marca la sede nueva o quien tiene acceso a todas.
+- Crear o editar un puesto, cambiar su sueldo base o crear un turno exige acceso a todas las sedes, porque valen para toda la empresa.
+
 `PLANILLA` depende de `PERSONAL` y está en los planes que incluyen `PERSONAL`. Sus permisos son:
 
 | Permiso | Permite |
