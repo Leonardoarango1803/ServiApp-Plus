@@ -51,3 +51,10 @@ Un usuario con PRECIOS:VER SHALL consultar los resultados de una campaña desde 
 #### Scenario: Balance por canal
 - **WHEN** la campaña vendió 120 unidades, 70 por WhatsApp y 50 en la página, y el período base vendió 80
 - **THEN** los resultados muestran 120 unidades con su desglose por canal y +50 % frente al período base
+
+### Requirement: Duración máxima de una campaña
+Una campaña SHALL durar hasta 366 días. Crearla o editarla con un período más largo MUST responder 400 en `hasta`.
+
+#### Scenario: Campaña de dos años
+- **WHEN** un usuario crea la campaña "Aniversario" del 2027-01-01 al 2028-12-31
+- **THEN** el sistema responde 400 en `hasta` y no guarda la campaña

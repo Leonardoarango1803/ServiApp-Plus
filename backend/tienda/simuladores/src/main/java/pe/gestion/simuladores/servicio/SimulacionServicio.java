@@ -45,6 +45,8 @@ public class SimulacionServicio {
     public static final String ORIGEN_HISTORIAL = "HISTORIAL";
     private static final BigDecimal CIEN = BigDecimal.valueOf(100);
     private static final BigDecimal MIL = BigDecimal.valueOf(1000);
+    /** Días máximos de una promoción o campaña simulada, como el período base. */
+    static final int MAX_DIAS_SIMULADOS = 366;
 
     public record PromocionSolicitud(PromocionDatos promocion, LocalDate baseDesde, LocalDate baseHasta,
                                      BigDecimal aumento) {}
@@ -113,6 +115,7 @@ public class SimulacionServicio {
         }
         rango("aumento", s.aumento(), CIEN.negate(), MIL);
         PromocionSimulada promo = precios.validarPromocion(s.promocion());
+        exigirDias(promo.desde(), promo.hasta(), "promocion.hasta");
         Periodo base = configuracion.periodo(s.baseDesde(), s.baseHasta());
         Set<UUID> alcanzados = precios.productosAlcanzados(promo, null);
         if (alcanzados.isEmpty()) {
@@ -190,6 +193,17 @@ public class SimulacionServicio {
                 promo.maxPorPedido() == null ? cantidad : cantidad.min(promo.maxPorPedido()), precio);
     }
 
+    /**
+     * Lo simulado se arma por día (y por producto y canal): más de {@link #MAX_DIAS_SIMULADOS} días se rechaza antes
+     * de armar nada (cambio limitar-rangos-y-ejecuciones).
+     */
+    private static void exigirDias(LocalDate desde, LocalDate hasta, String campo) {
+        if (desde != null && hasta != null
+                && java.time.temporal.ChronoUnit.DAYS.between(desde, hasta) + 1 > MAX_DIAS_SIMULADOS) {
+            throw ErrorNegocio.validacion(campo, "Se simulan hasta " + MAX_DIAS_SIMULADOS + " días");
+        }
+    }
+
     private static List<LocalDate> diasQueRige(LocalDate desde, LocalDate hasta,
                                                java.util.function.Predicate<LocalDate> rige) {
         List<LocalDate> r = new ArrayList<>();
@@ -213,6 +227,7 @@ public class SimulacionServicio {
         rango("aumento", s.aumento(), CIEN.negate(), MIL);
         PreciosApi.CampanaInfo c = precios.campana(s.campanaId())
                 .orElseThrow(() -> ErrorNegocio.noEncontrado("Campaña no encontrada"));
+        exigirDias(c.desde(), c.hasta(), "campanaId");
         List<PromocionInfo> promos = c.promociones().stream().filter(p -> "ACTIVA".equals(p.estado())).toList();
         if (promos.isEmpty()) {
             throw ErrorNegocio.validacion("campanaId", "La campaña no tiene promociones activas para simular");
@@ -257,12 +272,19 @@ public class SimulacionServicio {
                 a.nivel(), a.usadas(), a.sinHistorial(), r);
     }
 
+    /**
+     * Días hacia atrás en que debe haber empezado una promoción pasada para aprender de ella. Acota el recorrido día por
+     * día y las ventas que se cargan (cambio limitar-rangos-y-ejecuciones, revisión de seguridad).
+     */
+    static final int VENTANA_APRENDIZAJE_DIAS = 366;
+
     /** Aumento aprendido de las promociones pasadas para los productos simulados. */
     private Optional<AprendizajeAumento.Aprendido> aprender(Set<UUID> simulados, Collection<String> canales) {
         LocalDate hoy = Fechas.hoy();
         int diasBase = configuracion.diasBase();
+        LocalDate primerInicio = hoy.minusDays(VENTANA_APRENDIZAJE_DIAS);
         List<PromocionInfo> todas = precios.promociones().stream()
-                .filter(p -> p.regla().desde().isBefore(hoy)).toList();
+                .filter(p -> p.regla().desde().isBefore(hoy) && !p.regla().desde().isBefore(primerInicio)).toList();
         if (todas.isEmpty()) return Optional.empty();
         List<PromocionPasada> pasadas = todas.stream().map(p -> new PromocionPasada(p.id(), p.regla().nombre(),
                 p.regla().desde(), p.regla().hasta(), p.regla()::rigeEl,

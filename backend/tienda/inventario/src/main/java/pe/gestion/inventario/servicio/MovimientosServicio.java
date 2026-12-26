@@ -237,6 +237,10 @@ public class MovimientosServicio implements InventarioApi {
     /** Ingreso masivo identificando productos por código interno o de barras. Todo o nada. */
     @Transactional
     public Resultado ingresarMasivo(Cabecera c, List<LineaCodigo> lineas, String clave) {
+        // Se cuenta antes de buscar cada código (cambio limitar-rangos-y-ejecuciones).
+        if (lineas != null && lineas.size() > MAX_LINEAS) {
+            throw ErrorNegocio.validacion("lineas", "Máximo " + MAX_LINEAS + " líneas por movimiento");
+        }
         return ingresarMasivo(c, lineas, null, clave);
     }
 
@@ -515,6 +519,9 @@ public class MovimientosServicio implements InventarioApi {
 
     @Transactional
     public Resultado ajustar(Cabecera c, List<Conteo> conteos, String clave) {
+        if (conteos != null && conteos.size() > MAX_LINEAS) {
+            throw ErrorNegocio.validacion("conteos", "Máximo " + MAX_LINEAS + " conteos por ajuste");
+        }
         Optional<Resultado> previo = previo(clave);
         if (previo.isPresent()) {
             return previo.get();

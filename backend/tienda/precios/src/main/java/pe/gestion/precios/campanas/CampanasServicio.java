@@ -46,6 +46,8 @@ public class CampanasServicio {
     public static final String CAMPANA_CANCELADA = "CAMPANA_CANCELADA";
     public static final String CAMPANA_FINALIZADA = "CAMPANA_FINALIZADA";
     static final int MAX_DESTACADOS = 60;
+    /** Duración máxima de una campaña: su simulación se arma por día (cambio limitar-rangos-y-ejecuciones). */
+    static final int MAX_DIAS = 366;
     private static final Pattern CODIGO = Pattern.compile("[A-Za-z0-9_-]{3,40}");
 
     /** Producto o modelo destacado: uno de los dos. */
@@ -254,6 +256,9 @@ public class CampanasServicio {
         }
         if (d.hasta().isBefore(d.desde())) {
             throw ErrorNegocio.validacion("hasta", "La fecha de fin no puede ser anterior a la de inicio");
+        }
+        if (java.time.temporal.ChronoUnit.DAYS.between(d.desde(), d.hasta()) + 1 > MAX_DIAS) {
+            throw ErrorNegocio.validacion("hasta", "Una campaña dura hasta " + MAX_DIAS + " días");
         }
         List<DestacadoDatos> destacados = d.destacados() == null ? List.of() : d.destacados();
         if (destacados.size() > MAX_DESTACADOS) {

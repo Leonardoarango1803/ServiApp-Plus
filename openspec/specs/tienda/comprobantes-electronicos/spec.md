@@ -204,3 +204,10 @@ Un usuario con `FACTURACION:CONSULTAR` SHALL descargar en CSV los comprobantes d
 #### Scenario: Registro de marzo
 - **WHEN** el contador descarga el registro de ventas de 2027-03
 - **THEN** recibe un CSV con todos los comprobantes emitidos en marzo, con sus importes por afectación y su estado, y los anulados con importes en cero
+
+### Requirement: Memoria acotada del proveedor simulado
+El proveedor simulado de facturación SHALL guardar hasta 10 000 tickets de resúmenes y bajas. Al pasar ese número, MUST descartar los más antiguos. Consultar un ticket descartado responde como un ticket que no existe.
+
+#### Scenario: Ticket número 10 001
+- **WHEN** el proveedor simulado recibe el ticket número 10 001
+- **THEN** descarta el más antiguo y guarda el nuevo

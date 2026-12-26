@@ -27,6 +27,7 @@ import pe.gestion.compartido.tiempo.Fechas;
 import pe.gestion.reportes.consulta.Definicion.Filtro;
 import pe.gestion.compartido.seguridad.RequiereModulo;
 import pe.gestion.reportes.servicio.EjecucionReportes.Resultado;
+import pe.gestion.reportes.servicio.EjecucionesReportes;
 import pe.gestion.reportes.servicio.ReportesServicio;
 import pe.gestion.reportes.servicio.ReportesServicio.ParaExportar;
 import pe.gestion.reportes.servicio.TablaReporte;
@@ -47,9 +48,11 @@ class ReportesController {
     record Exportar(List<Filtro> filtros) {}
 
     private final ReportesServicio reportes;
+    private final EjecucionesReportes ejecuciones;
 
-    ReportesController(ReportesServicio reportes) {
+    ReportesController(ReportesServicio reportes, EjecucionesReportes ejecuciones) {
         this.reportes = reportes;
+        this.ejecuciones = ejecuciones;
     }
 
     @GetMapping("/fuentes")
@@ -125,8 +128,11 @@ class ReportesController {
                                            @RequestBody(required = false) Exportar datos) {
         String f = Exportacion.formatoConPdf(formato);
         if (f == null) throw ErrorNegocio.validacion("formato", "Indique el formato: csv, pdf o xlsx");
-        ParaExportar p = reportes.paraExportar(id, datos == null ? null : datos.filtros(), f);
-        LocalDateTime ahora = LocalDateTime.now(Fechas.ZONA);
-        return Exportacion.descarga(TablaReporte.tabla(p, ahora), f, TablaReporte.archivo(p.nombre(), ahora));
+        // El lugar de ejecución se mantiene hasta generar el archivo, la parte más pesada (cambio limitar-rangos-y-ejecuciones).
+        try (EjecucionesReportes.Permiso permiso = ejecuciones.tomarActual()) {
+            ParaExportar p = reportes.paraExportar(id, datos == null ? null : datos.filtros(), f);
+            LocalDateTime ahora = LocalDateTime.now(Fechas.ZONA);
+            return Exportacion.descarga(TablaReporte.tabla(p, ahora), f, TablaReporte.archivo(p.nombre(), ahora));
+        }
     }
 }

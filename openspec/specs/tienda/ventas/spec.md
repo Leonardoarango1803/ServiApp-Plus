@@ -297,3 +297,10 @@ El resumen SHALL informar la parte del total que no tiene hora, igual al total d
 #### Scenario: Reporte diario y ventas detalladas
 - **WHEN** una sede en modo AMBOS tiene ventas detalladas por 300.00 y un reporte diario de 380.00 del mismo día
 - **THEN** las horas suman 300.00 y quedan 80.00 sin hora
+
+### Requirement: Rango del listado de reportes diarios
+El listado de reportes diarios SHALL abarcar hasta 92 días. Un rango más largo, o uno cuyo fin es anterior a su inicio, MUST responder 400 en `hasta`.
+
+#### Scenario: Listado de dos años
+- **WHEN** un usuario lista los reportes diarios del 2026-01-01 al 2027-12-31
+- **THEN** el sistema responde 400 en `hasta`
