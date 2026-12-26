@@ -35,5 +35,5 @@ Ninguna.
 
 - **Backend:** `MovimientosServicio` y `TrasladosServicio`, con una sola regla compartida dentro del módulo `inventario`. Sin migración ni dependencias nuevas.
 - **API:** las mismas rutas y formatos de error. Quien hoy envía decimales de más recibe un error de línea: 422 `LINEAS_INVALIDAS` en los movimientos y ventas, y 400 `VALIDACION` en los traslados y devoluciones.
-- **Otros cambios:** `filtrar-caja-inventario-por-sede`, todavía sin commit, toca los mismos dos servicios. Se programa después, sobre esa versión.
+- **Otros cambios:** se programa sobre `limitar-caja-e-inventario-por-sede` (#15), que ya está en `main` de GitHub y toca los mismos dos servicios. Antes hay que traer ese commit.
 - **Issue:** #34.

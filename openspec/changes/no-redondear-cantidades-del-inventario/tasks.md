@@ -2,7 +2,7 @@
 
 ## 1. Pruebas que fallan antes de corregir
 
-- [ ] 1.1 Partir de una versión que ya incluya `filtrar-caja-inventario-por-sede`, que toca los mismos servicios. Si aún no tiene commit, no se empieza sin preguntar al dueño.
+- [ ] 1.1 Partir de `main` de GitHub, que ya incluye `limitar-caja-e-inventario-por-sede` y toca los mismos servicios. Se trae cuando el dueño lo pida; sin eso no se empieza.
 - [ ] 1.2 Crear `DecimalesInventarioTest` en el paquete `inventario` con los escenarios de `tienda/movimientos-inventario` y una transferencia con `1.2345`. Cada rechazo comprueba el stock antes y después. Verificar que los rechazos fallan con el código actual.
 - [ ] 1.3 Agregar a la misma clase un ingreso masivo con tres líneas malas distintas (código inexistente, cantidad y costo): la respuesta trae las tres.
 - [ ] 1.4 Agregar a `VentasTest` la venta con `1.2345`, que no deja venta ni pago, y a `DevolucionesTest` una devolución de `0.0004`. Verificar que fallan.
