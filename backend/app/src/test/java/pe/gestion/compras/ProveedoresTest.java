@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import org.junit.jupiter.api.Test;
 
@@ -89,5 +90,48 @@ class ProveedoresTest extends PruebaCompras {
         assertThat(ultimos.get(2).path("proveedor").asText()).isEqualTo("Confecciones Rosita");
         assertThat(d(ultimos.get(2).path("costoUnitario"))).isEqualByComparingTo("18");
         assertThat(h.path("historial")).hasSize(3);
+    }
+
+    /** Cambio ocultar-deuda-de-proveedores (issue #43): la deuda solo llega a quien tiene COMPRAS:VER o COMPRAS:PAGAR. */
+    @Test
+    void laDeudaSoloLlegaAQuienVeLasCuentasPorPagar() {
+        String rosita = proveedor("Confecciones Rosita", "whatsapp", "987654321", "lugar", "Gamarra");
+        exigir(post_("/api/v1/cuentas-por-pagar/deudas-iniciales", e.token(), Map.of("proveedorId", rosita,
+                "monto", 300, "emision", "2026-11-20", "nota", "Saldo del cuaderno")), 201);
+        String anota = usuario("Anota", Set.of("COMPRAS:ANOTAR"));
+        String paga = usuario("Paga", Set.of("COMPRAS:PAGAR"));
+
+        // Quien solo anota encuentra al proveedor con sus demás datos, sin el campo de la deuda.
+        JsonNode delQueAnota = exigir(get_("/api/v1/proveedores?texto=987654", anota), 200).path("contenido").get(0);
+        assertThat(delQueAnota.path("nombre").asText()).isEqualTo("Confecciones Rosita");
+        assertThat(delQueAnota.path("lugar").asText()).isEqualTo("Gamarra");
+        assertThat(delQueAnota.has("deuda")).isFalse();
+
+        // Quien paga la ve.
+        JsonNode delQuePaga = exigir(get_("/api/v1/proveedores?texto=987654", paga), 200).path("contenido").get(0);
+        assertThat(d(delQuePaga.path("deuda"))).isEqualByComparingTo("300");
+        assertThat(d(exigir(get_("/api/v1/proveedores/" + rosita, paga), 200).path("deuda")))
+                .isEqualByComparingTo("300");
+    }
+
+    @Test
+    void quienSoloGestionaProveedoresNoVeLaDeuda() {
+        String rosita = proveedor("Confecciones Rosita", "whatsapp", "987654321", "lugar", "Gamarra");
+        exigir(post_("/api/v1/cuentas-por-pagar/deudas-iniciales", e.token(), Map.of("proveedorId", rosita,
+                "monto", 300, "emision", "2026-11-20", "nota", "Saldo del cuaderno")), 201);
+        String gestiona = usuario("Gestiona", Set.of("COMPRAS:GESTIONAR"));
+        String ve = usuario("Consulta", Set.of("COMPRAS:VER"));
+
+        // Quien tiene COMPRAS:VER la ve.
+        assertThat(d(exigir(get_("/api/v1/proveedores/" + rosita, ve), 200).path("deuda"))).isEqualByComparingTo("300");
+
+        // Quien solo gestiona proveedores no la ve en la ficha ni al editar o desactivar.
+        assertThat(exigir(get_("/api/v1/proveedores/" + rosita, gestiona), 200).has("deuda")).isFalse();
+        assertThat(exigir(put_("/api/v1/proveedores/" + rosita, gestiona, Map.of("nombre", "Confecciones Rosita",
+                "telefono", "014445566")), 200).has("deuda")).isFalse();
+        assertThat(exigir(patch_("/api/v1/proveedores/" + rosita + "/estado", gestiona, Map.of("activo", false)), 200)
+                .has("deuda")).isFalse();
+        assertThat(exigir(get_("/api/v1/proveedores?texto=Rosita", gestiona), 200).path("contenido").get(0)
+                .has("deuda")).isFalse();
     }
 }

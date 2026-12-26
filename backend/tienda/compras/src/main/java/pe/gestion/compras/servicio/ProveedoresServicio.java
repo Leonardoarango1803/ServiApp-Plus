@@ -34,9 +34,16 @@ public class ProveedoresServicio {
                                  String whatsapp, String contacto, String lugar, Integer plazoCreditoDias,
                                  String notas) {}
 
+    /**
+     * {@code deuda}: solo para quien tiene COMPRAS:VER o COMPRAS:PAGAR, como las cuentas por pagar; para los demás el
+     * campo falta, no llega en cero (cambio ocultar-deuda-de-proveedores).
+     */
     public record ProveedorVista(UUID id, String nombre, String tipoDocumento, String numeroDocumento, String telefono,
                                  String whatsapp, String contacto, String lugar, int plazoCreditoDias, String notas,
-                                 boolean activo, BigDecimal deuda) {}
+                                 boolean activo,
+                                 @com.fasterxml.jackson.annotation.JsonInclude(
+                                         com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+                                 BigDecimal deuda) {}
 
     public record CostoProveedor(UUID proveedorId, String proveedor, LocalDate fecha, BigDecimal costoUnitario,
                                  UUID compraId) {}
@@ -159,7 +166,8 @@ public class ProveedoresServicio {
     ProveedorVista vista(Proveedor p) {
         return new ProveedorVista(p.getId(), p.getNombre(), p.getTipoDocumento(), p.getNumeroDocumento(),
                 p.getTelefono(), p.getWhatsapp(), p.getContacto(), p.getLugar(), p.getPlazoCreditoDias(),
-                p.getNotas(), p.isActivo(), soporte.deuda(p.getId()));
+                p.getNotas(), p.isActivo(),
+                SoporteCompras.tiene("COMPRAS:VER", "COMPRAS:PAGAR") ? soporte.deuda(p.getId()) : null);
     }
 
     /**
