@@ -2,25 +2,6 @@
 
 ## ADDED Requirements
 
-### Requirement: Movimientos que no se revierten a mano
-Revertir a mano el movimiento que creó un traslado, una venta, una devolución de venta o una recepción de compra MUST responder 409 `MOVIMIENTO_CON_ORIGEN`, sin cambiar el stock, e indicar cómo corregirlo. Sin acceso a la sede SHALL responder antes el 403. Los movimientos registrados a mano SHALL poder revertirse, también los de motivo COMPRA. La anulación de una venta SHALL seguir revirtiendo el suyo.
-
-#### Scenario: Despacho de un traslado
-- **WHEN** se revierte a mano el movimiento de despacho de TR-CENTRO-000001, en camino con 20 unidades
-- **THEN** el sistema responde 409 `MOVIMIENTO_CON_ORIGEN`, el stock no cambia y el traslado se puede recibir
-
-#### Scenario: Movimiento de una venta
-- **WHEN** se revierte a mano la salida de una venta confirmada
-- **THEN** el sistema responde 409 `MOVIMIENTO_CON_ORIGEN`, y la venta se puede anular después
-
-#### Scenario: Recepción aprobada
-- **WHEN** se revierte a mano el ingreso de la recepción R-0012
-- **THEN** el sistema responde 409 `MOVIMIENTO_CON_ORIGEN` e indica usar un ajuste
-
-#### Scenario: Ingreso manual por compra
-- **WHEN** se revierte un ingreso de 100 unidades registrado a mano con motivo COMPRA
-- **THEN** se crea el movimiento inverso de -100
-
 ### Requirement: Una sola reversión por movimiento
 Un movimiento MUST NOT revertirse más de una vez, aunque las solicitudes lleguen a la vez. La segunda SHALL responder 409 y no cambiar el stock.
 
