@@ -256,6 +256,12 @@ public class SoporteCompras {
         if (FONDO.equals(p.origen()) && !tiene("CAJA:OPERAR")) {
             throw ErrorNegocio.accesoDenegado("PERMISO_REQUERIDO", "Pagar desde el fondo requiere el permiso CAJA:OPERAR");
         }
+        // Sacar dinero de una cuenta es una operación de finanzas, antes de consultar la cuenta (cambio
+        // exigir-finanzas-al-pagar-desde-cuenta).
+        if (CUENTA.equals(p.origen()) && !tiene("FINANZAS:OPERAR")) {
+            throw ErrorNegocio.accesoDenegado("PERMISO_REQUERIDO",
+                    "Pagar desde una cuenta de dinero requiere el permiso FINANZAS:OPERAR");
+        }
         if (CAJA.equals(p.origen()) || FONDO.equals(p.origen())) {
             cajaDisponible();
         }

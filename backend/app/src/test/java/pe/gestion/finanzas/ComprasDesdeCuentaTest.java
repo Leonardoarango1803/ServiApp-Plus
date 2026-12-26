@@ -5,12 +5,16 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import org.junit.jupiter.api.Test;
 
 import com.fasterxml.jackson.databind.JsonNode;
 
-/** Cambio cuentas-y-prestamos, tareas 6.1 y 6.2: compras y abonos a proveedores pagados desde una cuenta. */
+/**
+ * Cambio cuentas-y-prestamos, tareas 6.1 y 6.2: compras y abonos a proveedores pagados desde una cuenta. Cambio
+ * exigir-finanzas-al-pagar-desde-cuenta (issue #44): pagar desde una cuenta exige además FINANZAS:OPERAR.
+ */
 class ComprasDesdeCuentaTest extends PruebaFinanzas {
 
     private static final String CXP = "/api/v1/cuentas-por-pagar";
@@ -97,5 +101,75 @@ class ComprasDesdeCuentaTest extends PruebaFinanzas {
         assertThat(post_(CXP + "/abonos", e.token(), Map.of("proveedorId", rosita, "origen", "CUENTA",
                 "cuentaId", pos, "monto", 10)).estado()).isEqualTo(400);
         assertThat(deuda(rosita)).isEqualByComparingTo("1940");
+    }
+
+    // ---------- Permiso de finanzas para pagar desde una cuenta (exigir-finanzas-al-pagar-desde-cuenta) ----------
+
+    private static final Set<String> COMPRAS = Set.of("COMPRAS:VER", "COMPRAS:GESTIONAR", "COMPRAS:PAGAR");
+
+    private int cantidadCompras() {
+        return exigir(get_("/api/v1/compras", e.token()), 200).path("cantidad").asInt();
+    }
+
+    private static void sinPermiso(Respuesta r) {
+        assertThat(r.estado()).as(r.cuerpo().toString()).isEqualTo(403);
+        assertThat(r.codigo()).isEqualTo("PERMISO_REQUERIDO");
+        assertThat(r.cuerpo().toString()).contains("FINANZAS:OPERAR");
+    }
+
+    @Test
+    void compraDesdeUnaCuentaExigeElPermisoDeFinanzas() {
+        String bcp = banco("BCP Tienda", 1000, null);
+        String rosita = proveedor("Confecciones Rosita");
+        String sinFinanzas = usuario("Compras", COMPRAS);
+        Set<String> ambos = new java.util.HashSet<>(COMPRAS);
+        ambos.add("FINANZAS:OPERAR");
+        String conFinanzas = usuario("Tesorera", ambos);
+        int antes = cantidadCompras();
+
+        // Toda la compra desde la cuenta
+        sinPermiso(post_("/api/v1/compras", sinFinanzas, compra(rosita, 100, "cuentaId", bcp)));
+        // Un solo pago desde la cuenta: no se guarda ninguno
+        Map<String, Object> mixta = mapa("proveedorId", rosita, "lineas", List.of(lineaCompra("Jean", 1, 100)),
+                "pagos", List.of(pagoCompra("EXTERNO", 40, "medio", "Yape"), pagoCompra("CUENTA", 60, "cuentaId", bcp)));
+        sinPermiso(post_("/api/v1/compras", sinFinanzas, mixta));
+        assertThat(cantidadCompras()).isEqualTo(antes);
+        assertThat(saldo(bcp)).isEqualByComparingTo("1000");
+
+        // Otros orígenes, como hoy
+        exigir(post_("/api/v1/compras", sinFinanzas, mapa("proveedorId", rosita, "lineas",
+                List.of(lineaCompra("Jean", 1, 30)), "pagos", List.of(pagoCompra("EXTERNO", 30, "medio", "Yape")))), 201);
+
+        // Con el permiso
+        String pagada = exigir(post_("/api/v1/compras", conFinanzas, mixta), 201).path("id").asText();
+        assertThat(saldo(bcp)).isEqualByComparingTo("940");
+
+        // Anular no pide el permiso: el dinero vuelve a la cuenta
+        exigir(post_("/api/v1/compras/" + pagada + "/anulacion", sinFinanzas, Map.of("motivo", "Devuelta")), 200);
+        assertThat(saldo(bcp)).isEqualByComparingTo("1000");
+    }
+
+    @Test
+    void abonoDesdeUnaCuentaExigeElPermisoDeFinanzas() {
+        String bcp = banco("BCP Tienda", 500, null);
+        String rosita = proveedor("Confecciones Rosita");
+        comprarOk(compra(rosita, 200));
+        String sinFinanzas = usuario("Compras", COMPRAS);
+        Set<String> ambos = new java.util.HashSet<>(COMPRAS);
+        ambos.add("FINANZAS:OPERAR");
+        String conFinanzas = usuario("Tesorera", ambos);
+        Map<String, Object> abono = Map.of("proveedorId", rosita, "origen", "CUENTA", "cuentaId", bcp, "monto", 50);
+
+        sinPermiso(post_(CXP + "/abonos", sinFinanzas, abono));
+        assertThat(deuda(rosita)).isEqualByComparingTo("200");
+        assertThat(saldo(bcp)).isEqualByComparingTo("500");
+
+        String id = exigir(post_(CXP + "/abonos", conFinanzas, abono), 201).path("id").asText();
+        assertThat(deuda(rosita)).isEqualByComparingTo("150");
+        assertThat(saldo(bcp)).isEqualByComparingTo("450");
+
+        exigir(post_(CXP + "/abonos/" + id + "/anulacion", sinFinanzas, Map.of("motivo", "Rechazada")), 200);
+        assertThat(deuda(rosita)).isEqualByComparingTo("200");
+        assertThat(saldo(bcp)).isEqualByComparingTo("500");
     }
 }
