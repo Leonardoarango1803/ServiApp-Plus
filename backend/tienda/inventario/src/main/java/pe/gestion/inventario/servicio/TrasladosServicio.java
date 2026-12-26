@@ -162,7 +162,7 @@ public class TrasladosServicio {
 
         Map<UUID, ProductoInfo> productos = validarLineas(d.lineas(), true);
         LocalDate fecha = fecha(d.fecha());
-        motor.bloquear(productos.keySet());
+        motor.bloquear(productos.keySet(), List.of(origen));
         if (!motor.permiteNegativo(origen)) {
             Map<UUID, BigDecimal> pedido = d.lineas().stream().collect(Collectors.toMap(LineaPedido::productoId,
                     LineaPedido::cantidad, BigDecimal::add, LinkedHashMap::new));
@@ -322,7 +322,7 @@ public class TrasladosServicio {
             throw ErrorNegocio.validacion("fecha", "La recepción no puede ser anterior al despacho");
         }
         Map<UUID, ProductoInfo> productos = catalogo.productos(propias.stream().map(l -> l.productoId).toList());
-        motor.bloquear(productos.keySet());
+        motor.bloquear(productos.keySet(), List.of(destino));
         Movimiento mov = movimientos.saveAndFlush(new Movimiento(Movimiento.INGRESO, Traslados.MOTIVO_RECEPCION, fecha,
                 t.numero, null, null));
         boolean diferencias = false;
@@ -373,7 +373,7 @@ public class TrasladosServicio {
                 .orElseThrow(() -> ErrorNegocio.noEncontrado("Almacén de origen no encontrado"));
         List<Linea> propias = lineas.findByTrasladoIdOrderByOrdenAsc(t.id);
         Map<UUID, ProductoInfo> productos = catalogo.productos(propias.stream().map(l -> l.productoId).toList());
-        motor.bloquear(productos.keySet());
+        motor.bloquear(productos.keySet(), List.of(origen));
         Movimiento mov = movimientos.saveAndFlush(new Movimiento(Movimiento.INGRESO, Traslados.MOTIVO_ANULACION,
                 Fechas.hoy(), t.numero, texto(motivo, 300, "motivo"), null));
         for (Linea l : propias) {
@@ -486,11 +486,11 @@ public class TrasladosServicio {
 
     @Transactional(readOnly = true)
     public TrasladoVista detalle(UUID trasladoId) {
+        // Uno que no sale de las sedes del usuario ni va hacia ellas da 404, igual que uno inexistente (cambio
+        // cuadrar-stock-al-revertir-y-mudar, D5).
         Traslado t = traslados.findById(trasladoId)
+                .filter(x -> sedes.tieneAcceso(x.sedeOrigenId) || sedes.tieneAcceso(x.sedeDestinoId))
                 .orElseThrow(() -> ErrorNegocio.noEncontrado("Traslado no encontrado"));
-        if (!sedes.tieneAcceso(t.sedeOrigenId) && !sedes.tieneAcceso(t.sedeDestinoId)) {
-            sedes.resolver(t.sedeOrigenId);
-        }
         return vista(t);
     }
 

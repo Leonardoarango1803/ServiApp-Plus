@@ -13,4 +13,7 @@ public interface InventarioConsulta {
 
     /** Traslados despachados y sin recibir que salen de la sede o llegan a ella. */
     long trasladosPendientes(UUID sedeId);
+
+    /** Traslados despachados desde el almacén que siguen en camino: al anularlos, la mercadería vuelve a él. */
+    long trasladosEnCaminoDesde(UUID almacenId);
 }

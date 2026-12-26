@@ -46,6 +46,13 @@ public final class RepositoriosInventario {
     public interface MovimientoRepositorio extends JpaRepository<Movimiento, UUID> {
         Optional<Movimiento> findByIdempotencia(String idempotencia);
 
+        /**
+         * Bloquea la fila del movimiento y devuelve si ya está revertido, leído de la base y no de la entidad en memoria
+         * (cambio cuadrar-stock-al-revertir-y-mudar). Vacío si no existe.
+         */
+        @Query(value = "select revertido from movimiento where id = ?1 for update", nativeQuery = true)
+        Optional<Boolean> revertidoBloqueado(UUID id);
+
         @Query("select m from Movimiento m where m.fecha between ?1 and ?2 order by m.fecha desc, m.creadoEn desc")
         List<Movimiento> entre(LocalDate desde, LocalDate hasta);
     }
@@ -117,6 +124,9 @@ public final class RepositoriosInventario {
 
         @Query("select count(t) from Traslado t where t.estado = 'EN_TRANSITO' and (t.sedeOrigenId = ?1 or t.sedeDestinoId = ?1)")
         long pendientesDeSede(UUID sedeId);
+
+        @Query("select count(t) from Traslado t where t.estado = 'EN_TRANSITO' and t.almacenOrigenId = ?1")
+        long enCaminoDesde(UUID almacenId);
     }
 
     public interface TrasladoLineaRepositorio extends JpaRepository<Traslados.Linea, UUID> {

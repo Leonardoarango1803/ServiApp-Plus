@@ -30,6 +30,14 @@ public final class RepositoriosEmpresa {
         long countByActivoTrue();
 
         List<Sede> findByActivoTrueOrderByCodigo();
+
+        @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
+        @Query("select s from Sede s where s.id = ?1")
+        Optional<Sede> bloquear(UUID id);
+
+        /** Bloqueo compartido de la sede; devuelve si está activa, leído de la base. Vacío si no existe. */
+        @Query(value = "select activo from sede where id = ?1 for share", nativeQuery = true)
+        Optional<Boolean> activaFijada(UUID id);
     }
 
     public interface UsuarioSedeRepositorio extends JpaRepository<UsuarioSede, UsuarioSede.Clave> {
