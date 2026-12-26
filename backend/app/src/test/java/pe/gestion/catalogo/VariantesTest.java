@@ -180,6 +180,89 @@ class VariantesTest extends PruebaSimuladores {
                 List.of("TALLA", "COLOR", "MANGA", "TALLA"))).estado()).isEqualTo(400);
     }
 
+    // ---------- Topes antes de armar combinaciones (limitar-combinaciones-variantes) ----------
+
+    /** Crea un atributo con {@code n} valores (V1, V2, ...) y devuelve sus códigos. */
+    private List<String> atributoConValores(String codigo, int n) {
+        String id = exigir(post_(ATRIBUTOS, e.token(), Map.of("codigo", codigo, "nombre", codigo)), 201)
+                .path("id").asText();
+        List<String> codigos = new java.util.ArrayList<>();
+        for (int i = 1; i <= n; i++) {
+            exigir(post_(ATRIBUTOS + "/" + id + "/valores", e.token(), Map.of("codigo", "V" + i, "nombre", "V" + i)),
+                    201);
+            codigos.add("V" + i);
+        }
+        return codigos;
+    }
+
+    @Test
+    void topeDeCienValoresPorAtributo() {
+        atributoConValores("SABOR", 100);
+        String id = atributo("SABOR").path("id").asText();
+        Respuesta r = post_(ATRIBUTOS + "/" + id + "/valores", e.token(), Map.of("codigo", "V101", "nombre", "V101"));
+        assertThat(r.estado()).isEqualTo(422);
+        assertThat(r.codigo()).isEqualTo("DEMASIADOS_VALORES");
+        assertThat(atributo("SABOR").path("valores")).hasSize(100);
+    }
+
+    @Test
+    void generacionRechazaElProductoAntesDeArmarlo() {
+        List<String> a = atributoConValores("AA", 30);
+        List<String> b = atributoConValores("BB", 30);
+        List<String> c = atributoConValores("CC", 30);
+        String modelo = exigir(post_(MODELOS, e.token(), datosModelo("CUBO", "Cubo", 10, 5, null,
+                List.of("AA", "BB", "CC"))), 201).path("id").asText();
+        Respuesta r = post_(MODELOS + "/" + modelo + "/variantes/generacion", e.token(),
+                Map.of("valores", Map.of("AA", a, "BB", b, "CC", c)));
+        assertThat(r.estado()).isEqualTo(422);
+        assertThat(r.codigo()).isEqualTo("DEMASIADAS_VARIANTES");
+        assertThat(r.cuerpo().path("cantidad").asLong()).isEqualTo(27000);
+        assertThat(exigir(get_(MODELOS + "/" + modelo, e.token()), 200).path("variantes")).isEmpty();
+    }
+
+    @Test
+    void generacionCuentaLasCombinacionesQueYaExisten() {
+        List<String> a = atributoConValores("AA", 15);
+        List<String> b = atributoConValores("BB", 20);
+        String modelo = exigir(post_(MODELOS, e.token(), datosModelo("PLANO", "Plano", 10, 5, null,
+                List.of("AA", "BB"))), 201).path("id").asText();
+        JsonNode primera = exigir(post_(MODELOS + "/" + modelo + "/variantes/generacion", e.token(),
+                Map.of("valores", Map.of("AA", a, "BB", b.subList(0, 10)))), 200);
+        assertThat(primera.path("creadas")).hasSize(150);
+        JsonNode segunda = exigir(post_(MODELOS + "/" + modelo + "/variantes/generacion", e.token(),
+                Map.of("valores", Map.of("AA", a, "BB", b))), 200);
+        assertThat(segunda.path("creadas")).hasSize(150);
+        assertThat(exigir(get_(MODELOS + "/" + modelo, e.token()), 200).path("variantes")).hasSize(300);
+    }
+
+    @Test
+    void generacionRechazaMasDeCienCodigosPorAtributo() {
+        String modelo = poloBasico(null);
+        List<String> repetidos = java.util.Collections.nCopies(101, "S");
+        Respuesta r = post_(MODELOS + "/" + modelo + "/variantes/generacion", e.token(),
+                Map.of("valores", Map.of("TALLA", repetidos, "COLOR", List.of("NEG"))));
+        assertThat(r.estado()).isEqualTo(400);
+        assertThat(r.cuerpo().path("errores").findValuesAsText("campo")).contains("valores");
+        assertThat(exigir(get_(MODELOS + "/" + modelo, e.token()), 200).path("variantes")).isEmpty();
+    }
+
+    @Test
+    void matrizDemasiadoGrandeSeRechazaAntesDeArmarla() {
+        List<String> a = atributoConValores("AA", 20);
+        List<String> b = atributoConValores("BB", 20);
+        List<String> c = atributoConValores("CC", 20);
+        String modelo = exigir(post_(MODELOS, e.token(), datosModelo("DIAG", "Diagonal", 10, 5, null,
+                List.of("AA", "BB", "CC"))), 201).path("id").asText();
+        for (int i = 0; i < 20; i++) {
+            exigir(post_(MODELOS + "/" + modelo + "/variantes/generacion", e.token(), Map.of("valores",
+                    Map.of("AA", List.of(a.get(i)), "BB", List.of(b.get(i)), "CC", List.of(c.get(i))))), 200);
+        }
+        Respuesta r = get_(MODELOS + "/" + modelo + "/matriz-stock", e.token());
+        assertThat(r.estado()).isEqualTo(422);
+        assertThat(r.codigo()).isEqualTo("MATRIZ_DEMASIADO_GRANDE");
+        assertThat(r.cuerpo().path("celdas").asLong()).isEqualTo(8000);
+    }
+
     // ---------- Herencia y precio propio ----------
 
     @Test
