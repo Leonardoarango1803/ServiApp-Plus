@@ -22,6 +22,9 @@ class ExportacionReportesTest extends PruebaReportes {
     @Autowired
     LimitesReportes limites;
 
+    @Autowired
+    pe.gestion.reportes.servicio.EjecucionesReportes ejecuciones;
+
     private final LocalDate hoy = Fechas.hoy();
 
     private Descarga exportar(String id, String formato, Object cuerpo) {
@@ -86,6 +89,25 @@ class ExportacionReportesTest extends PruebaReportes {
         assertThat(filasHoja(xlsx.bytes())).containsExactly("Sede|Categoría|Venta neta",
                 "Centro|Gorras|100.00", "Centro|Polos|300.00", "Subtotal Centro||400.00",
                 "Norte|Polos|200.00", "Subtotal Norte||200.00", "Total||600.00");
+    }
+
+    /** Cambio limitar-rangos-y-ejecuciones, revisión de seguridad: la exportación cuenta en el tope de la empresa. */
+    @Test
+    void exportarConLaEmpresaEnSuTopeResponde429() {
+        String id = guardar("Líneas", "VENTAS_LINEAS", diseno(List.of(col("fecha"), col("productoCodigo"))));
+        List<pe.gestion.reportes.servicio.EjecucionesReportes.Permiso> ocupados = new java.util.ArrayList<>();
+        try {
+            for (int i = 0; i < limites.maxEjecucionesEmpresa(); i++) {
+                ocupados.add(ejecuciones.tomar(e.id(), java.util.UUID.randomUUID()));
+            }
+            Descarga llena = exportar(id, "csv", null);
+            assertThat(llena.estado()).isEqualTo(429);
+        } finally {
+            ocupados.forEach(pe.gestion.reportes.servicio.EjecucionesReportes.Permiso::close);
+        }
+        // Libre otra vez, y el lugar de la exportación se suelta al terminar el archivo.
+        assertThat(exportar(id, "csv", null).estado()).isEqualTo(200);
+        assertThat(exportar(id, "csv", null).estado()).isEqualTo(200);
     }
 
     @Test

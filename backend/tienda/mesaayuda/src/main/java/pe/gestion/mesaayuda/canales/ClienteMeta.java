@@ -18,6 +18,12 @@ public interface ClienteMeta {
 
     Respuesta subir(String ruta, String token, String mime, String nombre, byte[] contenido);
 
-    /** Contenido de una URL absoluta de descarga de Meta, con el token. */
+    /** Tamaño máximo de un adjunto entrante: la descarga se corta al pasarlo. */
+    long MAX_DESCARGA = 16L * 1024 * 1024;
+
+    /**
+     * Contenido de una URL absoluta de descarga de Meta, con el token. Más de {@link #MAX_DESCARGA} bytes responde
+     * 422 {@code ADJUNTO_MUY_GRANDE} sin leer el resto.
+     */
     byte[] descargar(String url, String token);
 }

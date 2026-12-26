@@ -34,6 +34,9 @@ import pe.gestion.ventas.datos.RepositoriosVentas.ReporteDiarioRepositorio;
 @Service
 public class ReportesDiariosServicio {
 
+    /** Días máximos del listado de reportes diarios (cambio limitar-rangos-y-ejecuciones). */
+    static final int MAX_DIAS_LISTADO = 92;
+
     public record Pago(String medioPago, BigDecimal monto) {}
 
     /** {@code descuentos}: total declarado de descuentos del día, informativo (nulo = 0). */
@@ -258,6 +261,13 @@ public class ReportesDiariosServicio {
 
     @Transactional(readOnly = true)
     public List<ReporteVista> listar(LocalDate desde, LocalDate hasta, UUID sedeId) {
+        // Cada reporte se arma con su desglose: el listado abarca hasta un trimestre.
+        if (desde == null || hasta == null || hasta.isBefore(desde)) {
+            throw ErrorNegocio.validacion("hasta", "Indique un rango de fechas válido");
+        }
+        if (java.time.temporal.ChronoUnit.DAYS.between(desde, hasta) + 1 > MAX_DIAS_LISTADO) {
+            throw ErrorNegocio.validacion("hasta", "El listado abarca hasta " + MAX_DIAS_LISTADO + " días");
+        }
         java.util.Optional<java.util.Set<UUID>> visibles = sedes.paraConsulta(sedeId);
         return reportes.findByFechaBetweenOrderByFechaAsc(desde, hasta).stream()
                 .filter(r -> visibles.map(v -> v.contains(r.getSedeId())).orElse(true))

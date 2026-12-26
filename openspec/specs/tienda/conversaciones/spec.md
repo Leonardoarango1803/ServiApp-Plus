@@ -126,3 +126,14 @@ Las últimas ventas y el saldo por cobrar del cliente vinculado SHALL mostrar so
 #### Scenario: Cliente que compra en dos tiendas
 - **WHEN** el cliente tiene ventas en CENTRO y NORTE, y un usuario de NORTE abre la ficha del contacto
 - **THEN** ve solo las últimas ventas de NORTE y lo que el cliente debe en NORTE
+
+### Requirement: Descarga acotada de adjuntos entrantes
+La descarga de un adjunto entrante desde el proveedor SHALL usar un tiempo de espera de 10 segundos para conectar y de 30 segundos sin recibir datos. El sistema MUST dejar de leerla al pasar de 16 MB, aunque el proveedor no informe el tamaño, y tratarla como hoy trata un adjunto de más de 16 MB.
+
+#### Scenario: Documento de 80 MB
+- **WHEN** un cliente envía por WhatsApp un documento de 80 MB
+- **THEN** el sistema deja de leerlo al pasar los 16 MB, no lo guarda y el mensaje queda en la conversación como cuando un adjunto pasa el tope
+
+#### Scenario: Proveedor que no responde
+- **WHEN** la descarga de un adjunto no recibe datos en 30 segundos
+- **THEN** el sistema la corta y la trata como una descarga fallida

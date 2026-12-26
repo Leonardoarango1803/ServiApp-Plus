@@ -211,3 +211,10 @@ El tiempo máximo de espera entre operaciones MUST NOT cancelar el registro de l
 #### Scenario: Rechazo con la venta ocupada
 - **WHEN** el proveedor rechaza un comprobante y los datos de su venta están ocupados más de 10 segundos
 - **THEN** al liberarse, el comprobante queda rechazado y no se vuelve a enviar
+
+### Requirement: Memoria acotada del proveedor simulado
+El proveedor simulado de facturación SHALL guardar hasta 10 000 tickets de resúmenes y bajas. Al pasar ese número, MUST descartar los más antiguos. Consultar un ticket descartado responde como un ticket que no existe.
+
+#### Scenario: Ticket número 10 001
+- **WHEN** el proveedor simulado recibe el ticket número 10 001
+- **THEN** descarta el más antiguo y guarda el nuevo

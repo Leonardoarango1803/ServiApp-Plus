@@ -178,6 +178,25 @@ class SimuladoresTest extends PruebaSimuladores {
         assertThat(deCategoria.path("origenAumento").asText()).isEqualTo("HISTORIAL");
     }
 
+    /** Cambio limitar-rangos-y-ejecuciones, revisión de seguridad: una promoción que empezó hace más de 366 días no se aprende. */
+    @Test
+    void promocionPasadaDeHaceMasDeUnAnioNoSeAprende() {
+        String polo = producto("POLO", 22, 40, null, 200);
+        vendido(polo, 56, 56 * 40, hoy.minusDays(30));
+        vendido(polo, 30, 30 * 40, hoy.minusDays(15));
+        String id = crearPromocion("Desde el año 1", "DESCUENTO", Map.of("porcentaje", 10, "productos", List.of(polo)));
+        sql(baseDe(e.id()), "UPDATE promocion SET desde = DATE '0001-01-01', hasta = DATE '" + hoy.minusDays(11)
+                + "' WHERE id = '" + id + "'");
+        configurar("HISTORIAL", null);
+
+        long inicio = System.nanoTime();
+        JsonNode s = simularPromocion(solicitud(promo("Polos", "DESCUENTO",
+                Map.of("porcentaje", 15, "productos", List.of(polo)), 1, 10), 20));
+        assertThat(java.time.Duration.ofNanos(System.nanoTime() - inicio)).isLessThan(java.time.Duration.ofSeconds(5));
+        assertThat(s.path("origenAumento").asText()).isEqualTo("MANUAL");
+        assertThat(elementos(s.path("promocionesUsadas"))).isEmpty();
+    }
+
     @Test
     void respaldoManualSinHistorial() {
         String polo = producto("POLO", 22, 40, null, 100);
