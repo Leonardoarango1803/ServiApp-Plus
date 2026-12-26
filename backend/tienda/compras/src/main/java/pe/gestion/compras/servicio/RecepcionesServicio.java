@@ -20,6 +20,7 @@ import jakarta.persistence.PersistenceContext;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
 
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -28,6 +29,7 @@ import pe.gestion.almacenes.AlmacenesApi;
 import pe.gestion.almacenes.AlmacenesApi.AlmacenInfo;
 import pe.gestion.catalogo.CatalogoApi;
 import pe.gestion.catalogo.CatalogoApi.ProductoInfo;
+import pe.gestion.compartido.api.CargosPersonal;
 import pe.gestion.compartido.api.ListasValores;
 import pe.gestion.compartido.api.OperacionesCompraCaja;
 import pe.gestion.compartido.api.Pagina;
@@ -144,13 +146,16 @@ public class RecepcionesServicio {
     private final CatalogoApi catalogo;
     private final InventarioApi inventario;
     private final AdjuntosServicio adjuntos;
+    private final ObjectProvider<CargosPersonal> personal;
 
     RecepcionesServicio(RecepcionRepositorio recepciones, RecepcionLineaRepositorio lineas,
                         RecepcionGastoRepositorio gastos, RecepcionEventoRepositorio eventos,
                         CompraRepositorio compras, CompraLineaRepositorio lineasCompra, PedidoRepositorio pedidosRepo,
                         PedidoLineaRepositorio lineasPedido, PedidosServicio pedidos, SoporteCompras soporte,
                         SedeConsulta sedes, Parametros parametros, AlmacenesApi almacenes, CatalogoApi catalogo,
-                        InventarioApi inventario, AdjuntosServicio adjuntos) {
+                        InventarioApi inventario, AdjuntosServicio adjuntos,
+                        ObjectProvider<CargosPersonal> personal) {
+        this.personal = personal;
         this.recepciones = recepciones;
         this.lineas = lineas;
         this.gastos = gastos;
@@ -179,8 +184,11 @@ public class RecepcionesServicio {
         eventos.save(e);
     }
 
+    /** La recepción bloqueada, si es de una sede del usuario; antes de mirar su estado. */
     private Recepcion bloqueada(UUID id) {
-        return recepciones.bloquear(id).orElseThrow(() -> ErrorNegocio.noEncontrado("Recepción no encontrada"));
+        Recepcion r = recepciones.bloquear(id).orElseThrow(() -> ErrorNegocio.noEncontrado("Recepción no encontrada"));
+        sedes.resolver(r.getSedeId());
+        return r;
     }
 
     private static void exigirEstado(Recepcion r, String accion, String... estados) {
@@ -196,13 +204,15 @@ public class RecepcionesServicio {
     @Transactional
     public RecepcionVista registrar(RecepcionDatos d) {
         UUID sede = sedes.resolverParaEscribir(d.sedeId());
+        // La sede del almacén antes que su estado, sin distinguir uno ajeno de uno que no existe.
+        if (d.almacenId() != null && !almacenes.almacen(d.almacenId()).map(AlmacenInfo::sedeId).filter(sede::equals)
+                .isPresent()) {
+            throw ErrorNegocio.validacion("almacenId", "El almacén no pertenece a la sede");
+        }
         AlmacenInfo almacen = d.almacenId() == null
                 ? almacenes.tiendaDeSede(sede).orElseThrow(() -> ErrorNegocio.validacion("almacenId",
                         "La sede no tiene almacén de tienda; indique el almacén"))
                 : almacenes.activoRequerido(d.almacenId(), "almacenId");
-        if (!sede.equals(almacen.sedeId())) {
-            throw ErrorNegocio.validacion("almacenId", "El almacén no pertenece a la sede");
-        }
         String origen = d.origen() == null ? Recepcion.ENCOMIENDA : d.origen().toUpperCase(Locale.ROOT);
         Recepcion r = new Recepcion();
         r.setSedeId(sede);
@@ -270,9 +280,10 @@ public class RecepcionesServicio {
 
     private void agregar(Recepcion r, List<UUID> idsCompras, UUID pedidoId, List<LineaManual> manuales) {
         for (UUID cid : idsCompras == null ? List.<UUID>of() : new HashSet<>(idsCompras)) {
-            Compra c = compras.bloquear(cid).orElseThrow(() -> ErrorNegocio.validacion("compras", "Compra no encontrada"));
-            if (!c.vigente() || !c.getSedeId().equals(r.getSedeId())) {
-                throw ErrorNegocio.validacion("compras", "La compra " + cid + " no está vigente en la sede");
+            Compra c = compras.bloquear(cid).filter(x -> x.getSedeId().equals(r.getSedeId()))
+                    .orElseThrow(() -> ErrorNegocio.validacion("compras", "Compra no encontrada en la sede"));
+            if (!c.vigente()) {
+                throw ErrorNegocio.validacion("compras", "La compra " + cid + " no está vigente");
             }
             if (c.getRecepcionId() != null) {
                 String otra = recepciones.findById(c.getRecepcionId()).map(Recepcion::getNumero).orElse("");
@@ -386,6 +397,10 @@ public class RecepcionesServicio {
         }
         PagoDatos pago = new PagoDatos(origen, d.monto(), d.medio(), d.referencia(), d.cajaId(), null, null);
         BigDecimal monto = soporte.validarPago(pago, "gasto");
+        CargosPersonal cargos = personal.getIfAvailable();
+        if (d.empleadoId() != null && cargos != null) {
+            cargos.verificarActivoEnSede(d.empleadoId(), "empleadoId");
+        }
         RecepcionGasto g = new RecepcionGasto();
         g.setRecepcionId(r.getId());
         g.setCategoria(categoria);
@@ -618,7 +633,8 @@ public class RecepcionesServicio {
 
     @Transactional(readOnly = true)
     public RecepcionVista detalle(UUID id) {
-        return vista(recepciones.findById(id).orElseThrow(() -> ErrorNegocio.noEncontrado("Recepción no encontrada")));
+        return vista(recepciones.findById(id).filter(r -> sedes.visible(r.getSedeId()))
+                .orElseThrow(() -> ErrorNegocio.noEncontrado("Recepción no encontrada")));
     }
 
     @Transactional(readOnly = true)

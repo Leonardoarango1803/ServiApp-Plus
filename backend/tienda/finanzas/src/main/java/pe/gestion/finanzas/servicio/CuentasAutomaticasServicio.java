@@ -181,12 +181,18 @@ class CuentasAutomaticasServicio implements MovimientosCuentas {
 
     @Override
     @Transactional
-    public String validarCuentaDeposito(UUID cuentaId, String campo) {
-        // La sede primero, para no revelar el nombre ni el estado de una cuenta ajena. Sin sede, es de toda la empresa.
+    public void exigirSede(UUID cuentaId, String campo) {
         UUID sede = libro.bloquear(cuentaId, campo).getSedeId();
         if (sede != null) {
             sedes.resolver(sede);
         }
+    }
+
+    @Override
+    @Transactional
+    public String validarCuentaDeposito(UUID cuentaId, String campo) {
+        // La sede primero, para no revelar el nombre ni el estado de una cuenta ajena. Sin sede, es de toda la empresa.
+        exigirSede(cuentaId, campo);
         CuentaDinero c = libro.operable(cuentaId, campo);
         return listas.item(ListasValores.ENTIDAD_FINANCIERA, c.getEntidad()).map(ListasValores.Item::nombre)
                 .orElse(c.getEntidad());

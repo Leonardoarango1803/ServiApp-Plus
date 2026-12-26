@@ -537,6 +537,12 @@ Pagar desde el fondo de guardado también exige `CAJA:OPERAR`. Sin el módulo `C
 
 Listas configurables: `TALLA` y `COLOR` (sembradas para los rubros ROPA y MULTIRUBRO), `TIPO_COMPROBANTE_COMPRA`, `AGENCIA_ENCOMIENDA` y `MOTIVO_NO_COMPRA`. Un ítem en uso no se borra, solo se desactiva. Las categorías de caja `ENCOMIENDA` y `PASAJES_MERCADERIA` son gastos; `PAGO_PROVEEDOR` es de sistema y la usan los abonos pagados desde la caja.
 
+**Por sede.** Quien no tiene acceso a todas las sedes trabaja solo con las compras de las suyas:
+
+- Consultar una compra, un pedido, una recepción, un abono o un adjunto de otra sede responde 404; cambiarlo responde 403 `SEDE_NO_PERMITIDA`, igual que repetir una `Idempotency-Key` usada en otra sede.
+- Los proveedores son de toda la empresa, pero su deuda, su estado de cuenta y el historial de costos cuentan solo las sedes de la persona. Dos personas pueden ver deudas distintas del mismo proveedor.
+- Una compra o un abono no se paga desde la cuenta de dinero de una sede a la que la persona no tiene acceso (403). Las cuentas sin sede sirven a todos. Un gasto de recepción tampoco va a nombre de un empleado de una sede sin acceso, ni de uno cesado.
+
 **Lista de faltantes y pedidos** (`/api/v1/compras/listas/{sedeId}` y `/api/v1/compras/pedidos`):
 
 - Cada sede tiene una lista abierta. Cada línea lleva una descripción libre, y opcionalmente cantidad, tallas, colores, precio de referencia, producto y proveedor sugerido.

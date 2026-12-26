@@ -153,6 +153,7 @@ public class ComprasServicio {
         if (idem != null) {
             Optional<Compra> previa = compras.findByIdempotencia(idem);
             if (previa.isPresent()) {
+                soporte.exigirClavePropia(previa.get().getSedeId());
                 return new ResultadoCompra(vista(previa.get()), true);
             }
         }
@@ -247,6 +248,10 @@ public class ComprasServicio {
         c.setPagado(pagado);
         c.setCredito(credito);
         c.setIdempotencia(idem);
+        if (credito.signum() > 0) {
+            // Antes que la caja o la cuenta que pagan, en el mismo orden que un abono: así no se esperan entre sí.
+            cuentas.bloquearProveedor(proveedor.getId());
+        }
         try {
             c = compras.saveAndFlush(c);
         } catch (DataIntegrityViolationException e) {
@@ -284,9 +289,16 @@ public class ComprasServicio {
         return new ResultadoCompra(vista(c), false);
     }
 
+    /** La compra bloqueada, si es de una sede del usuario; antes de mirar su estado. */
+    private Compra bloqueada(UUID id) {
+        Compra c = compras.bloquear(id).orElseThrow(() -> ErrorNegocio.noEncontrado("Compra no encontrada"));
+        sedes.resolver(c.getSedeId());
+        return c;
+    }
+
     @Transactional
     public CompraVista corregirComprobante(UUID id, ComprobanteDatos d) {
-        Compra c = compras.bloquear(id).orElseThrow(() -> ErrorNegocio.noEncontrado("Compra no encontrada"));
+        Compra c = bloqueada(id);
         if (!c.vigente()) {
             throw ErrorNegocio.conflicto("La compra está anulada");
         }
@@ -307,7 +319,7 @@ public class ComprasServicio {
     public CompraVista anular(UUID id, String motivo, UUID cajaId) {
         String m = SoporteCompras.largo(SoporteCompras.obligatorio(motivo, "motivo",
                 "El motivo de anulación es obligatorio"), 300, "motivo");
-        Compra c = compras.bloquear(id).orElseThrow(() -> ErrorNegocio.noEncontrado("Compra no encontrada"));
+        Compra c = bloqueada(id);
         if (!c.vigente()) {
             throw ErrorNegocio.conflicto("La compra ya está anulada");
         }
@@ -345,7 +357,8 @@ public class ComprasServicio {
 
     @Transactional(readOnly = true)
     public CompraVista detalle(UUID id) {
-        return vista(compras.findById(id).orElseThrow(() -> ErrorNegocio.noEncontrado("Compra no encontrada")));
+        return vista(compras.findById(id).filter(c -> sedes.visible(c.getSedeId()))
+                .orElseThrow(() -> ErrorNegocio.noEncontrado("Compra no encontrada")));
     }
 
     @Transactional(readOnly = true)
