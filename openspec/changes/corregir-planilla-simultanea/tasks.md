@@ -1,0 +1,27 @@
+# Tasks
+
+## 1. Pruebas que fallan antes de corregir
+
+- [ ] 1.1 Partir de `main` de GitHub con `limitar-personal-por-sede` (#14) incluido, cuando el dueño pida traerlo. Sin eso no se empieza.
+- [ ] 1.2 Crear `PlanillaSimultaneaTest` con las dos anulaciones a la vez, en la caja y en el fondo. Forzar el cruce reteniendo el periodo desde otra transacción hasta que las dos esperan. Verificar que con el código actual se registran dos reversiones.
+- [ ] 1.3 Agregar a la misma clase planilla y propuesta de asistencia a la vez, con dos homónimos, dos pagos de los mismos empleados en orden contrario y el mismo envío dos veces. Verificar que los cruces fallan con el código actual.
+- [ ] 1.4 Agregar a `PagosCajaFondoTest` las claves parecidas, la misma clave con otro periodo y con otro origen, el lote con un neto 0.00, la repetición de un pago anulado y la clave de 101 caracteres.
+
+## 2. Corrección
+
+- [ ] 2.1 `anular`: leer el pago después de bloquear el periodo (D1). Verificar con 1.2 en verde.
+- [ ] 2.2 `pagar`: clave exacta, contenido distinto, largo y envíos a la vez (D2 a D4). Verificar con 1.4 en verde.
+- [ ] 2.3 Orden por id del empleado en `generarLote`, `proponer` y `pagar`, sin cambiar el orden de las respuestas (D5). Verificar con 1.3 en verde.
+- [ ] 2.4 Correr `PlanillaSimultaneaTest` diez veces seguidas sin fallos.
+
+## 3. Documentación y verificación
+
+- [ ] 3.1 Actualizar `backend/README.md`: qué se toma por repetición, el largo de la clave y la anulación única.
+- [ ] 3.2 Correr las pruebas del área: todo el paquete `planilla`, incluida `PersonalPorSedeTest`, `PersonalTest`, `CajaOperacionTest`, `FondoGuardadoTest` y `ArquitecturaModulosTest`. Todas en verde.
+- [ ] 3.3 Correr la suite completa con `mvn -o verify`, sin otro Maven en el árbol. Debe terminar con 0 fallos.
+- [ ] 3.4 Revisión de seguridad del diff con la skill `security-audit`, con aprobación previa del dueño. Marcar los tres hallazgos como corregidos en `docs/seguridad/REGISTRO-AUDITORIA.md`.
+
+## Workflow follow-up
+
+- Aprobado por el dueño el 2026-12-25, sin cambios. Falta programarlo.
+- Archivar con sincronización de specs y hacer el commit con `Closes #35`, `Closes #36` y `Closes #37`, cuando el dueño lo pida.
