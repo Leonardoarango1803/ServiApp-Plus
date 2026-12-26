@@ -59,6 +59,8 @@ public final class RepositoriosCatalogo {
 
         boolean existsByAtributoIdAndCodigo(UUID atributoId, String codigo);
 
+        long countByAtributoId(UUID atributoId);
+
         @Query("select coalesce(max(v.orden), 0) from AtributoValor v where v.atributoId = ?1")
         int ultimoOrden(UUID atributoId);
     }
