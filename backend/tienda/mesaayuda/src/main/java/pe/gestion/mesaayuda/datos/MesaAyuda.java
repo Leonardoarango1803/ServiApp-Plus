@@ -140,6 +140,8 @@ public final class MesaAyuda {
         public String tokenChatHash;
         public String idempotencia;
         public String ipHash;
+        /** Hash de la IP, el nombre, el teléfono y el primer mensaje de quien inició el chat web. */
+        public String huellaInicio;
         public OffsetDateTime ultimaActividad = OffsetDateTime.now();
         public OffsetDateTime creadoEn = OffsetDateTime.now();
         public OffsetDateTime actualizadoEn = OffsetDateTime.now();

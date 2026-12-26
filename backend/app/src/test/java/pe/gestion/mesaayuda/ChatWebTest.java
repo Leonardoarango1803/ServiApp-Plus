@@ -48,7 +48,8 @@ class ChatWebTest extends PruebaMesaAyuda {
     void visitanteIniciaConversaYVeLaRespuestaSinNotas() {
         chatHabilitado();
         String clave = UUID.randomUUID().toString();
-        JsonNode inicio = exigir(iniciarChat(inicio("Ana", "¿Hacen delivery a Surco?"), clave, ipAzar()), 201);
+        String ip = ipAzar();
+        JsonNode inicio = exigir(iniciarChat(inicio("Ana", "¿Hacen delivery a Surco?"), clave, ip), 201);
         String token = inicio.path("token").asText();
         assertThat(token).hasSizeGreaterThan(30);
         assertThat(inicio.path("saludo").asText()).isEqualTo("¡Hola! ¿En qué te ayudamos?");
@@ -90,8 +91,8 @@ class ChatWebTest extends PruebaMesaAyuda {
         assertThat(exigir(mensajesChat(token, m.path("secuencia").asLong()), 200).path("mensajes").get(0)
                 .path("autor").asText()).isEqualTo("VISITANTE");
 
-        // La misma clave devuelve la misma conversación.
-        JsonNode repetido = exigir(iniciarChat(inicio("Ana", "¿Hacen delivery a Surco?"), clave, ipAzar()), 201);
+        // La misma clave, desde la misma IP y con los mismos datos, devuelve la misma conversación.
+        JsonNode repetido = exigir(iniciarChat(inicio("Ana", "¿Hacen delivery a Surco?"), clave, ip), 201);
         assertThat(repetido.path("conversacionId").asText()).isEqualTo(conv);
         assertThat(exigir(get_(CONV, e.token()), 200).path("conversaciones")).hasSize(1);
     }
