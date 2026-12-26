@@ -47,7 +47,10 @@ public class ContactosServicio {
     public record Ficha(UUID id, String nombre, String telefono, boolean anonimizado, ClienteFicha cliente,
                         List<VentasApi.ClienteContacto> clientesSugeridos, List<ConversacionBreve> conversaciones,
                         List<TicketsServicio.TicketVista> tickets, List<PedidosWebConsulta.PedidoResumen> pedidos,
-                        OffsetDateTime creadoEn) {}
+                        OffsetDateTime creadoEn, String telefonoSinVerificar, ContactoBreve mismoTelefono) {}
+
+    /** Contacto con el teléfono verificado que un visitante del chat escribió: se sugiere, no se liga. */
+    public record ContactoBreve(UUID id, String nombre) {}
 
     /** Vincular: {@code clienteId}; desvincular: {@code clienteId} nulo; crear: los datos del cliente nuevo. */
     public record VinculoCliente(UUID clienteId, String tipoDocumento, String numeroDocumento, String nombre) {}
@@ -95,8 +98,13 @@ public class ContactosServicio {
             cliente = ventas.resumenCliente(c.clienteId)
                     .map(r -> new ClienteFicha(r.cliente(), r.saldo(), r.ultimasVentas())).orElse(null);
         }
-        List<VentasApi.ClienteContacto> sugeridos = c.clienteId == null && c.telefono != null
-                ? ventas.clientesPorTelefono(c.telefono) : List.of();
+        // Los clientes solo se sugieren: también por el teléfono sin verificar, porque decide un usuario.
+        String telSugerencia = c.telefono != null ? c.telefono : c.telefonoDeclarado;
+        List<VentasApi.ClienteContacto> sugeridos = c.clienteId == null && telSugerencia != null
+                ? ventas.clientesPorTelefono(telSugerencia) : List.of();
+        ContactoBreve mismoTelefono = c.telefonoDeclarado == null ? null
+                : contactos.findByTelefono(c.telefonoDeclarado).filter(x -> !x.id.equals(c.id))
+                        .map(x -> new ContactoBreve(x.id, x.nombre)).orElse(null);
         java.util.Map<UUID, String> tipos = new java.util.HashMap<>();
         canales.findAll().forEach(ca -> tipos.put(ca.id, ca.tipo));
         List<ConversacionBreve> convs = conversaciones.findByContactoIdOrderByPrimerMensajeEnDesc(c.id).stream()
@@ -108,8 +116,9 @@ public class ContactosServicio {
                 && modulos.activo(Modulos.TIENDA_WEB)) {
             pedidos = consulta.porTelefono(c.telefono, 10);
         }
+        // Los pedidos web salen solo del teléfono verificado.
         return new Ficha(c.id, c.nombre, c.telefono, c.anonimizado, cliente, sugeridos, convs,
-                tickets.deContacto(c.id), pedidos, c.creadoEn);
+                tickets.deContacto(c.id), pedidos, c.creadoEn, c.telefonoDeclarado, mismoTelefono);
     }
 
     /** Vincula el contacto con un cliente existente, lo desvincula o crea el cliente con el teléfono del contacto. */
@@ -195,6 +204,7 @@ public class ContactosServicio {
         }
         c.nombre = ANONIMIZADO;
         c.telefono = null;
+        c.telefonoDeclarado = null;
         c.clienteId = null;
         c.anonimizado = true;
         c.actualizadoEn = ahora;

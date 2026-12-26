@@ -21,7 +21,7 @@ import pe.gestion.mesaayuda.datos.MesaAyuda;
 @Component
 public class Adjuntos {
 
-    static final long MAX_ENTRANTE = 16L * 1024 * 1024;
+    static final long MAX_ENTRANTE = pe.gestion.mesaayuda.canales.ClienteMeta.MAX_DESCARGA;
     static final long MAX_IMAGEN = 5L * 1024 * 1024;
     static final long MAX_PDF = 10L * 1024 * 1024;
     static final String PDF = "application/pdf";

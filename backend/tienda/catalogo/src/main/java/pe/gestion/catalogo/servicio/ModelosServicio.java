@@ -321,7 +321,12 @@ public class ModelosServicio {
         // Valores por atributo, en el orden del atributo
         List<List<AtributoValor>> ejes = new ArrayList<>();
         for (Atributo a : attrs) {
-            Set<String> codigos = new LinkedHashSet<>(pedidos.get(a.getCodigo()));
+            List<String> lista = pedidos.get(a.getCodigo());
+            if (lista != null && lista.size() > AtributosServicio.MAX_VALORES_ATRIBUTO) {
+                throw ErrorNegocio.validacion("valores", "Indique hasta " + AtributosServicio.MAX_VALORES_ATRIBUTO
+                        + " valores de " + a.getCodigo());
+            }
+            Set<String> codigos = lista == null ? Set.of() : new LinkedHashSet<>(lista);
             if (codigos.isEmpty()) {
                 throw ErrorNegocio.validacion("valores", "Indique al menos un valor de " + a.getCodigo());
             }
@@ -340,6 +345,15 @@ public class ModelosServicio {
         }
         Set<String> existentes = productos.findByModeloIdOrderByCodigoAsc(modeloId).stream()
                 .map(Producto::getCombinacion).collect(Collectors.toCollection(HashSet::new));
+        // Cota de las combinaciones antes de armarlas: si ni descontando las existentes caben, se rechaza aquí.
+        long pedidas = 1;
+        for (List<AtributoValor> eje : ejes) {
+            pedidas = Math.multiplyExact(pedidas, (long) eje.size());
+        }
+        if (pedidas > MAX_GENERACION + (long) existentes.size()) {
+            throw ErrorNegocio.regla(DEMASIADAS_VARIANTES, "Se pueden generar hasta " + MAX_GENERACION
+                    + " variantes a la vez; pidió " + pedidas + " combinaciones").con("cantidad", pedidas);
+        }
         List<List<AtributoValor>> nuevas = new ArrayList<>();
         for (List<AtributoValor> combo : cartesiano(ejes)) {
             if (!existentes.contains(combinacion(attrs, combo))) {

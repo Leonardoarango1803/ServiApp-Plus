@@ -17,12 +17,22 @@ import org.springframework.web.client.RestClientResponseException;
 @Component
 class ClienteMetaHttp implements ClienteMeta {
 
-    private final RestClient http;
+    private static final Duration CONEXION = Duration.ofSeconds(10);
 
+    private final RestClient http;
+    /** Tiempo máximo sin recibir datos, también al descargar adjuntos. */
+    private final Duration lectura;
+
+    @org.springframework.beans.factory.annotation.Autowired
     ClienteMetaHttp(@Value("${app.mesa-ayuda.whatsapp.url-base:https://graph.facebook.com/v21.0}") String urlBase) {
+        this(urlBase, Duration.ofSeconds(30));
+    }
+
+    ClienteMetaHttp(String urlBase, Duration lectura) {
+        this.lectura = lectura;
         SimpleClientHttpRequestFactory fabrica = new SimpleClientHttpRequestFactory();
-        fabrica.setConnectTimeout(Duration.ofSeconds(10));
-        fabrica.setReadTimeout(Duration.ofSeconds(30));
+        fabrica.setConnectTimeout(CONEXION);
+        fabrica.setReadTimeout(lectura);
         this.http = RestClient.builder().baseUrl(urlBase).requestFactory(fabrica).build();
     }
 
@@ -76,11 +86,39 @@ class ClienteMetaHttp implements ClienteMeta {
 
     @Override
     public byte[] descargar(String url, String token) {
+        // Conexión directa para cortar sin leer el resto: el cliente de Spring vacía el cuerpo al cerrar.
+        java.net.HttpURLConnection con = null;
         try {
-            return RestClient.create().get().uri(java.net.URI.create(url)).header("Authorization", "Bearer " + token)
-                    .retrieve().body(byte[].class);
-        } catch (RestClientException e) {
+            java.net.URI uri = java.net.URI.create(url);
+            if (!"https".equalsIgnoreCase(uri.getScheme()) && !"http".equalsIgnoreCase(uri.getScheme())) {
+                throw new CanalMensajeria.EnvioRechazado("No se pudo descargar el adjunto de Meta");
+            }
+            con = (java.net.HttpURLConnection) uri.toURL().openConnection();
+            con.setConnectTimeout((int) CONEXION.toMillis());
+            con.setReadTimeout((int) lectura.toMillis());
+            con.setRequestProperty("Authorization", "Bearer " + token);
+            int estado = con.getResponseCode();
+            if (estado < 200 || estado >= 300) {
+                throw new CanalMensajeria.EnvioRechazado("No se pudo descargar el adjunto de Meta");
+            }
+            if (con.getContentLengthLong() > MAX_DESCARGA) {
+                throw muyGrande();
+            }
+            byte[] contenido = con.getInputStream().readNBytes((int) MAX_DESCARGA + 1);
+            if (contenido.length > MAX_DESCARGA) {
+                throw muyGrande();
+            }
+            return contenido;
+        } catch (java.io.IOException | IllegalArgumentException e) {
             throw new CanalMensajeria.EnvioRechazado("No se pudo descargar el adjunto de Meta");
+        } finally {
+            if (con != null) {
+                con.disconnect();   // cierra el socket sin leer lo que falte
+            }
         }
+    }
+
+    private static pe.gestion.compartido.error.ErrorNegocio muyGrande() {
+        return pe.gestion.compartido.error.ErrorNegocio.regla("ADJUNTO_MUY_GRANDE", "El adjunto pasa de 16 MB");
     }
 }

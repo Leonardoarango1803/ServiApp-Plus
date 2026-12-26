@@ -1,5 +1,6 @@
 package pe.gestion.simuladores.servicio;
 
+import pe.gestion.compartido.api.SedeConsulta;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
@@ -45,6 +46,8 @@ public class SimulacionServicio {
     public static final String ORIGEN_HISTORIAL = "HISTORIAL";
     private static final BigDecimal CIEN = BigDecimal.valueOf(100);
     private static final BigDecimal MIL = BigDecimal.valueOf(1000);
+    /** Días máximos de una promoción o campaña simulada, como el período base. */
+    static final int MAX_DIAS_SIMULADOS = 366;
 
     public record PromocionSolicitud(PromocionDatos promocion, LocalDate baseDesde, LocalDate baseHasta,
                                      BigDecimal aumento) {}
@@ -82,6 +85,7 @@ public class SimulacionServicio {
                                    BigDecimal variacionUnidades, List<SimuladorPrecio.ProductoSimulado> productos,
                                    SimuladorPrecio.Total total) {}
 
+    private final SedeConsulta sedes;
     private final ConfiguracionSimuladores configuracion;
     private final PreciosApi precios;
     private final VentasApi ventas;
@@ -89,7 +93,8 @@ public class SimulacionServicio {
     private final InventarioApi inventario;
 
     SimulacionServicio(ConfiguracionSimuladores configuracion, PreciosApi precios, VentasApi ventas,
-                       CatalogoApi catalogo, InventarioApi inventario) {
+                       CatalogoApi catalogo, InventarioApi inventario, SedeConsulta sedes) {
+        this.sedes = sedes;
         this.configuracion = configuracion;
         this.precios = precios;
         this.ventas = ventas;
@@ -113,6 +118,7 @@ public class SimulacionServicio {
         }
         rango("aumento", s.aumento(), CIEN.negate(), MIL);
         PromocionSimulada promo = precios.validarPromocion(s.promocion());
+        exigirDias(promo.desde(), promo.hasta(), "promocion.hasta");
         Periodo base = configuracion.periodo(s.baseDesde(), s.baseHasta());
         Set<UUID> alcanzados = precios.productosAlcanzados(promo, null);
         if (alcanzados.isEmpty()) {
@@ -129,7 +135,7 @@ public class SimulacionServicio {
         Map<String, Map<UUID, BigDecimal>> unidadesCanal = new java.util.TreeMap<>();
         Map<String, Map<UUID, List<BigDecimal>>> cantidadesCanal = new HashMap<>();
         if (canales != null) canales.forEach(c -> unidadesCanal.put(c, new HashMap<>()));
-        for (LineaVendida l : ventas.lineasVendidas(base.desde(), base.hasta(), null, alcanzados, canales)) {
+        for (LineaVendida l : deMisSedes(ventas.lineasVendidas(base.desde(), base.hasta(), null, alcanzados, canales))) {
             if (!promo.sedes().isEmpty() && !promo.sedes().contains(l.sedeId())) continue;
             unidades.merge(l.productoId(), l.cantidad(), BigDecimal::add);
             cantidades.computeIfAbsent(l.productoId(), k -> new ArrayList<>()).add(l.cantidad());
@@ -190,6 +196,17 @@ public class SimulacionServicio {
                 promo.maxPorPedido() == null ? cantidad : cantidad.min(promo.maxPorPedido()), precio);
     }
 
+    /**
+     * Lo simulado se arma por día (y por producto y canal): más de {@link #MAX_DIAS_SIMULADOS} días se rechaza antes
+     * de armar nada (cambio limitar-rangos-y-ejecuciones).
+     */
+    private static void exigirDias(LocalDate desde, LocalDate hasta, String campo) {
+        if (desde != null && hasta != null
+                && java.time.temporal.ChronoUnit.DAYS.between(desde, hasta) + 1 > MAX_DIAS_SIMULADOS) {
+            throw ErrorNegocio.validacion(campo, "Se simulan hasta " + MAX_DIAS_SIMULADOS + " días");
+        }
+    }
+
     private static List<LocalDate> diasQueRige(LocalDate desde, LocalDate hasta,
                                                java.util.function.Predicate<LocalDate> rige) {
         List<LocalDate> r = new ArrayList<>();
@@ -213,6 +230,7 @@ public class SimulacionServicio {
         rango("aumento", s.aumento(), CIEN.negate(), MIL);
         PreciosApi.CampanaInfo c = precios.campana(s.campanaId())
                 .orElseThrow(() -> ErrorNegocio.noEncontrado("Campaña no encontrada"));
+        exigirDias(c.desde(), c.hasta(), "campanaId");
         List<PromocionInfo> promos = c.promociones().stream().filter(p -> "ACTIVA".equals(p.estado())).toList();
         if (promos.isEmpty()) {
             throw ErrorNegocio.validacion("campanaId", "La campaña no tiene promociones activas para simular");
@@ -234,7 +252,7 @@ public class SimulacionServicio {
 
         Map<UUID, Map<String, BigDecimal>> unidades = new HashMap<>();
         Map<UUID, List<BigDecimal>> cantidades = new HashMap<>();
-        for (LineaVendida l : ventas.lineasVendidas(base.desde(), base.hasta(), null, ids, canales)) {
+        for (LineaVendida l : deMisSedes(ventas.lineasVendidas(base.desde(), base.hasta(), null, ids, canales))) {
             if (!ids.contains(l.productoId())) continue;
             unidades.computeIfAbsent(l.productoId(), k -> new java.util.TreeMap<>())
                     .merge(l.canal(), l.cantidad(), BigDecimal::add);
@@ -270,7 +288,7 @@ public class SimulacionServicio {
         LocalDate desde = pasadas.stream().map(PromocionPasada::desde).min(LocalDate::compareTo).orElseThrow()
                 .minusDays(diasBase);
         Map<UUID, Map<LocalDate, BigDecimal>> porDia = new HashMap<>();
-        for (LineaVendida l : ventas.lineasVendidas(desde, hoy.minusDays(1), null, null, canales)) {
+        for (LineaVendida l : deMisSedes(ventas.lineasVendidas(desde, hoy.minusDays(1), null, null, canales))) {
             porDia.computeIfAbsent(l.productoId(), k -> new HashMap<>()).merge(l.fecha(), l.cantidad(), BigDecimal::add);
         }
         Map<UUID, UUID> categoriaDe = new HashMap<>();
@@ -324,7 +342,7 @@ public class SimulacionServicio {
         }
         Set<UUID> ids = productos.stream().map(ProductoInfo::id).collect(Collectors.toSet());
         Map<UUID, BigDecimal> unidades = new HashMap<>();
-        ventas.lineasVendidas(base.desde(), base.hasta(), null, ids)
+        deMisSedes(ventas.lineasVendidas(base.desde(), base.hasta(), null, ids))
                 .forEach(l -> unidades.merge(l.productoId(), l.cantidad(), BigDecimal::add));
         Map<UUID, BigDecimal> costos = precios.costosBase(ids);
         Map<UUID, BigDecimal> stock = inventario.stockTotal(ids);
@@ -340,5 +358,11 @@ public class SimulacionServicio {
                 s.variacionUnidades() == null ? BigDecimal.ZERO : s.variacionUnidades());
         return new SimulacionPrecio(s.desde(), base.desde(), base.hasta(), base.dias(), r.variacionUnidades(),
                 r.productos(), r.total());
+    }
+
+    /** Con un usuario limitado, solo las líneas de sus sedes; sin usuario (tareas programadas), todas. */
+    private List<LineaVendida> deMisSedes(List<LineaVendida> lineas) {
+        return sedes.paraConsulta(null).map(v -> lineas.stream().filter(l -> v.contains(l.sedeId())).toList())
+                .orElse(lineas);
     }
 }

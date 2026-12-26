@@ -110,6 +110,12 @@ public class TributosServicio {
             throw ErrorNegocio.validacion("regimen", "El régimen debe ser NRUS, RER, RMT o GENERAL");
         }
         YearMonth desde = mes(d.desde(), "desde");
+        // Acotado para que el calendario no recorra siglos (cambio limitar-rangos-y-ejecuciones).
+        YearMonth maximo = YearMonth.from(Fechas.hoy()).plusMonths(12);
+        if (desde.isBefore(CalendarioTributario.PRIMER_MES) || desde.isAfter(maximo)) {
+            throw ErrorNegocio.validacion("desde", "El régimen rige desde un mes entre "
+                    + CalendarioTributario.PRIMER_MES + " y " + maximo);
+        }
         String ruc = empresa.datos().ruc();
         if ("NRUS".equals(regimen) && ruc != null && ruc.startsWith("20")) {
             throw ErrorNegocio.validacion("regimen", "Una empresa con RUC 20 no puede estar en el NRUS");

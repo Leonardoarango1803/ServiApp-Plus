@@ -52,6 +52,8 @@ public class SesionesServicio {
     public static final String SUPERVISAR = "CAJA:SUPERVISAR";
     public static final String ORIGEN_DEPOSITO = "DEPOSITO_CAJA";
     private static final String REPORTE_DIARIO = "REPORTE_DIARIO";
+    /** Días máximos de la búsqueda de sesiones (cambio limitar-rangos-y-ejecuciones). */
+    static final int MAX_DIAS_BUSQUEDA = 92;
 
     public record AperturaDatos(UUID cajaId, BigDecimal fondoInicial) {}
 
@@ -508,6 +510,10 @@ public class SesionesServicio {
         LocalDate h = hasta == null ? d : hasta;
         if (h.isBefore(d)) {
             throw ErrorNegocio.validacion("hasta", "El rango de fechas no es válido");
+        }
+        // Cada sesión se arma con sus movimientos: la búsqueda abarca hasta un trimestre.
+        if (java.time.temporal.ChronoUnit.DAYS.between(d, h) + 1 > MAX_DIAS_BUSQUEDA) {
+            throw ErrorNegocio.validacion("hasta", "La búsqueda abarca hasta " + MAX_DIAS_BUSQUEDA + " días");
         }
         java.util.Optional<java.util.Set<UUID>> visibles = sedes.paraConsulta(sedeId);
         UUID usuario = supervisor() ? usuarioId : UsuarioActual.requerido();

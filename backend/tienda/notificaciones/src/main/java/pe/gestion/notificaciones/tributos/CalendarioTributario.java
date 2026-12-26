@@ -17,6 +17,8 @@ import java.util.UUID;
 public final class CalendarioTributario {
 
     public static final String CUOTA_NRUS = "CUOTA_NRUS";
+    /** Primer mes del calendario: un régimen guardado con un inicio anterior se calcula desde aquí. */
+    public static final YearMonth PRIMER_MES = YearMonth.of(2000, 1);
     public static final String IGV_RENTA = "IGV_RENTA";
     public static final String PLAME = "PLAME";
     public static final String RENTA_ANUAL = "RENTA_ANUAL";
@@ -86,7 +88,7 @@ public final class CalendarioTributario {
     public static List<Obligacion> calcular(Entrada en, LocalDate hoy) {
         List<Obligacion> r = new ArrayList<>();
         if (en.regimenes().isEmpty()) return r;
-        YearMonth primero = en.regimenes().firstKey();
+        YearMonth primero = en.regimenes().firstKey().isBefore(PRIMER_MES) ? PRIMER_MES : en.regimenes().firstKey();
         YearMonth ultimoCerrado = YearMonth.from(hoy).minusMonths(1);
         YearMonth tope = YearMonth.of(hoy.getYear() + 1, 12);
         YearMonth ultimoCargado = en.mensual().keySet().stream().map(YearMonth::parse).filter(m -> !m.isAfter(tope))

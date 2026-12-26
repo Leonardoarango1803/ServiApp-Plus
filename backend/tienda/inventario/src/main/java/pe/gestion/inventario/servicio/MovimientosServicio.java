@@ -48,6 +48,8 @@ public class MovimientosServicio implements InventarioApi {
     public static final Set<String> MOTIVOS_AJUSTE = Set.of("CONTEO", "DETERIORO", "OTRO");
     public static final String MOTIVO_VENTA = "VENTA";
     public static final String MOTIVO_DEVOLUCION_VENTA = "DEVOLUCION_VENTA";
+    /** Prefijo de la clave con la que compras registra el ingreso de una recepción. */
+    static final String CLAVE_RECEPCION = "recepcion:";
     private static final int MAX_LINEAS = 10_000;
 
     public record Linea(UUID productoId, UUID presentacionId, BigDecimal cantidad, BigDecimal costoUnitario,
@@ -218,6 +220,10 @@ public class MovimientosServicio implements InventarioApi {
     /** Ingreso masivo identificando productos por código interno o de barras. Todo o nada. */
     @Transactional
     public Resultado ingresarMasivo(Cabecera c, List<LineaCodigo> lineas, String clave) {
+        // Se cuenta antes de buscar cada código (cambio limitar-rangos-y-ejecuciones).
+        if (lineas != null && lineas.size() > MAX_LINEAS) {
+            throw ErrorNegocio.validacion("lineas", "Máximo " + MAX_LINEAS + " líneas por movimiento");
+        }
         return ingresarMasivo(c, lineas, null, clave);
     }
 
@@ -404,6 +410,9 @@ public class MovimientosServicio implements InventarioApi {
 
     @Transactional
     public Resultado ajustar(Cabecera c, List<Conteo> conteos, String clave) {
+        if (conteos != null && conteos.size() > MAX_LINEAS) {
+            throw ErrorNegocio.validacion("conteos", "Máximo " + MAX_LINEAS + " conteos por ajuste");
+        }
         Optional<Resultado> previo = previo(clave);
         if (previo.isPresent()) {
             return previo.get();
@@ -460,11 +469,54 @@ public class MovimientosServicio implements InventarioApi {
     @Override
     @Transactional
     public UUID revertir(UUID movimientoId, String motivo) {
-        return revertirMovimiento(movimientoId, motivo).id();
+        // API interna: la usan ventas, compras y traslados al anular su documento.
+        return revertirSinControl(movimientoId, motivo).id();
     }
 
+    /**
+     * Reversión pedida por el usuario: un movimiento de una venta, una devolución, una recepción de compra o un traslado
+     * se anula desde su documento (422 MOVIMIENTO_DE_DOCUMENTO), sin tocar el stock (cambio
+     * proteger-reversion-chat-y-avisos).
+     */
     @Transactional
     public MovimientoVista revertirMovimiento(UUID movimientoId, String observacion) {
+        Movimiento original = movimientos.findById(movimientoId)
+                .orElseThrow(() -> ErrorNegocio.noEncontrado("Movimiento no encontrado"));
+        String deDocumento = deDocumento(original);
+        if (deDocumento != null) {
+            throw ErrorNegocio.regla("MOVIMIENTO_DE_DOCUMENTO", deDocumento);
+        }
+        return revertirSinControl(movimientoId, observacion);
+    }
+
+    /**
+     * Si el movimiento viene de un documento, el mensaje que dice cómo corregirlo; nulo si se registró a mano en el
+     * inventario y se puede revertir.
+     */
+    private static String deDocumento(Movimiento m) {
+        String motivo = m.getMotivo();
+        if (MOTIVO_VENTA.equals(motivo)) {
+            return "Este movimiento es de una venta: anule la venta o registre una devolución";
+        }
+        if (MOTIVO_DEVOLUCION_VENTA.equals(motivo)) {
+            return "Este movimiento es de una devolución de venta: corrija el stock con un ajuste de inventario";
+        }
+        if (pe.gestion.inventario.datos.Traslados.MOTIVO_ENVIO.equals(motivo)
+                || pe.gestion.inventario.datos.Traslados.MOTIVO_RECEPCION.equals(motivo)
+                || pe.gestion.inventario.datos.Traslados.MOTIVO_ANULACION.equals(motivo)) {
+            return "Este movimiento es de un traslado: anule el traslado si sigue en camino; si ya se recibió o se"
+                    + " anuló, registre otro traslado o un ajuste de inventario";
+        }
+        // La recepción de compras registra su ingreso con la clave recepcion:<id>; el motivo COMPRA no alcanza,
+        // porque también se usa en ingresos a mano. Una recepción aprobada no se anula.
+        if (m.getIdempotencia() != null && m.getIdempotencia().startsWith(CLAVE_RECEPCION)) {
+            return "Este movimiento es de una recepción de compra aprobada: corrija el stock con un ajuste de"
+                    + " inventario";
+        }
+        return null;
+    }
+
+    private MovimientoVista revertirSinControl(UUID movimientoId, String observacion) {
         Movimiento original = movimientos.findById(movimientoId)
                 .orElseThrow(() -> ErrorNegocio.noEncontrado("Movimiento no encontrado"));
         if (Movimiento.REVERSION.equals(original.getTipo())) {

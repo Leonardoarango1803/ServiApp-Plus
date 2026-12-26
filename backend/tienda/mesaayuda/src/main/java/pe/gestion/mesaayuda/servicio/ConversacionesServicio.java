@@ -65,7 +65,9 @@ public class ConversacionesServicio {
     public record Filtro(String estado, String canal, UUID asignadoA, Boolean sinAsignar, UUID etiquetaId,
                          String texto, OffsetDateTime cambiosDesde) {}
 
-    public record ContactoResumen(UUID id, String nombre, String telefono, UUID clienteId, boolean anonimizado) {}
+    /** {@code telefonoSinVerificar}: el que escribió un visitante del chat web; no identifica al contacto. */
+    public record ContactoResumen(UUID id, String nombre, String telefono, UUID clienteId, boolean anonimizado,
+                                  String telefonoSinVerificar) {}
 
     public record UltimoMensaje(String direccion, String tipo, String texto, OffsetDateTime fecha) {}
 
@@ -559,7 +561,7 @@ public class ConversacionesServicio {
             boolean ventana = !MesaAyuda.WHATSAPP.equals(ca.tipo)
                     || c.ventanaHasta != null && c.ventanaHasta.isAfter(ahora);
             r.add(new ConversacionResumen(c.id, c.estado, ca.tipo, new ContactoResumen(ct.id, ct.nombre, ct.telefono,
-                    ct.clienteId, ct.anonimizado), c.asignadoA, c.asignadoA == null ? null : nombres.get(c.asignadoA),
+                    ct.clienteId, ct.anonimizado, ct.telefonoDeclarado), c.asignadoA, c.asignadoA == null ? null : nombres.get(c.asignadoA),
                     ultimos.get(c.id), c.ultimoEntranteEn, c.ventanaHasta, ventana, c.pedidoRef,
                     porConv.getOrDefault(c.id, List.of()), c.fueraDeHorario, c.primerMensajeEn, c.actualizadoEn));
         }

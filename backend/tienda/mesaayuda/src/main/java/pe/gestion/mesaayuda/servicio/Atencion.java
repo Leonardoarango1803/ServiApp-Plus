@@ -103,11 +103,26 @@ public class Atencion {
                 e.momento(), media, null));
     }
 
+    /**
+     * Contacto propio de un chat web: el teléfono que escribió el visitante queda sin verificar, sin vínculo con un
+     * cliente y sin identificar al contacto (cambio proteger-reversion-chat-y-avisos).
+     */
+    public Contacto contactoDeChat(String nombre, String telefonoDeclarado) {
+        Contacto c = new Contacto();
+        c.nombre = nombre(nombre, "Visitante");
+        c.telefonoDeclarado = telefonoDeclarado;
+        return contactos.saveAndFlush(c);
+    }
+
+    private static String nombre(String nombre, String siFalta) {
+        return nombre == null || nombre.isBlank() ? siFalta
+                : (nombre.trim().length() > 120 ? nombre.trim().substring(0, 120) : nombre.trim());
+    }
+
     /** Contacto nuevo con su teléfono, vinculado al cliente de ventas si hay exactamente uno con ese teléfono. */
     public Contacto nuevoContacto(String nombre, String telefono) {
         Contacto c = new Contacto();
-        c.nombre = nombre == null || nombre.isBlank() ? (telefono == null ? "Visitante" : telefono)
-                : (nombre.trim().length() > 120 ? nombre.trim().substring(0, 120) : nombre.trim());
+        c.nombre = nombre(nombre, telefono == null ? "Visitante" : telefono);
         c.telefono = telefono;
         if (telefono != null) {
             List<VentasApi.ClienteContacto> clientes = ventas.clientesPorTelefono(telefono);

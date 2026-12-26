@@ -26,6 +26,11 @@ public final class RepositoriosCatalogo {
         @Query("select p from Producto p where p.activo = true and p.stockMinimo > 0")
         List<Producto> conStockMinimo();
 
+        /** Bloquea el producto hasta el fin de la transacción: ordena las subidas de fotos del mismo producto. */
+        @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
+        @Query("select p.id from Producto p where p.id = ?1")
+        Optional<UUID> bloquear(UUID id);
+
         List<Producto> findByActivoTrueOrderByNombreAsc();
 
         List<Producto> findByModeloIdOrderByCodigoAsc(UUID modeloId);
@@ -53,6 +58,8 @@ public final class RepositoriosCatalogo {
         Optional<AtributoValor> findByAtributoIdAndCodigo(UUID atributoId, String codigo);
 
         boolean existsByAtributoIdAndCodigo(UUID atributoId, String codigo);
+
+        long countByAtributoId(UUID atributoId);
 
         @Query("select coalesce(max(v.orden), 0) from AtributoValor v where v.atributoId = ?1")
         int ultimoOrden(UUID atributoId);

@@ -159,9 +159,18 @@ class VentasApiServicio implements VentasApi {
     @Transactional(readOnly = true)
     public java.util.Optional<ResumenCliente> resumenCliente(UUID clienteId) {
         return clientesRepo.findById(clienteId).map(c -> {
-            List<VentaResumen> ultimas = em.createQuery("select v from Venta v where v.clienteId = ?1 "
+            // Con un usuario limitado, solo las ventas de sus sedes.
+            java.util.Optional<java.util.Set<UUID>> visibles = sedes.paraConsulta(null);
+            var consulta = visibles.isPresent()
+                    ? em.createQuery("select v from Venta v where v.clienteId = ?1 and v.sedeId in ?2 "
                             + "order by v.fechaHora desc", pe.gestion.ventas.datos.Venta.class)
-                    .setParameter(1, clienteId).setMaxResults(5).getResultList().stream()
+                            .setParameter(1, clienteId).setParameter(2, visibles.get())
+                    : em.createQuery("select v from Venta v where v.clienteId = ?1 "
+                            + "order by v.fechaHora desc", pe.gestion.ventas.datos.Venta.class)
+                            .setParameter(1, clienteId);
+            List<pe.gestion.ventas.datos.Venta> encontradas = visibles.isPresent() && visibles.get().isEmpty()
+                    ? List.of() : consulta.setMaxResults(5).getResultList();
+            List<VentaResumen> ultimas = encontradas.stream()
                     .map(v -> new VentaResumen(v.getId(), v.getNumero(), v.getFechaHora(), v.getTotal(), v.getEstado(),
                             v.getCanal())).toList();
             return new ResumenCliente(contacto(c), c.getSaldo(), ultimas);

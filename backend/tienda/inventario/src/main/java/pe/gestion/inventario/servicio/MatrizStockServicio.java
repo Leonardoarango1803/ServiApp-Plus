@@ -32,6 +32,9 @@ public class MatrizStockServicio {
     public static final String ACTIVA = "ACTIVA";
     public static final String INACTIVA = "INACTIVA";
     public static final String NO_EXISTE = "NO_EXISTE";
+    public static final String MATRIZ_DEMASIADO_GRANDE = "MATRIZ_DEMASIADO_GRANDE";
+    /** Celdas de todas las matrices de un modelo, contando las combinaciones que no existen. */
+    public static final int MAX_CELDAS_MATRIZ = 5000;
 
     /** Valor de un atributo en el encabezado de filas, columnas o matrices. */
     public record Encabezado(String codigo, String nombre) {}
@@ -110,6 +113,12 @@ public class MatrizStockServicio {
         List<Encabezado> filas = ejes.get(0);
         List<Encabezado> columnas = attrs.size() > 1 ? ejes.get(1) : List.of(new Encabezado(null, null));
         List<Encabezado> matrices = attrs.size() > 2 ? ejes.get(2) : java.util.Collections.singletonList(null);
+        long totalCeldas = Math.multiplyExact(Math.multiplyExact((long) filas.size(), (long) columnas.size()),
+                (long) matrices.size());
+        if (totalCeldas > MAX_CELDAS_MATRIZ) {
+            throw ErrorNegocio.regla(MATRIZ_DEMASIADO_GRANDE, "La matriz tendría " + totalCeldas
+                    + " celdas; el máximo es " + MAX_CELDAS_MATRIZ).con("celdas", totalCeldas);
+        }
 
         List<Matriz> resultado = new ArrayList<>();
         BigDecimal totalModelo = BigDecimal.ZERO;

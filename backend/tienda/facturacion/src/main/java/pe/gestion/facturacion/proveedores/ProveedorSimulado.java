@@ -13,7 +13,6 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 import org.springframework.stereotype.Component;
@@ -46,7 +45,16 @@ public class ProveedorSimulado implements ProveedorFacturacion {
     /** Resultado planeado de un ticket y si ya se consultó una vez. */
     private record Ticket(Resultado resultado, AtomicBoolean consultado) {}
 
-    private final Map<String, Ticket> tickets = new ConcurrentHashMap<>();
+    /** Tickets que se recuerdan; al pasar este número se descartan los más antiguos (cambio limitar-rangos-y-ejecuciones). */
+    static final int MAX_TICKETS = 10_000;
+
+    private final Map<String, Ticket> tickets = java.util.Collections.synchronizedMap(
+            new java.util.LinkedHashMap<String, Ticket>() {
+                @Override
+                protected boolean removeEldestEntry(Map.Entry<String, Ticket> mayor) {
+                    return size() > MAX_TICKETS;
+                }
+            });
 
     public ProveedorSimulado() {
         // Sin dependencias: también se usa en pruebas unitarias.

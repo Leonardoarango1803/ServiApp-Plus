@@ -105,6 +105,8 @@ public final class MesaAyuda {
         public UUID id = UUID.randomUUID();
         public String nombre;
         public String telefono;
+        /** Teléfono que escribió un visitante del chat web: sin verificar, no identifica al contacto. */
+        public String telefonoDeclarado;
         public UUID clienteId;
         public boolean anonimizado;
         public OffsetDateTime creadoEn = OffsetDateTime.now();
@@ -140,6 +142,8 @@ public final class MesaAyuda {
         public String tokenChatHash;
         public String idempotencia;
         public String ipHash;
+        /** Hash de la IP, el nombre, el teléfono y el primer mensaje de quien inició el chat web. */
+        public String huellaInicio;
         public OffsetDateTime ultimaActividad = OffsetDateTime.now();
         public OffsetDateTime creadoEn = OffsetDateTime.now();
         public OffsetDateTime actualizadoEn = OffsetDateTime.now();

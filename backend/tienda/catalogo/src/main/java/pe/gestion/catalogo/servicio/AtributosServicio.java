@@ -22,6 +22,9 @@ import pe.gestion.compartido.error.ErrorNegocio;
 public class AtributosServicio {
 
     public static final String VALOR_EN_USO = "VALOR_EN_USO";
+    public static final String DEMASIADOS_VALORES = "DEMASIADOS_VALORES";
+    /** Valores de un atributo, activos o inactivos; también es el máximo de códigos por atributo al generar. */
+    public static final int MAX_VALORES_ATRIBUTO = 100;
     private static final Pattern CODIGO_ATRIBUTO = Pattern.compile("[A-Z][A-Z0-9_]{0,29}");
     private static final Pattern CODIGO_VALOR = Pattern.compile("[A-Z0-9][A-Z0-9_.]{0,19}");
 
@@ -93,6 +96,10 @@ public class AtributosServicio {
     @Transactional
     public ValorInfo agregarValor(UUID atributoId, String codigo, String nombre, Integer orden) {
         atributo(atributoId);
+        if (valores.countByAtributoId(atributoId) >= MAX_VALORES_ATRIBUTO) {
+            throw ErrorNegocio.regla(DEMASIADOS_VALORES, "Un atributo puede tener hasta " + MAX_VALORES_ATRIBUTO
+                    + " valores").con("maximo", MAX_VALORES_ATRIBUTO);
+        }
         String c = codigo == null ? "" : codigo.trim().toUpperCase();
         if (!CODIGO_VALOR.matcher(c).matches()) {
             throw ErrorNegocio.validacion("codigo", "El código tiene hasta 20 letras, dígitos, puntos o guiones bajos");

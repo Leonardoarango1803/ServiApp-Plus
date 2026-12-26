@@ -1,5 +1,6 @@
 package pe.gestion.simuladores.servicio;
 
+import pe.gestion.compartido.api.SedeConsulta;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
@@ -23,10 +24,12 @@ public class HistorialVentas {
 
     public record LineaCosteada(LineaVendida linea, BigDecimal costo) {}
 
+    private final SedeConsulta sedes;
     private final VentasApi ventas;
     private final InventarioApi inventario;
 
-    HistorialVentas(VentasApi ventas, InventarioApi inventario) {
+    HistorialVentas(VentasApi ventas, InventarioApi inventario, SedeConsulta sedes) {
+        this.sedes = sedes;
         this.ventas = ventas;
         this.inventario = inventario;
     }
@@ -36,7 +39,10 @@ public class HistorialVentas {
      * sus líneas de esa venta según la cantidad.
      */
     public List<LineaCosteada> lineas(LocalDate desde, LocalDate hasta, UUID sedeId, Collection<UUID> productoIds) {
-        List<LineaVendida> lineas = ventas.lineasVendidas(desde, hasta, sedeId, productoIds);
+        // Sin sede, con un usuario limitado, solo las líneas de sus sedes; sin usuario (tareas programadas), todas.
+        List<LineaVendida> todas = ventas.lineasVendidas(desde, hasta, sedeId, productoIds);
+        List<LineaVendida> lineas = sedeId != null ? todas : sedes.paraConsulta(null)
+                .map(v -> todas.stream().filter(l -> v.contains(l.sedeId())).toList()).orElse(todas);
         Map<UUID, Map<UUID, BigDecimal>> costos = inventario.costosDeSalida(lineas.stream()
                 .map(LineaVendida::movimientoId).filter(Objects::nonNull).toList());
         Map<String, BigDecimal> cantidades = new HashMap<>();

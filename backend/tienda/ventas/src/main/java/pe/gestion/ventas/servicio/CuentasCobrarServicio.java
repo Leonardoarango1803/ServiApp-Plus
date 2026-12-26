@@ -224,6 +224,9 @@ public class CuentasCobrarServicio implements SaldosClientes {
         if (idem != null) {
             Optional<Cobro> previo = cobros.findByIdempotencia(idem);
             if (previo.isPresent()) {
+                if (!sedes.tieneAcceso(previo.get().getSedeId())) {
+                    throw ErrorNegocio.conflicto("La clave de idempotencia ya se usó en otra operación");
+                }
                 return new ResultadoCobro(vista(previo.get()), true);
             }
         }
@@ -307,6 +310,10 @@ public class CuentasCobrarServicio implements SaldosClientes {
             throw ErrorNegocio.validacion("motivo", "El motivo de anulación es obligatorio");
         }
         Cobro cobro = cobros.findById(id).orElseThrow(() -> ErrorNegocio.noEncontrado("Cobro no encontrado"));
+        // Un cobro de otra sede no se anula (403), antes de tocar al cliente, la caja o las cuentas.
+        if (!sedes.tieneAcceso(cobro.getSedeId())) {
+            throw ErrorNegocio.accesoDenegado("SEDE_NO_PERMITIDA", "No tiene acceso a la sede de este registro");
+        }
         Cliente c = clienteBloqueado(cobro.getClienteId(), "clienteId");
         em.refresh(cobro);
         if (!cobro.vigente()) {
@@ -330,7 +337,8 @@ public class CuentasCobrarServicio implements SaldosClientes {
 
     @Transactional(readOnly = true)
     public CobroVista consultarCobro(UUID id) {
-        return vista(cobros.findById(id).orElseThrow(() -> ErrorNegocio.noEncontrado("Cobro no encontrado")));
+        return vista(cobros.findById(id).filter(x -> sedes.tieneAcceso(x.getSedeId()))
+                .orElseThrow(() -> ErrorNegocio.noEncontrado("Cobro no encontrado")));
     }
 
     private CobroVista vista(Cobro c) {
@@ -377,8 +385,12 @@ public class CuentasCobrarServicio implements SaldosClientes {
         if (h.isBefore(d)) {
             throw ErrorNegocio.validacion("hasta", "El rango de fechas no es válido");
         }
-        List<CuentaCobrar> docs = cuentas.findByClienteIdOrderByEmisionAscCreadoEnAsc(clienteId);
-        List<Cobro> cs = cobros.findByClienteIdOrderByFechaAscCreadoEnAsc(clienteId);
+        // Solo los documentos y cobros de las sedes del usuario; el saldo del cliente es el de su ficha.
+        Optional<java.util.Set<UUID>> visibles = sedes.paraConsulta(null);
+        List<CuentaCobrar> docs = cuentas.findByClienteIdOrderByEmisionAscCreadoEnAsc(clienteId).stream()
+                .filter(x -> visibles.map(v -> v.contains(x.getSedeId())).orElse(true)).toList();
+        List<Cobro> cs = cobros.findByClienteIdOrderByFechaAscCreadoEnAsc(clienteId).stream()
+                .filter(x -> visibles.map(v -> v.contains(x.getSedeId())).orElse(true)).toList();
         BigDecimal inicial = docs.stream().filter(x -> !CuentaCobrar.ANULADA.equals(x.getEstado())
                         && x.getEmision().isBefore(d)).map(CuentaCobrar::getMonto).reduce(CERO, BigDecimal::add)
                 .subtract(cs.stream().filter(x -> x.vigente() && x.getFecha().isBefore(d)).map(Cobro::getMonto)

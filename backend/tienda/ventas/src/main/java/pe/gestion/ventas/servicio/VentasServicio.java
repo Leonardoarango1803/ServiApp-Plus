@@ -220,6 +220,9 @@ public class VentasServicio {
         if (clave != null && !clave.isBlank()) {
             Optional<Venta> previa = ventas.findByIdempotencia(clave);
             if (previa.isPresent()) {
+                if (!sedes.tieneAcceso(previa.get().getSedeId())) {
+                    throw ErrorNegocio.conflicto("La clave de idempotencia ya se usó en otra operación");
+                }
                 return new Resultado(vista(previa.get()), true);
             }
         }

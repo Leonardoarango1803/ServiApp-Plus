@@ -56,10 +56,13 @@ public class EjecucionReportes {
     private final LimitesReportes limites;
     private final SedeConsulta sedes;
 
-    EjecucionReportes(EntityManager em, LimitesReportes limites, SedeConsulta sedes) {
+    private final EjecucionesReportes ejecuciones;
+
+    EjecucionReportes(EntityManager em, LimitesReportes limites, SedeConsulta sedes, EjecucionesReportes ejecuciones) {
         this.em = em;
         this.limites = limites;
         this.sedes = sedes;
+        this.ejecuciones = ejecuciones;
     }
 
     /** Una página del reporte (sin agrupar) o el reporte completo (agrupado). */
@@ -76,6 +79,16 @@ public class EjecucionReportes {
 
     private Resultado correr(FuenteReporte fuente, Definicion d, List<Filtro> filtros, int pagina, int tamano,
                              boolean todo) {
+        // Antes de consultar: un lugar del usuario y uno de la empresa (cambio limitar-rangos-y-ejecuciones).
+        try (EjecucionesReportes.Permiso permiso = ejecuciones.tomar(
+                pe.gestion.compartido.contexto.ContextoEmpresa.actual().orElse(null),
+                pe.gestion.compartido.seguridad.UsuarioActual.id().orElse(null))) {
+            return consultarConLimites(fuente, d, filtros, pagina, tamano, todo);
+        }
+    }
+
+    private Resultado consultarConLimites(FuenteReporte fuente, Definicion d, List<Filtro> filtros, int pagina,
+                                          int tamano, boolean todo) {
         // Único paso de la ejecución, la vista previa y la descarga: todas quedan limitadas a las sedes del usuario.
         Plan plan = ConstructorConsulta.armar(fuente, d, filtros, Fechas.hoy(), pagina, tamano,
                 sedes.accesibles().orElse(null));

@@ -38,6 +38,8 @@ import pe.gestion.mesaayuda.datos.RepositoriosMesaAyuda.MensajeRepositorio;
 public class ChatAtencionServicio implements ChatAtencion {
 
     static final int MAX_TEXTO = 1000;
+    /** Plazo para repetir el inicio con la misma clave: el de un reintento del cliente. */
+    static final java.time.Duration PLAZO_REPETICION = java.time.Duration.ofMinutes(10);
     static final int DIAS_VIGENCIA = 30;
     static final int LIMITE = 100;
     public static final String VISITANTE = "VISITANTE";
@@ -93,33 +95,24 @@ public class ChatAtencionServicio implements ChatAtencion {
             if (tel == null) throw ErrorNegocio.validacion("telefono", "El teléfono no es válido");
         }
         String clave = idempotencia == null || idempotencia.isBlank() ? null : hash("idem:" + idempotencia.trim());
+        String huella = huella(ipHash, n, tel, t);
         if (clave != null) {
             Optional<Conversacion> previa = conversaciones.findByIdempotencia(clave);
             if (previa.isPresent()) {
-                return reemitir(previa.get());
+                // Solo el visitante que creó el chat, en el plazo de un reintento, recibe un token nuevo. Se revisa
+                // antes que CHAT_TERMINADO para no decirle a un tercero si el chat de esa clave terminó.
+                Conversacion p = previa.get();
+                if (p.huellaInicio == null || !p.huellaInicio.equals(huella)
+                        || p.creadoEn.isBefore(OffsetDateTime.now().minus(PLAZO_REPETICION))) {
+                    throw ErrorNegocio.conflicto("La clave ya se usó en otro chat: inicie uno nuevo con otra clave");
+                }
+                return reemitir(p);
             }
         }
-        Optional<Contacto> existente = tel == null ? Optional.empty() : contactos.findByTelefono(tel);
-        Contacto contacto = existente.orElse(null);
-        if (contacto == null) {
-            contacto = atencion.nuevoContacto(n, tel);
-        }
-        // Un chat nuevo de un contacto que ya tenía uno abierto lo reemplaza: el token anterior queda sin valor y la
-        // conversación anterior se resuelve, para que un tercero que conozca el teléfono no lea esa conversación.
-        Optional<Conversacion> viva = conversaciones.viva(contacto.id, canal.id)
-                .flatMap(c -> conversaciones.paraActualizar(c.id));
+        // Cada chat tiene su propio contacto: el teléfono que escribe el visitante no está verificado, así que no lo
+        // liga a otro contacto ni a un cliente, ni toca sus conversaciones (cambio proteger-reversion-chat-y-avisos).
+        Contacto contacto = atencion.contactoDeChat(n, tel);
         OffsetDateTime ahora = OffsetDateTime.now();
-        if (viva.isPresent()) {
-            Conversacion anterior = viva.get();
-            anterior.estado = MesaAyuda.RESUELTA;
-            anterior.resueltaEn = ahora;
-            anterior.cierreAutomatico = true;
-            anterior.pendienteDesde = null;
-            anterior.tokenChatHash = null;
-            anterior.actualizadoEn = ahora;
-            conversaciones.saveAndFlush(anterior);
-            atencion.evento(anterior.id, "ESTADO", "Resuelta: el visitante inició un chat nuevo", null);
-        }
         Conversacion conv = new Conversacion();
         conv.contactoId = contacto.id;
         conv.canalId = canal.id;
@@ -127,6 +120,7 @@ public class ChatAtencionServicio implements ChatAtencion {
         conv.fueraDeHorario = !configuracion.abierto(ahora);
         conv.idempotencia = clave;
         conv.ipHash = ipHash;
+        conv.huellaInicio = huella;
         String token = token();
         conv.tokenChatHash = hash(token);
         try {
@@ -136,7 +130,7 @@ public class ChatAtencionServicio implements ChatAtencion {
                     "Ya se está iniciando este chat: reintente");
         }
         atencion.evento(conv.id, "CREADA", "Conversación nueva por CHAT_WEB", null);
-        atencion.entrante(contacto, existente.isEmpty(), canal, MesaAyuda.TEXTO, t, null, ahora, null, conv);
+        atencion.entrante(contacto, true, canal, MesaAyuda.TEXTO, t, null, ahora, null, conv);
         return new Inicio(conv.id, token, configuracion.actual().chatSaludo, visibles(conv, 0));
     }
 
@@ -260,6 +254,16 @@ public class ChatAtencionServicio implements ChatAtencion {
         byte[] b = new byte[32];
         AZAR.nextBytes(b);
         return Base64.getUrlEncoder().withoutPadding().encodeToString(b);
+    }
+
+    /** Cada parte va con su largo delante, para que ningún texto pueda imitar el separador. */
+    private static String huella(String ipHash, String nombre, String telefono, String texto) {
+        StringBuilder b = new StringBuilder("inicio");
+        for (String parte : new String[] {ipHash, nombre, telefono, texto}) {
+            String v = parte == null ? "" : parte;
+            b.append('|').append(v.length()).append(':').append(v);
+        }
+        return hash(b.toString());
     }
 
     static String hash(String valor) {

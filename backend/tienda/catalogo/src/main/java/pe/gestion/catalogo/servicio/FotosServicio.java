@@ -67,6 +67,8 @@ public class FotosServicio implements FotosApi {
     public FotoVista subir(UUID productoId, byte[] contenido) {
         exigirProducto(productoId);
         Imagenes.Imagen img = Imagenes.validar(contenido, MAX_BYTES, MIN_LADO, MAX_LADO, "archivo");
+        // Dos subidas a la vez al mismo producto se esperan antes de contar (cambio proteger-reversion-chat-y-avisos).
+        productos.bloquear(productoId);
         List<ProductoFoto> actuales = fotos.findByProductoIdOrderByOrdenAsc(productoId);
         if (actuales.size() >= MAX_FOTOS) {
             throw ErrorNegocio.regla("LIMITE_FOTOS", "Un producto admite hasta " + MAX_FOTOS + " fotos");

@@ -58,6 +58,14 @@ public class CanalWhatsApp implements CanalEnvio {
                         "components", List.of(Map.of(
                                 "type", "body",
                                 "parameters", parametros.stream()
-                                        .map(p -> Map.of("type", "text", "text", p)).toList()))));
+                                        .map(p -> Map.of("type", "text", "text", limpiar(p))).toList()))));
+    }
+
+    /**
+     * WhatsApp rechaza parámetros de plantilla con saltos de línea, tabulaciones o más de cuatro espacios seguidos: los
+     * caracteres de control y los espacios seguidos pasan a un solo espacio (cambio proteger-reversion-chat-y-avisos).
+     */
+    static String limpiar(String p) {
+        return p == null ? "" : p.replaceAll("[\\p{Cntrl}\\s]+", " ").trim();
     }
 }

@@ -1,5 +1,6 @@
 package pe.gestion.precios.campanas;
 
+import pe.gestion.compartido.api.SedeConsulta;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
@@ -53,6 +54,7 @@ public class ResultadosCampanaServicio {
                              LocalDate baseHasta, Cifras base, Map<String, Cifras> basePorCanal,
                              BigDecimal variacionUnidades, BigDecimal variacionNeto) {}
 
+    private final SedeConsulta sedes;
     private final CampanasServicio campanas;
     private final PromocionRepositorio promociones;
     private final CuponRepositorio cupones;
@@ -60,7 +62,8 @@ public class ResultadosCampanaServicio {
     private final InventarioApi inventario;
 
     ResultadosCampanaServicio(CampanasServicio campanas, PromocionRepositorio promociones, CuponRepositorio cupones,
-                              VentasApi ventas, InventarioApi inventario) {
+                              VentasApi ventas, InventarioApi inventario, SedeConsulta sedes) {
+        this.sedes = sedes;
         this.campanas = campanas;
         this.promociones = promociones;
         this.cupones = cupones;
@@ -92,16 +95,20 @@ public class ResultadosCampanaServicio {
         Set<UUID> cupos = new HashSet<>();
         cupones.findByCampanaIdOrderByCodigoAsc(id).forEach(x -> cupos.add(x.getId()));
         Set<UUID> productos = campanas.productosDestacados(c);
+        // Con un usuario limitado, solo las ventas de sus sedes; sin usuario, todas.
+        Visibles visibles = new Visibles(sedes.paraConsulta(null));
 
         List<LineaVendida> enCampana = canales.isEmpty() || desde.isAfter(hoy) ? List.of()
                 : ventas.lineasVendidas(desde, hasta, null, null, canales).stream()
+                .filter(visibles::incluye)
                 .filter(l -> promos.contains(l.promocionId()) || cupos.contains(l.cuponId())
                         || productos.contains(l.productoId()))
                 .toList();
         Set<UUID> comparables = new HashSet<>(productos);
         enCampana.forEach(l -> comparables.add(l.productoId()));
         List<LineaVendida> enBase = canales.isEmpty() || comparables.isEmpty() ? List.of()
-                : ventas.lineasVendidas(baseDesde, baseHasta, null, comparables, canales);
+                : ventas.lineasVendidas(baseDesde, baseHasta, null, comparables, canales).stream()
+                .filter(visibles::incluye).toList();
 
         Map<String, Cifras> porCanal = sumar(enCampana);
         Map<String, Cifras> basePorCanal = sumar(enBase);
@@ -142,5 +149,11 @@ public class ResultadosCampanaServicio {
     static BigDecimal variacion(BigDecimal actual, BigDecimal base) {
         if (base.signum() == 0) return null;
         return actual.subtract(base).multiply(BigDecimal.valueOf(100)).divide(base, 1, RoundingMode.HALF_UP);
+    }
+
+    private record Visibles(java.util.Optional<Set<UUID>> sedes) {
+        boolean incluye(LineaVendida l) {
+            return sedes.map(v -> v.contains(l.sedeId())).orElse(true);
+        }
     }
 }

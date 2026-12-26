@@ -39,6 +39,11 @@ public class ModoVentas {
         if (!MODOS.contains(modo)) {
             throw ErrorNegocio.validacion("modo", "Modo de ventas no válido; use uno de " + MODOS);
         }
+        // Sin sede vale para toda la empresa: lo configura solo quien tiene acceso a todas las sedes.
+        if (sedeId == null && !sedes.accesoTotal()) {
+            throw ErrorNegocio.accesoDenegado("SEDE_NO_PERMITIDA",
+                    "Configurar el modo de ventas de toda la empresa requiere acceso a todas las sedes");
+        }
         parametros.establecer(Parametros.MODO_VENTAS, modo, sedeId == null ? null : sedes.resolverParaEscribir(sedeId));
     }
 

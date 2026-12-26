@@ -155,6 +155,10 @@ public class PreciosServicio {
     public void cancelar(UUID programadoId) {
         PrecioProgramado p = programados.findById(programadoId)
                 .orElseThrow(() -> ErrorNegocio.noEncontrado("Cambio programado no encontrado"));
+        // El cambio de una sede ajena no se cancela (403); el de toda la empresa sigue como hoy.
+        if (p.getSedeId() != null && !sedes.tieneAcceso(p.getSedeId())) {
+            throw ErrorNegocio.accesoDenegado("SEDE_NO_PERMITIDA", "No tiene acceso a la sede de este cambio de precio");
+        }
         if (!PrecioProgramado.PENDIENTE.equals(p.getEstado())) {
             throw ErrorNegocio.conflicto("El cambio programado ya está " + p.getEstado());
         }

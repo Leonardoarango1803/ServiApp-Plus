@@ -91,6 +91,10 @@ public class ConsumosPersonalServicio {
             throw ErrorNegocio.validacion("motivo", "El motivo de anulación es obligatorio");
         }
         ConsumoPersonal c = consumos.findById(id).orElseThrow(() -> ErrorNegocio.noEncontrado("Consumo no encontrado"));
+        // Un consumo de otra sede no se anula (403); una sede desactivada no lo impide.
+        if (!sedes.tieneAcceso(c.getSedeId())) {
+            throw ErrorNegocio.accesoDenegado("SEDE_NO_PERMITIDA", "No tiene acceso a la sede de este registro");
+        }
         if (ConsumoPersonal.ANULADO.equals(c.getEstado())) {
             throw ErrorNegocio.conflicto("El consumo ya está anulado");
         }

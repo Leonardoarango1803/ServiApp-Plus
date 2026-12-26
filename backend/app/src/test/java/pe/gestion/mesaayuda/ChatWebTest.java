@@ -48,7 +48,8 @@ class ChatWebTest extends PruebaMesaAyuda {
     void visitanteIniciaConversaYVeLaRespuestaSinNotas() {
         chatHabilitado();
         String clave = UUID.randomUUID().toString();
-        JsonNode inicio = exigir(iniciarChat(inicio("Ana", "¿Hacen delivery a Surco?"), clave, ipAzar()), 201);
+        String ip = ipAzar();
+        JsonNode inicio = exigir(iniciarChat(inicio("Ana", "¿Hacen delivery a Surco?"), clave, ip), 201);
         String token = inicio.path("token").asText();
         assertThat(token).hasSizeGreaterThan(30);
         assertThat(inicio.path("saludo").asText()).isEqualTo("¡Hola! ¿En qué te ayudamos?");
@@ -90,23 +91,26 @@ class ChatWebTest extends PruebaMesaAyuda {
         assertThat(exigir(mensajesChat(token, m.path("secuencia").asLong()), 200).path("mensajes").get(0)
                 .path("autor").asText()).isEqualTo("VISITANTE");
 
-        // La misma clave devuelve la misma conversación.
-        JsonNode repetido = exigir(iniciarChat(inicio("Ana", "¿Hacen delivery a Surco?"), clave, ipAzar()), 201);
+        // La misma clave, desde la misma IP y con los mismos datos, devuelve la misma conversación.
+        JsonNode repetido = exigir(iniciarChat(inicio("Ana", "¿Hacen delivery a Surco?"), clave, ip), 201);
         assertThat(repetido.path("conversacionId").asText()).isEqualTo(conv);
         assertThat(exigir(get_(CONV, e.token()), 200).path("conversaciones")).hasSize(1);
     }
 
     @Test
-    void mismoContactoPorWhatsAppYPorElChat() {
+    void elChatConElTelefonoDeWhatsAppQuedaEnOtroContactoQueLoSugiere() {
+        // Cambio proteger-reversion-chat-y-avisos: el teléfono del chat no está verificado y no liga contactos.
         whatsappActivo();
         chatHabilitado();
         String wa = escribe("51987111222", "Ana", "Hola por WhatsApp");
         String contacto = conversacion(wa).path("conversacion").path("contacto").path("id").asText();
         JsonNode chat = iniciarChat("Ana", "Hola por la web", "987 111 222");
-        JsonNode conv = conversacion(chat.path("conversacionId").asText());
-        assertThat(conv.path("conversacion").path("contacto").path("id").asText()).isEqualTo(contacto);
-        JsonNode ficha = exigir(get_(MA + "/contactos/" + contacto, e.token()), 200);
-        assertThat(ficha.path("conversaciones")).hasSize(2);
+        String delChat = conversacion(chat.path("conversacionId").asText()).path("conversacion").path("contacto")
+                .path("id").asText();
+        assertThat(delChat).isNotEqualTo(contacto);
+        assertThat(exigir(get_(MA + "/contactos/" + contacto, e.token()), 200).path("conversaciones")).hasSize(1);
+        assertThat(exigir(get_(MA + "/contactos/" + delChat, e.token()), 200).path("mismoTelefono").path("id")
+                .asText()).isEqualTo(contacto);
     }
 
     @Test

@@ -186,7 +186,9 @@ public class PromocionesServicio {
     @Transactional
     public PromocionVista crear(PromocionDatos d) {
         Promocion p = new Promocion();
-        aplicar(p, validar(d));
+        Normalizada n = validar(d);
+        exigirSedes(n.sedes());
+        aplicar(p, n);
         PromocionVista v = vista(promociones.saveAndFlush(p));
         auditar("PRECIOS.PROMOCION_CREADA", p, cambios(null, foto(p)));
         return v;
@@ -195,8 +197,10 @@ public class PromocionesServicio {
     @Transactional
     public PromocionVista actualizar(UUID id, PromocionDatos d) {
         Promocion p = entidad(id);
+        exigirSedes(p.getSedes());
         Map<String, Object> antes = foto(p);
         Normalizada n = validar(d);
+        exigirSedes(n.sedes());
         if (usos.existsByPromocionId(id)) {
             boolean mismaRegla = Objects.equals(n.tipo(), p.getTipo()) && iguales(n.porcentaje(), p.getPorcentaje())
                     && iguales(n.precioOferta(), p.getPrecioOferta()) && iguales(n.cupo(), p.getCupo())
@@ -229,6 +233,7 @@ public class PromocionesServicio {
     @Transactional
     public PromocionVista pausar(UUID id) {
         Promocion p = entidad(id);
+        exigirSedes(p.getSedes());
         String antes = p.getEstado();
         p.setEstado(Promocion.PAUSADA);
         auditar("PRECIOS.PROMOCION_PAUSADA", p, Cambios.nuevos().de("estado", antes, p.getEstado()));
@@ -238,10 +243,30 @@ public class PromocionesServicio {
     @Transactional
     public PromocionVista reanudar(UUID id) {
         Promocion p = entidad(id);
+        exigirSedes(p.getSedes());
         String antes = p.getEstado();
         p.setEstado(Promocion.ACTIVA);
         auditar("PRECIOS.PROMOCION_REANUDADA", p, Cambios.nuevos().de("estado", antes, p.getEstado()));
         return vista(p);
+    }
+
+    /**
+     * Sin sedes, la promoción vale en toda la empresa: solo la cambia quien tiene acceso a todas las sedes. Con sedes,
+     * el usuario debe tener acceso a cada una (403 antes de cualquier cambio).
+     */
+    private void exigirSedes(Set<UUID> sedesPromocion) {
+        if (sedesPromocion == null || sedesPromocion.isEmpty()) {
+            if (!sedes.accesoTotal()) {
+                throw ErrorNegocio.accesoDenegado("SEDE_NO_PERMITIDA",
+                        "Las promociones de toda la empresa requieren acceso a todas las sedes");
+            }
+            return;
+        }
+        for (UUID s : sedesPromocion) {
+            if (!sedes.tieneAcceso(s)) {
+                throw ErrorNegocio.accesoDenegado("SEDE_NO_PERMITIDA", "No tiene acceso a la sede " + s);
+            }
+        }
     }
 
     private static boolean iguales(BigDecimal a, BigDecimal b) {
