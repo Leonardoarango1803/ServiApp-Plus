@@ -42,8 +42,8 @@ class SoporteSinGestionTest extends PruebaBackoffice {
                 "permisos", Set.of("CONFIGURACION:USUARIOS"))).estado()).isEqualTo(403);
         UUID admin = UUID.fromString(filas(CONTROL, "SELECT id FROM auth.usuario WHERE correo = '" + e.adminCorreo()
                 + "'").get(0).get("id").toString());
-        assertThat(put_("/api/v1/usuarios/" + admin + "/roles", token, Map.of("roles", Set.of())).estado())
-                .isEqualTo(403);
+        assertThat(put_("/api/v1/usuarios/" + admin + "/roles", token, Map.of("roles", rolMinimo(e.token())))
+                .estado()).isEqualTo(403);
         assertThat(filas(baseDe(e.id()), "SELECT 1 FROM rol WHERE nombre = 'Soporte total'")).isEmpty();
 
         // Los intentos quedan en el registro del acceso.

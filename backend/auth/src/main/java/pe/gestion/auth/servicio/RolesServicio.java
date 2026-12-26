@@ -5,6 +5,8 @@ import java.util.Set;
 import java.util.UUID;
 
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Propagation;
@@ -121,5 +123,40 @@ public class RolesServicio {
         auditoria.ifAvailable(a -> a.accion(Accion.de(Modulos.CONFIGURACION, "ROLES.ROL_EDITADO", "ROL", id)
                 .cambios(r.cambios()).detalle("usuariosAfectados", r.afectados().size())));
         return r.vista();
+    }
+
+    /**
+     * Borra un rol que nadie tiene; cuentan también las personas pendientes y las desactivadas. Si alguien lo recibe
+     * mientras se borra, lo rechaza la clave foránea y se responde igual.
+     */
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    public void eliminar(UUID id) {
+        RolVista borrado;
+        try {
+            borrado = txEmpresa.execute(estado -> {
+                Rol rol = roles.findById(id).orElseThrow(() -> ErrorNegocio.noEncontrado("Rol no encontrado"));
+                if (rol.isSistema()) {
+                    throw ErrorNegocio.conflicto("El rol de sistema no se puede borrar");
+                }
+                int personas = usuariosRoles.usuariosConRol(id).size();
+                if (personas > 0) {
+                    throw enUso(personas);
+                }
+                RolVista v = RolVista.de(rol);
+                roles.delete(rol);
+                roles.flush();
+                return v;
+            });
+        } catch (DataIntegrityViolationException e) {
+            throw enUso(usuariosRoles.usuariosConRol(id).size());
+        }
+        auditar("ROLES.ROL_ELIMINADO", id, Cambios.nuevos().de("nombre", borrado.nombre(), null)
+                .de("descripcion", borrado.descripcion(), null).de("permisos", borrado.permisos(), Set.of()));
+    }
+
+    private static ErrorNegocio enUso(int personas) {
+        return new ErrorNegocio(HttpStatus.CONFLICT, "ROL_EN_USO", (personas == 1 ? "Una persona tiene este rol"
+                : personas + " personas tienen este rol") + ": asigne otro antes de borrarlo")
+                .con("personas", personas);
     }
 }

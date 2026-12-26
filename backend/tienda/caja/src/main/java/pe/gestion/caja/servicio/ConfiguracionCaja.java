@@ -51,6 +51,10 @@ public class ConfiguracionCaja {
     /** Establece los valores indicados a nivel de empresa (sin sede) o de la sede. */
     @Transactional
     public Configuracion establecer(UUID sedeId, String modoCaja, Boolean cajaObligatoria, BigDecimal tolerancia) {
+        if (sedeId == null && !sedes.accesoTotal()) {
+            throw ErrorNegocio.accesoDenegado("SEDE_NO_PERMITIDA",
+                    "Solo quien tiene acceso a todas las sedes cambia la configuración de toda la empresa; indique la sede");
+        }
         UUID sede = sedeId == null ? null : sedes.resolverParaEscribir(sedeId);
         if (modoCaja != null) {
             if (!MODOS.contains(modoCaja)) {

@@ -88,7 +88,7 @@ class MembresiaVigenteTest extends PruebaIntegracion {
     @Test
     void elTokenDeEmpresaLlevaLaVersionDeLaMembresia() {
         EmpresaPrueba e = nuevaEmpresa();
-        Usuario u = invitar(e, "version", Set.of());
+        Usuario u = invitar(e, "version", rolMinimo(e.token()));
         Sesion s = sesion(u, e.id());
         assertThat(((Number) decoder.decode(s.acceso()).getClaims().get(UsuarioActual.CLAIM_VERSION_MEMBRESIA))
                 .intValue()).isEqualTo(version(u, e.id()));
@@ -204,8 +204,9 @@ class MembresiaVigenteTest extends PruebaIntegracion {
         EmpresaPrueba b = nuevaEmpresa();
         String correo = "doble" + UUID.randomUUID().toString().substring(0, 8) + "@empresa.test";
         String id = invitarYAceptar(a.token(), Map.of("correo", correo, "nombre", "Doble", "claveTemporal", CLAVE,
-                "roles", Set.of())).texto("id");
-        invitarYAceptar(b.token(), Map.of("correo", correo, "nombre", "Doble", "roles", Set.of()));
+                "roles", rolMinimo(a.token()))).texto("id");
+        invitarYAceptar(b.token(), Map.of("correo", correo, "nombre", "Doble",
+                "roles", rolMinimo(b.token())));
         Usuario u = new Usuario(id, correo);
         Sesion enA = sesion(u, a.id());
         Sesion enB = sesion(u, b.id());

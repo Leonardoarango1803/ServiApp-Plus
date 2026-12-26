@@ -123,4 +123,56 @@ class SimuladorCampanaCalculoTest {
         assertThat(oferta.conPromocion().descuento()).isEqualByComparingTo("50.00");
         assertThat(limitado.conPromociones().descuento()).isEqualByComparingTo("169.00");
     }
+
+    /** Cambio margen-de-campana-sin-costo. */
+    @Test
+    void unProductoSinCostoNoSumaEnElMargen() {
+        UUID poloId = UUID.randomUUID(), regalos = UUID.randomUUID(), bolsas = UUID.randomUUID();
+        var polo = new SimuladorCampana.Producto(poloId, "POLO", "Polo", d("40.00"), d("22.00"),
+                Map.of("WHATSAPP", d("10")), lineas(1, 10));
+        var bolsa = new SimuladorCampana.Producto(UUID.randomUUID(), "BOLSA", "Bolsa", d("5.00"), null,
+                Map.of("MOSTRADOR", d("10")), lineas(1, 10));
+        var promociones = List.of(new SimuladorCampana.Promocion(regalos, "Regalos", f -> true, Set.of(poloId),
+                Set.of(), porcentaje("0.10"), null));
+
+        // Un período base y una campaña de 5 días: 2 unidades por día.
+        var r = SimuladorCampana.simular(List.of(polo, bolsa), promociones, dias(5), 5, BigDecimal.ZERO);
+        assertThat(r.sinPromociones().ventaNeta()).isEqualByComparingTo("450.00");
+        assertThat(r.conPromociones().ventaNeta()).isEqualByComparingTo("410.00");
+        assertThat(r.conPromociones().unidades()).isEqualByComparingTo("20");
+        assertThat(r.conPromociones().costo()).isEqualByComparingTo("220.00");
+        assertThat(r.sinPromociones().margen()).isEqualByComparingTo("180.00");
+        assertThat(r.conPromociones().margen()).isEqualByComparingTo("140.00");
+        assertThat(r.diferenciaMargen()).isEqualByComparingTo("-40.00");
+        assertThat(r.porCanal().get("WHATSAPP").margen()).isEqualByComparingTo("140.00");
+        assertThat(r.porCanal().get("MOSTRADOR").margen()).isNull();
+        assertThat(r.productos().get(0).sinCosto()).isFalse();
+        assertThat(r.productos().get(1).sinCosto()).isTrue();
+        assertThat(r.productos().get(1).conPromociones().margen()).isNull();
+
+        // Una promoción que alcanza a los dos: su margen también es solo el del polo.
+        var ambos = List.of(new SimuladorCampana.Promocion(bolsas, "Todo", f -> true, Set.of(poloId, bolsa.id()),
+                Set.of(), porcentaje("0.10"), null));
+        var t = SimuladorCampana.simular(List.of(polo, bolsa), ambos, dias(5), 5, BigDecimal.ZERO).promociones()
+                .get(0).conPromocion();
+        assertThat(t.ventaNeta()).isEqualByComparingTo("405.00");
+        assertThat(t.margen()).isEqualByComparingTo("140.00");
+
+        // Un producto con costo y sin ventas en el período base: margen cero, no vacío.
+        var gorra = new SimuladorCampana.Producto(UUID.randomUUID(), "GORRA", "Gorra", d("30.00"), d("10.00"),
+                Map.of(), List.of());
+        var nueva = SimuladorCampana.simular(List.of(gorra, bolsa), List.of(new SimuladorCampana.Promocion(regalos,
+                "Gorras", f -> true, Set.of(gorra.id()), Set.of(), porcentaje("0.10"), null)), dias(5), 5,
+                BigDecimal.ZERO);
+        assertThat(nueva.promociones().get(0).conPromocion().margen()).isEqualByComparingTo("0");
+        assertThat(nueva.conPromociones().margen()).isEqualByComparingTo("0");
+        assertThat(nueva.diferenciaMargen()).isEqualByComparingTo("0");
+        assertThat(nueva.productos().get(0).conPromociones().margen()).isEqualByComparingTo("0");
+        assertThat(nueva.porCanal().get("MOSTRADOR").margen()).isNull();
+
+        // Ningún producto con costo.
+        var nada = SimuladorCampana.simular(List.of(bolsa), ambos, dias(5), 5, BigDecimal.ZERO);
+        assertThat(nada.conPromociones().margen()).isNull();
+        assertThat(nada.diferenciaMargen()).isNull();
+    }
 }

@@ -133,6 +133,8 @@ public class TrasladosServicio {
         if (d.almacenOrigenId() == null) {
             throw ErrorNegocio.validacion("almacenOrigenId", "Indique el almacén de origen");
         }
+        // La sede antes que el estado, para no decir nada de un almacén ajeno.
+        almacenes.almacen(d.almacenOrigenId()).ifPresent(a -> sedes.resolverParaEscribir(a.sedeId()));
         AlmacenInfo origen = almacenes.activoRequerido(d.almacenOrigenId(), "almacenOrigenId");
         UUID sedeOrigen = sedes.resolverParaEscribir(origen.sedeId());
         UUID ubicacion = d.ubicacionOrigenId() == null ? null
@@ -143,12 +145,12 @@ public class TrasladosServicio {
         if (d.solicitudId() != null) {
             solicitud = solicitudes.bloquear(d.solicitudId())
                     .orElseThrow(() -> ErrorNegocio.noEncontrado("Solicitud no encontrada"));
-            if (!Traslados.PENDIENTE.equals(solicitud.estado)) {
-                throw ErrorNegocio.conflicto("La solicitud ya no está pendiente: " + solicitud.estado);
-            }
             if (!solicitud.sedeOrigenId.equals(sedeOrigen)) {
                 throw ErrorNegocio.validacion("almacenOrigenId",
                         "La solicitud se atiende desde un almacén de la sede a la que se pidió");
+            }
+            if (!Traslados.PENDIENTE.equals(solicitud.estado)) {
+                throw ErrorNegocio.conflicto("La solicitud ya no está pendiente: " + solicitud.estado);
             }
             if (sedeDestino == null) {
                 sedeDestino = solicitud.sedeSolicitanteId;
@@ -263,10 +265,10 @@ public class TrasladosServicio {
     public TrasladoVista recibir(UUID trasladoId, Recepcion r) {
         Traslado t = traslados.bloquear(trasladoId)
                 .orElseThrow(() -> ErrorNegocio.noEncontrado("Traslado no encontrado"));
+        sedes.resolverParaEscribir(t.sedeDestinoId);
         if (!t.enTransito()) {
             throw ErrorNegocio.conflicto("El traslado " + t.numero + " ya no está en tránsito: " + t.estado);
         }
-        sedes.resolverParaEscribir(t.sedeDestinoId);
         AlmacenInfo destino;
         if (r == null || r.almacenDestinoId() == null) {
             destino = almacenes.tiendaDeSede(t.sedeDestinoId).filter(AlmacenInfo::activo)

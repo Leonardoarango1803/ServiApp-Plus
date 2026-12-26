@@ -268,12 +268,13 @@ public class EscenariosServicio {
         return new FilaGrupo(clave, nombre, medida(por(estimado.unidades(), factor), r.unidades),
                 medida(por(estimado.descuento(), factor), r.descuento),
                 medida(por(estimado.ventaNeta(), factor), r.neta),
-                medida(por(estimado.margen(), factor), conCosto ? r.margen() : null));
+                medida(conCosto ? por(estimado.margen(), factor) : null, conCosto ? r.margen() : null));
     }
 
     /**
      * Campaña contra lo real: las ventas de sus productos en sus canales durante su vigencia (hasta hoy), contra lo
-     * estimado prorrateado por los días transcurridos. Por promoción cuenta las líneas que llevan esa promoción.
+     * estimado prorrateado por los días transcurridos. Por promoción cuenta las líneas que llevan esa promoción. Si
+     * algún producto no tiene costo, el margen queda vacío en el total, las promociones y los canales.
      */
     private Comparacion compararCampana(EscenarioSimulacion e) {
         SimulacionCampana r = mapper.convertValue(e.getResultado(), SimulacionCampana.class);
@@ -436,24 +437,27 @@ public class EscenariosServicio {
         SimulacionCampana r = mapper.convertValue(e.getResultado(), SimulacionCampana.class);
         List<String> encabezados = List.of("Tipo", "Código", "Nombre", "Unidades sin campaña", "Margen sin campaña",
                 "Unidades con campaña", "Venta bruta", "Descuento", "Venta neta", "Costo", "Margen con campaña",
-                "Cupo agotado");
+                "Cupo agotado", "Sin costo");
         List<List<Object>> filas = new ArrayList<>();
         for (SimuladorCampana.ProductoSimulado p : r.resultado().productos()) {
-            filas.add(filaCampana("Producto", p.codigo(), p.nombre(), p.sinPromociones(), p.conPromociones(), null));
+            filas.add(filaCampana("Producto", p.codigo(), p.nombre(), p.sinPromociones(), p.conPromociones(), null,
+                    p.sinCosto()));
         }
         for (SimuladorCampana.PorPromocion p : r.resultado().promociones()) {
             filas.add(filaCampana("Promoción", null, p.nombre(), null, p.conPromocion(),
-                    p.cupo() == null ? null : p.cupoAgotado() ? "Sí" : "No"));
+                    p.cupo() == null ? null : p.cupoAgotado() ? "Sí" : "No", false));
         }
-        r.resultado().porCanal().forEach((canal, c) -> filas.add(filaCampana("Canal", canal, canal, null, c, null)));
+        r.resultado().porCanal().forEach((canal, c) -> filas.add(filaCampana("Canal", canal, canal, null, c, null, false)));
         return new Tabla(e.getNombre(), encabezados, filas, filaCampana("Total", null, null,
-                r.resultado().sinPromociones(), r.resultado().conPromociones(), null));
+                r.resultado().sinPromociones(), r.resultado().conPromociones(), null, false));
     }
 
     private static List<Object> filaCampana(String tipo, String codigo, String nombre, SimuladorPromocion.Escenario sin,
-                                            SimuladorPromocion.Escenario con, String agotado) {
+                                            SimuladorPromocion.Escenario con, String agotado,
+                                            boolean sinCosto) {
         return Arrays.asList(tipo, codigo, nombre, sin == null ? null : sin.unidades(), sin == null ? null : sin.margen(),
-                con.unidades(), con.ventaBruta(), con.descuento(), con.ventaNeta(), con.costo(), con.margen(), agotado);
+                con.unidades(), con.ventaBruta(), con.descuento(), con.ventaNeta(), con.costo(), con.margen(), agotado,
+                sinCosto ? "Sí" : null);
     }
 
     public static Tabla tablaComparacion(String nombre, Comparacion c) {

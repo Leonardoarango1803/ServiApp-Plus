@@ -14,6 +14,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 import org.springframework.dao.DataIntegrityViolationException;
@@ -22,6 +23,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import pe.gestion.almacenes.AlmacenesApi;
 import pe.gestion.almacenes.AlmacenesApi.AlmacenInfo;
+import pe.gestion.compartido.api.SedeConsulta;
 import pe.gestion.catalogo.CatalogoApi;
 import pe.gestion.catalogo.CatalogoApi.ProductoInfo;
 import pe.gestion.compartido.auditoria.Accion;
@@ -87,10 +89,13 @@ public class MovimientosServicio implements InventarioApi {
 
     private final ReservasServicio reservas;
     private final RegistroAuditoria auditoria;
+    private final SedeConsulta sedes;
 
     MovimientosServicio(MotorInventario motor, MovimientoRepositorio movimientos, KardexRepositorio kardex,
                         CatalogoApi catalogo, AlmacenesApi almacenes, ConsultasInventario consultas,
-                        StockRepositorio stock, ReservasServicio reservas, RegistroAuditoria auditoria) {
+                        StockRepositorio stock, ReservasServicio reservas, RegistroAuditoria auditoria,
+                        SedeConsulta sedes) {
+        this.sedes = sedes;
         this.auditoria = auditoria;
         this.reservas = reservas;
         this.consultas = consultas;
@@ -118,6 +123,17 @@ public class MovimientosServicio implements InventarioApi {
         }
     }
 
+    /**
+     * Las operaciones que piden las personas exigen la sede del almacén (403) y que esté activa (409), antes de decir
+     * nada del almacén. El ingreso de una compra también pasa por aquí. Las ventas y sus anulaciones no.
+     */
+    private void exigirSede(UUID almacenId) {
+        if (almacenId != null) {
+            almacenes.almacen(almacenId).ifPresent(a -> sedes.resolverParaEscribir(a.sedeId()));
+        }
+    }
+
+    /** Resultado de una clave ya usada, con las líneas de las sedes del usuario; si ninguna lo es, 403. */
     private Optional<Resultado> previo(String clave) {
         if (clave == null || clave.isBlank()) {
             return Optional.empty();
@@ -125,7 +141,9 @@ public class MovimientosServicio implements InventarioApi {
         if (clave.length() > 100) {
             throw ErrorNegocio.validacion("Idempotency-Key", "La clave de idempotencia admite hasta 100 caracteres");
         }
-        return movimientos.findByIdempotencia(clave).map(m -> new Resultado(vista(m), true));
+        return movimientos.findByIdempotencia(clave).map(m -> new Resultado(
+                vista(m, lineasVisibles(m).orElseThrow(() -> ErrorNegocio.accesoDenegado("SEDE_NO_PERMITIDA",
+                        "La clave de idempotencia ya se usó en una sede a la que no tiene acceso"))), true));
     }
 
     private Movimiento nuevo(String tipo, String motivo, LocalDate fecha, String documentoRef, String observacion,
@@ -192,6 +210,7 @@ public class MovimientosServicio implements InventarioApi {
         if (previo.isPresent()) {
             return previo.get();
         }
+        exigirSede(c.almacenId());
         motivo(c.motivo(), MOTIVOS_INGRESO);
         LocalDate fecha = fecha(c.fecha());
         AlmacenInfo almacen = almacenes.activoRequerido(c.almacenId(), "almacenId");
@@ -226,6 +245,7 @@ public class MovimientosServicio implements InventarioApi {
         if (previo.isPresent()) {
             return previo.get();
         }
+        exigirSede(c.almacenId());
         if (lineas == null || lineas.isEmpty()) {
             throw ErrorNegocio.validacion("lineas", "Indique al menos una línea");
         }
@@ -245,7 +265,7 @@ public class MovimientosServicio implements InventarioApi {
             int n = numeros == null ? i + 1 : numeros.get(i);
             Optional<ProductoInfo> p = catalogo.porCodigo(l.codigo());
             if (p.isEmpty()) {
-                errores.add(new ErrorLinea(n, "codigo", "Código inexistente: " + l.codigo()));
+                errores.add(new ErrorLinea(n, "codigo", "Código inexistente: " + recortar(l.codigo())));
             } else if (!p.get().activo()) {
                 errores.add(new ErrorLinea(n, "codigo", "El producto " + p.get().codigo() + " está desactivado"));
             }
@@ -260,9 +280,57 @@ public class MovimientosServicio implements InventarioApi {
         return convertidas;
     }
 
+    /** El código como se devuelve en un error: el archivo puede traer cualquier texto. */
+    private static String recortar(String codigo) {
+        return codigo == null || codigo.length() <= 60 ? codigo : codigo.substring(0, 60) + "…";
+    }
+
+    /** Decimales que se guardan de una cantidad y de un costo: con más, entraría otro valor. */
+    private static final int DECIMALES_CANTIDAD = 3;
+    private static final int DECIMALES_COSTO = MotorInventario.ESCALA_COSTO;
+
+    private static boolean sobranDecimales(BigDecimal v, int decimales) {
+        return v != null && v.stripTrailingZeros().scale() > decimales;
+    }
+
+    /** Un número con coma decimal, y uno cuya coma también podría separar miles. */
+    private static final Pattern CON_COMA = Pattern.compile("[+-]?\\d*,\\d+");
+    private static final Pattern DUDOSO = Pattern.compile("[+-]?0*[1-9]\\d*,\\d{3}");
+    /** Con punto solo es dudoso si el mismo archivo escribe otros decimales con coma. */
+    private static final Pattern DUDOSO_CON_PUNTO = Pattern.compile("[+-]?0*[1-9]\\d*\\.\\d{3}");
+
     /**
-     * Ingreso desde CSV con columnas {@code codigo,cantidad[,costo]} (separador coma o punto y coma,
-     * cabecera opcional). Los errores se informan con el número de línea del archivo.
+     * Un número del archivo. La coma decimal solo se acepta si las columnas se separan con punto y coma, y nunca si
+     * también podría separar miles: {@code 1,234} no se adivina.
+     */
+    private static BigDecimal numeroCsv(String texto, String separador) {
+        String t = texto.trim();
+        boolean coma = ";".equals(separador) && CON_COMA.matcher(t).matches() && !DUDOSO.matcher(t).matches();
+        return NumerosAcotados.leer(coma ? t.replace(',', '.') : t);
+    }
+
+    private static String mensajeNumero(String texto) {
+        String t = texto.trim();
+        return DUDOSO.matcher(t).matches() ? mensajeDudoso(t) : "Número no válido";
+    }
+
+    /** El cero final deja claro que son decimales, en cualquier archivo con punto y coma. */
+    private static String mensajeDudoso(String t) {
+        return "\"" + t + "\" se puede leer de dos formas. Escriba " + t.replaceAll("[.,]", "") + " o "
+                + t.replace('.', ',') + "0";
+    }
+
+    /** Columnas con datos: las vacías del final no cuentan, porque Excel las agrega. */
+    private static int columnas(String[] campos) {
+        int n = campos.length;
+        while (n > 0 && campos[n - 1].isBlank()) n--;
+        return n;
+    }
+
+    /**
+     * Ingreso desde CSV con columnas {@code codigo,cantidad[,costo]} y cabecera opcional. Todo el archivo usa un
+     * separador: punto y coma si está en la primera línea con texto, y coma si no. Los errores se informan con el
+     * número de línea del archivo.
      */
     @Transactional
     public Resultado ingresarCsv(Cabecera c, InputStream archivo, String clave) {
@@ -270,40 +338,80 @@ public class MovimientosServicio implements InventarioApi {
         if (previo.isPresent()) {
             return previo.get();
         }
+        exigirSede(c.almacenId());
         List<LineaCodigo> lineas = new ArrayList<>();
         List<Integer> numeros = new ArrayList<>();
         List<ErrorLinea> errores = new ArrayList<>();
         try (BufferedReader lector = new BufferedReader(new InputStreamReader(archivo, StandardCharsets.UTF_8))) {
             String texto;
             int n = 0;
+            String separador = null;
+            int maximo = 3;
+            boolean decimalesConComa = false;
+            List<ErrorLinea> dudososConPunto = new ArrayList<>();
             while ((texto = lector.readLine()) != null) {
                 n++;
                 if (n == 1 && texto.startsWith("﻿")) {
                     texto = texto.substring(1);
                 }
                 if (texto.isBlank()) continue;
-                String[] campos = texto.split("[,;]", -1);
-                if (lineas.isEmpty() && errores.isEmpty() && campos[0].trim().equalsIgnoreCase("codigo")) continue;
-                if (campos.length < 2) {
-                    errores.add(new ErrorLinea(n, null, "Se esperan las columnas codigo,cantidad[,costo]"));
+                boolean primera = separador == null;
+                if (primera) separador = texto.contains(";") ? ";" : ",";
+                String[] campos = texto.split(separador, -1);
+                int columnas = columnas(campos);
+                if (primera && campos[0].trim().equalsIgnoreCase("codigo")) {
+                    if (columnas < 2 || columnas > 3 || !campos[1].trim().equalsIgnoreCase("cantidad")
+                            || columnas > 2 && !campos[2].trim().equalsIgnoreCase("costo")) {
+                        // Con otro orden se cruzarían la cantidad y el costo.
+                        errores.add(new ErrorLinea(n, null, "La cabecera debe ser codigo" + separador + "cantidad o codigo"
+                                + separador + "cantidad" + separador + "costo, en ese orden"));
+                        throw errores(errores);
+                    }
+                    maximo = columnas;
+                    continue;
+                }
+                if (lineas.size() + errores.size() >= MAX_LINEAS) {
+                    throw ErrorNegocio.validacion("archivo", "Máximo " + MAX_LINEAS + " líneas por archivo");
+                }
+                if (campos.length < 2 || columnas > maximo) {
+                    errores.add(new ErrorLinea(n, null, "Se esperan las columnas " + (maximo == 2
+                            ? "codigo" + separador + "cantidad"
+                            : "codigo" + separador + "cantidad[" + separador + "costo]")));
                     continue;
                 }
                 String campo = "cantidad";
+                String valor = campos[1];
+                if (";".equals(separador)) {
+                    for (int i = 1; i < columnas; i++) {
+                        String t = campos[i].trim();
+                        decimalesConComa |= CON_COMA.matcher(t).matches();
+                        if (DUDOSO_CON_PUNTO.matcher(t).matches() && t.length() <= NumerosAcotados.MAXIMO_TEXTO) {
+                            dudososConPunto.add(new ErrorLinea(n, i == 1 ? "cantidad" : "costo", mensajeDudoso(t)));
+                        }
+                    }
+                }
                 try {
-                    BigDecimal cantidad = NumerosAcotados.leer(campos[1]);
+                    BigDecimal cantidad = numeroCsv(valor, separador);
                     campo = "costo";
-                    BigDecimal costo = campos.length > 2 && !campos[2].isBlank() ? NumerosAcotados.leer(campos[2]) : null;
+                    valor = campos.length > 2 ? campos[2] : "";
+                    BigDecimal costo = valor.isBlank() ? null : numeroCsv(valor, separador);
+                    if (sobranDecimales(cantidad, DECIMALES_CANTIDAD)) {
+                        errores.add(new ErrorLinea(n, "cantidad", "Máximo " + DECIMALES_CANTIDAD + " decimales"));
+                        continue;
+                    }
+                    if (sobranDecimales(costo, DECIMALES_COSTO)) {
+                        errores.add(new ErrorLinea(n, "costo", "Máximo " + DECIMALES_COSTO + " decimales"));
+                        continue;
+                    }
                     lineas.add(new LineaCodigo(campos[0].trim(), cantidad, costo));
                     numeros.add(n);
                 } catch (NumeroFueraDeLimite e) {
                     errores.add(new ErrorLinea(n, campo, NumeroFueraDeLimite.MENSAJE));
                 } catch (NumberFormatException e) {
-                    errores.add(new ErrorLinea(n, campo, "Número no válido"));
-                }
-                if (lineas.size() + errores.size() > MAX_LINEAS) {
-                    throw ErrorNegocio.validacion("archivo", "Máximo " + MAX_LINEAS + " líneas por archivo");
+                    errores.add(new ErrorLinea(n, campo, mensajeNumero(valor)));
                 }
             }
+            if (decimalesConComa) errores.addAll(dudososConPunto);
         } catch (IOException e) {
             throw ErrorNegocio.validacion("archivo", "No se pudo leer el archivo");
         }
@@ -326,6 +434,7 @@ public class MovimientosServicio implements InventarioApi {
         if (previo.isPresent()) {
             return previo.get();
         }
+        exigirSede(c.almacenId());
         motivo(c.motivo(), MOTIVOS_SALIDA);
         return new Resultado(vista(salida(c.almacenId(), c.ubicacionId(), c.motivo(), fecha(c.fecha()),
                 c.documentoRef(), c.observacion(), lineas, clave, false)), false);
@@ -359,6 +468,8 @@ public class MovimientosServicio implements InventarioApi {
         if (previo.isPresent()) {
             return previo.get();
         }
+        exigirSede(t.origenAlmacenId());
+        exigirSede(t.destinoAlmacenId());
         AlmacenInfo origen = almacenes.activoRequerido(t.origenAlmacenId(), "origenAlmacenId");
         AlmacenInfo destino = almacenes.activoRequerido(t.destinoAlmacenId(), "destinoAlmacenId");
         UUID ubicOrigen = ubicacion(origen, null, t.origenUbicacionId(), "origenUbicacionId");
@@ -408,6 +519,7 @@ public class MovimientosServicio implements InventarioApi {
         if (previo.isPresent()) {
             return previo.get();
         }
+        exigirSede(c.almacenId());
         motivo(c.motivo(), MOTIVOS_AJUSTE);
         AlmacenInfo almacen = almacenes.activoRequerido(c.almacenId(), "almacenId");
         UUID ubic = ubicacion(almacen, null, c.ubicacionId(), "ubicacionId");
@@ -463,8 +575,19 @@ public class MovimientosServicio implements InventarioApi {
         return revertirMovimiento(movimientoId, motivo).id();
     }
 
+    /** Reversión pedida por una persona: exige las sedes de todas las líneas, porque las cambia todas. */
     @Transactional
-    public MovimientoVista revertirMovimiento(UUID movimientoId, String observacion) {
+    public MovimientoVista revertirDeMisSedes(UUID movimientoId, String observacion) {
+        List<UUID> ids = kardex.almacenesDe(movimientoId);
+        if (ids.isEmpty() && !sedes.accesoTotal() && movimientos.existsById(movimientoId)) {
+            // Sin líneas (un traslado del que no llegó nada) no se sabe de qué sede es.
+            throw ErrorNegocio.accesoDenegado("SEDE_NO_PERMITIDA", "El movimiento no es de una de sus sedes");
+        }
+        almacenes.almacenes(ids).values().forEach(a -> sedes.resolver(a.sedeId()));
+        return revertirMovimiento(movimientoId, observacion);
+    }
+
+    private MovimientoVista revertirMovimiento(UUID movimientoId, String observacion) {
         Movimiento original = movimientos.findById(movimientoId)
                 .orElseThrow(() -> ErrorNegocio.noEncontrado("Movimiento no encontrado"));
         if (Movimiento.REVERSION.equals(original.getTipo())) {
@@ -671,17 +794,18 @@ public class MovimientosServicio implements InventarioApi {
     @Transactional(readOnly = true)
     public MovimientoVista consultar(UUID id) {
         Movimiento m = movimientos.findById(id).orElseThrow(() -> ErrorNegocio.noEncontrado("Movimiento no encontrado"));
+        return vista(m, lineasVisibles(m).orElseThrow(() -> ErrorNegocio.noEncontrado("Movimiento no encontrado")));
+    }
+
+    /** Líneas de almacenes de las sedes del usuario; vacío si no hay ninguna, también en un movimiento sin líneas. */
+    private Optional<List<Kardex>> lineasVisibles(Movimiento m) {
         List<Kardex> lineas = kardex.findByMovimientoIdOrderByIdAsc(m.getId());
-        // Solo las líneas de almacenes de las sedes del usuario; sin ninguna, el movimiento no es suyo.
         var visibles = consultas.almacenesVisibles();
-        if (visibles.isPresent()) {
-            List<Kardex> propias = lineas.stream().filter(k -> visibles.get().contains(k.getAlmacenId())).toList();
-            if (propias.isEmpty() && !lineas.isEmpty()) {
-                throw ErrorNegocio.noEncontrado("Movimiento no encontrado");
-            }
-            lineas = propias;
+        if (visibles.isEmpty()) {
+            return Optional.of(lineas);
         }
-        return vista(m, lineas);
+        List<Kardex> propias = lineas.stream().filter(k -> visibles.get().contains(k.getAlmacenId())).toList();
+        return propias.isEmpty() ? Optional.empty() : Optional.of(propias);
     }
 
     MovimientoVista vista(Movimiento m) {

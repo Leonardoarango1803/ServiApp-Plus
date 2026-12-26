@@ -7,6 +7,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 import org.springframework.data.domain.PageRequest;
@@ -16,10 +18,10 @@ import org.springframework.transaction.annotation.Transactional;
 import pe.gestion.catalogo.CatalogoApi;
 import pe.gestion.compartido.api.Pagina;
 import pe.gestion.compartido.api.Parametros;
+import pe.gestion.compartido.api.SedeConsulta;
 import pe.gestion.compartido.error.ErrorNegocio;
 import pe.gestion.compras.datos.Proveedor;
 import pe.gestion.compras.datos.RepositoriosCompras.CompraLineaRepositorio;
-import pe.gestion.compras.datos.RepositoriosCompras.DocumentoPagarRepositorio;
 import pe.gestion.compras.datos.RepositoriosCompras.ProveedorRepositorio;
 
 /** Proveedores de la empresa: registro, edición, desactivación, búsqueda e historial de costos por producto. */
@@ -43,15 +45,17 @@ public class ProveedoresServicio {
                                   List<CostoProveedor> historial) {}
 
     private final ProveedorRepositorio proveedores;
-    private final DocumentoPagarRepositorio documentos;
+    private final SoporteCompras soporte;
+    private final SedeConsulta sedes;
     private final CompraLineaRepositorio lineas;
     private final Parametros parametros;
     private final CatalogoApi catalogo;
 
-    ProveedoresServicio(ProveedorRepositorio proveedores, DocumentoPagarRepositorio documentos,
+    ProveedoresServicio(ProveedorRepositorio proveedores, SoporteCompras soporte, SedeConsulta sedes,
                         CompraLineaRepositorio lineas, Parametros parametros, CatalogoApi catalogo) {
         this.proveedores = proveedores;
-        this.documentos = documentos;
+        this.soporte = soporte;
+        this.sedes = sedes;
         this.lineas = lineas;
         this.parametros = parametros;
         this.catalogo = catalogo;
@@ -155,17 +159,21 @@ public class ProveedoresServicio {
     ProveedorVista vista(Proveedor p) {
         return new ProveedorVista(p.getId(), p.getNombre(), p.getTipoDocumento(), p.getNumeroDocumento(),
                 p.getTelefono(), p.getWhatsapp(), p.getContacto(), p.getLugar(), p.getPlazoCreditoDias(),
-                p.getNotas(), p.isActivo(), SoporteCompras.dinero(documentos.deuda(p.getId())));
+                p.getNotas(), p.isActivo(), soporte.deuda(p.getId()));
     }
 
-    /** Último costo con cada proveedor y el historial completo del producto, del más reciente al más antiguo. */
+    /**
+     * Último costo con cada proveedor y el historial del producto en las sedes del usuario, del más reciente al más
+     * antiguo.
+     */
     @Transactional(readOnly = true)
     public HistorialCostos historialCostos(UUID productoId) {
         CatalogoApi.ProductoInfo producto = catalogo.producto(productoId)
                 .orElseThrow(() -> ErrorNegocio.noEncontrado("Producto no encontrado"));
         Map<UUID, String> nombres = new LinkedHashMap<>();
         List<CostoProveedor> historial = new ArrayList<>();
-        for (Object[] f : lineas.historialCostos(productoId)) {
+        Optional<Set<UUID>> propias = sedes.accesibles();
+        for (Object[] f : lineas.historialCostos(productoId, propias.isEmpty(), SoporteCompras.enConsulta(propias))) {
             UUID prov = (UUID) f[1];
             String nombre = prov == null ? "Sin proveedor"
                     : nombres.computeIfAbsent(prov, x -> proveedores.findById(x).map(Proveedor::getNombre).orElse(null));

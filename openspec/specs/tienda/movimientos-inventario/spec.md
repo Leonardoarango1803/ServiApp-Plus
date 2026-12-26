@@ -20,15 +20,19 @@ El sistema SHALL registrar salidas con motivo (merma, consumo interno, devoluci�
 - **THEN** el sistema rechaza la salida indicando el stock disponible
 
 ### Requirement: Transferencias entre almacenes y ubicaciones
-El sistema SHALL registrar transferencias entre almacenes de una misma sede o entre ubicaciones de un mismo almacén, descontando del origen y sumando al destino en una sola operación atómica. Una transferencia entre almacenes de sedes distintas MUST rechazarse con 409 `TRASLADO_REQUERIDO`: la mercadería entre sedes se mueve con un traslado, que tiene despacho, tránsito y recepción.
+El sistema SHALL registrar transferencias entre almacenes de una misma sede o entre ubicaciones de un mismo almacén, descontando del origen y sumando al destino en una sola operación atómica. Una transferencia entre almacenes de sedes distintas MUST rechazarse: con 403 `SEDE_NO_PERMITIDA` si el usuario no tiene acceso a las dos, y con 409 `TRASLADO_REQUERIDO` si lo tiene. La mercadería entre sedes se mueve con un traslado, que tiene despacho, tránsito y recepción.
 
 #### Scenario: Reposición de tienda
 - **WHEN** se transfieren 20 unidades de ALM-01 Estante 4 a TIENDA
 - **THEN** ALM-01 Estante 4 disminuye en 20, TIENDA aumenta en 20 y ambos kárdex reflejan el movimiento
 
 #### Scenario: Almacenes de sedes distintas
-- **WHEN** se intenta transferir 10 unidades del almacén de la sede "CENTRO" al almacén TIENDA de la sede "MIRAFLORES"
+- **WHEN** alguien con acceso a las dos sedes intenta transferir 10 unidades del almacén de la sede "CENTRO" al almacén TIENDA de la sede "MIRAFLORES"
 - **THEN** recibe 409 `TRASLADO_REQUERIDO` y el stock no cambia
+
+#### Scenario: Transferencia a una sede sin acceso
+- **WHEN** un usuario con acceso solo a "NORTE" transfiere de un almacén de "NORTE" a uno de "CENTRO"
+- **THEN** recibe 403 `SEDE_NO_PERMITIDA` y el stock no cambia
 
 ### Requirement: Ajustes de inventario
 El sistema SHALL registrar ajustes a partir de un conteo físico, guardando cantidad contada, cantidad del sistema, diferencia, motivo y usuario.
@@ -127,3 +131,82 @@ El detalle de un movimiento de inventario SHALL mostrar solo sus líneas de alma
 #### Scenario: Movimiento de mi sede
 - **WHEN** ese usuario consulta un ingreso registrado en un almacén de "NORTE"
 - **THEN** obtiene el movimiento con todas sus líneas
+
+### Requirement: Separador y decimales del archivo de ingreso
+El archivo de ingreso masivo SHALL usar un solo separador de columnas: punto y coma si aparece en la primera línea con texto, y coma en otro caso. Con punto y coma, los decimales SHALL aceptarse con punto o con coma. Con coma, solo con punto. En un archivo con punto y coma, un número que combina punto y coma, o que lleva una coma seguida de exactamente tres dígitos tras una parte entera distinta de cero, MUST dar error en su línea. Un número con un punto seguido de exactamente tres dígitos tras una parte entera distinta de cero MUST dar error también, si otro número del mismo archivo usa coma decimal. Una cantidad con más de tres decimales o un costo con más de cuatro MUST dar error, porque se guardaría otro valor.
+
+#### Scenario: Decimal con coma
+- **WHEN** se carga un archivo cuya única línea es `ACE-01;7,5`
+- **THEN** entran 7.5 unidades de ACE-01, sin costo indicado
+
+#### Scenario: Costo con coma
+- **WHEN** se carga un archivo con la cabecera `codigo;cantidad;costo` y la línea `ACE-01;3;2,50`
+- **THEN** entran 3 unidades a 2.50
+
+#### Scenario: Archivo con coma
+- **WHEN** se carga un archivo con la cabecera `codigo,cantidad,costo` y la línea `ACE-01,7.5,2.50`
+- **THEN** entran 7.5 unidades a 2.50
+
+#### Scenario: Número que podría ser de miles
+- **WHEN** la línea 2 de un archivo con punto y coma tiene la cantidad `1,234`
+- **THEN** el sistema responde 422 con el error de la línea 2 en `cantidad`, y no confirma el ingreso
+
+#### Scenario: Punto en un archivo con coma decimal
+- **WHEN** se carga un archivo cuya única línea es `ACE-01;1.234;2,50`
+- **THEN** el sistema responde 422 con el error de la línea 1 en `cantidad`, y no confirma el ingreso
+
+#### Scenario: Punto en un archivo sin coma decimal
+- **WHEN** se carga un archivo cuya única línea es `ACE-01;1.250;2.50`
+- **THEN** entran 1.25 unidades a 2.50
+
+#### Scenario: Más decimales de los que se guardan
+- **WHEN** la línea 1 de un archivo es `ACE-01;1,2345`
+- **THEN** el sistema responde 422 con el error de la línea 1 en `cantidad`, y no confirma el ingreso
+
+#### Scenario: Línea con otro separador
+- **WHEN** la primera línea de un archivo es `ACE-01;3;2.50` y la segunda es `ACE-02,4,2.50`
+- **THEN** el sistema responde 422 con el error de la línea 2 y no confirma el ingreso
+
+### Requirement: Columnas del archivo de ingreso
+Cada línea del archivo de ingreso masivo SHALL tener dos o tres columnas, y no más que la cabecera si la hay. La cabecera SHALL ser `codigo`, `cantidad` y, si está, `costo`, en ese orden, y con otra MUST responder 422. Una línea con datos en más columnas MUST dar error. Las columnas vacías al final SHALL aceptarse.
+
+#### Scenario: Cabecera en otro orden
+- **WHEN** se carga un archivo con la cabecera `codigo;costo;cantidad`
+- **THEN** el sistema responde 422 con el error de la línea 1 y no confirma el ingreso
+
+#### Scenario: Demasiadas líneas con error
+- **WHEN** se carga un archivo con 10 001 líneas de una sola columna
+- **THEN** el sistema responde 400 por el máximo de 10 000 líneas, sin listar cada error
+
+#### Scenario: Más columnas que la cabecera
+- **WHEN** se carga un archivo con la cabecera `codigo,cantidad` y la línea `ACE-01,7,5`
+- **THEN** el sistema responde 422 con el error de la línea 2 y no confirma el ingreso
+
+#### Scenario: Columnas vacías al final
+- **WHEN** se carga un archivo con la línea `ACE-01;3;;`
+- **THEN** entran 3 unidades de ACE-01, sin costo indicado
+
+### Requirement: Movimientos en almacenes de otra sede
+Un ingreso, una salida, una transferencia o un ajuste en un almacén de una sede sin acceso para el usuario MUST responder 403 `SEDE_NO_PERMITIDA` y no mover stock. Vale también para el ingreso masivo y por archivo. Si la sede está cerrada, MUST responder 409 `SEDE_INACTIVA`.
+
+#### Scenario: Salida ajena
+- **WHEN** un usuario con acceso solo a "NORTE" registra una merma en un almacén de "CENTRO"
+- **THEN** el sistema responde 403 `SEDE_NO_PERMITIDA` y el stock no cambia
+
+#### Scenario: Ajuste ajeno
+- **WHEN** ese usuario ajusta un conteo en ese almacén
+- **THEN** el sistema responde 403 `SEDE_NO_PERMITIDA`, sin mostrar el stock del sistema
+
+### Requirement: Reversión de movimientos de otra sede
+Revertir un movimiento MUST exigir acceso a las sedes de todas sus líneas. Sin él, el sistema MUST responder 403 `SEDE_NO_PERMITIDA` y no revertir ninguna. Un movimiento sin líneas SHALL poder verlo y revertirlo solo quien tiene acceso a todas las sedes. Las reversiones que hace el sistema al anular una venta SHALL seguir igual.
+
+#### Scenario: Reversión ajena
+- **WHEN** un usuario con acceso solo a "NORTE" revierte un ingreso de "CENTRO"
+- **THEN** el sistema responde 403 `SEDE_NO_PERMITIDA` y el movimiento sigue vigente
+
+### Requirement: Repetición de movimientos de otra sede
+Repetir una `Idempotency-Key` de inventario SHALL mostrar solo las líneas de las sedes del usuario. Si ninguna lo es, MUST responder 403 `SEDE_NO_PERMITIDA`, sin mostrar el movimiento ni registrar otro.
+
+#### Scenario: Clave de otra sede
+- **WHEN** un usuario con acceso solo a "NORTE" repite la clave de un ingreso de "CENTRO"
+- **THEN** el sistema responde 403 `SEDE_NO_PERMITIDA` y no ve productos ni costos

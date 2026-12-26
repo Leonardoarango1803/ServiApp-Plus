@@ -43,7 +43,8 @@ public final class SimuladorCampana {
     public record PorPromocion(UUID promocionId, String nombre, Escenario conPromocion, BigDecimal cupo,
                                boolean cupoAgotado) {}
 
-    public record ProductoSimulado(UUID id, String codigo, String nombre, Escenario sinPromociones,
+    /** Un producto {@code sinCosto} sale sin margen y no suma en el margen de los totales. */
+    public record ProductoSimulado(UUID id, String codigo, String nombre, boolean sinCosto, Escenario sinPromociones,
                                    Escenario conPromociones) {}
 
     public record Resultado(Escenario sinPromociones, Escenario conPromociones, BigDecimal diferenciaMargen,
@@ -130,7 +131,9 @@ public final class SimuladorCampana {
         }
         for (Promocion pr : promociones) {
             porPromocion.add(new PorPromocion(pr.id(), pr.nombre(),
-                    escenario(porciones.stream().filter(x -> pr.id().equals(x.promocionId)).toList()), pr.cupo(),
+                    escenario(porciones.stream().filter(x -> pr.id().equals(x.promocionId)).toList(),
+                            productos.stream().anyMatch(p -> p.costo() != null && pr.productos().contains(p.id()))),
+                    pr.cupo(),
                     agotada.get(pr.id())));
         }
 
@@ -139,27 +142,45 @@ public final class SimuladorCampana {
                 .forEach(c -> porCanal.put(c, escenario(porciones.stream().filter(x -> x.canal.equals(c)).toList())));
         List<ProductoSimulado> porProducto = new ArrayList<>();
         for (Producto p : productos) {
-            porProducto.add(new ProductoSimulado(p.id(), p.codigo(), p.nombre(),
-                    escenario(sinPromo.stream().filter(x -> x.producto == p).toList()),
-                    escenario(porciones.stream().filter(x -> x.producto == p).toList())));
+            porProducto.add(new ProductoSimulado(p.id(), p.codigo(), p.nombre(), p.costo() == null,
+                    escenario(sinPromo.stream().filter(x -> x.producto == p).toList(), p.costo() != null),
+                    escenario(porciones.stream().filter(x -> x.producto == p).toList(), p.costo() != null)));
         }
-        Escenario sin = escenario(sinPromo);
-        Escenario con = escenario(porciones);
+        boolean conCosto = productos.stream().anyMatch(p -> p.costo() != null);
+        Escenario sin = escenario(sinPromo, conCosto);
+        Escenario con = escenario(porciones, conCosto);
         return new Resultado(sin, con, sin.margen() == null ? null : con.margen().subtract(sin.margen()),
                 porPromocion, porCanal, porProducto);
     }
 
-    /** Suma de porciones, a céntimos; costo y margen nulos si ninguna tiene costo. */
+    /**
+     * El escenario de unas porciones que podían tener costo ({@code conCosto}). Si los productos con costo no vendieron
+     * en el período base, su margen es cero: no es que falte su costo.
+     */
+    private static Escenario escenario(List<Porcion> porciones, boolean conCosto) {
+        Escenario e = escenario(porciones);
+        if (!conCosto || e.margen() != null) return e;
+        BigDecimal cero = SimuladorPromocion.dinero(BigDecimal.ZERO);
+        return new Escenario(e.unidades(), e.ventaBruta(), e.descuento(), e.ventaNeta(), cero, cero);
+    }
+
+    /**
+     * Suma de porciones, a céntimos. El costo y el margen salen solo de las que tienen costo: si falta alguno, el
+     * margen no es la venta neta menos el costo. Nulos si ninguna lo tiene.
+     */
     private static Escenario escenario(List<Porcion> porciones) {
         BigDecimal unidades = BigDecimal.ZERO, bruta = BigDecimal.ZERO, descuento = BigDecimal.ZERO,
-                costo = BigDecimal.ZERO;
+                costo = BigDecimal.ZERO, brutaConCosto = BigDecimal.ZERO, descuentoConCosto = BigDecimal.ZERO;
         boolean conCosto = false;
         for (Porcion x : porciones) {
             unidades = unidades.add(x.unidades);
-            bruta = bruta.add(x.unidades.multiply(x.producto.precio()));
+            BigDecimal venta = x.unidades.multiply(x.producto.precio());
+            bruta = bruta.add(venta);
             descuento = descuento.add(x.descuento);
             if (x.producto.costo() != null) {
                 conCosto = true;
+                brutaConCosto = brutaConCosto.add(venta);
+                descuentoConCosto = descuentoConCosto.add(x.descuento);
                 costo = costo.add(x.unidades.multiply(x.producto.costo()));
             }
         }
@@ -167,6 +188,8 @@ public final class SimuladorCampana {
         BigDecimal d = SimuladorPromocion.dinero(descuento);
         BigDecimal n = b.subtract(d);
         BigDecimal c = conCosto ? SimuladorPromocion.dinero(costo) : null;
-        return new Escenario(unidades.setScale(2, RoundingMode.HALF_UP), b, d, n, c, c == null ? null : n.subtract(c));
+        BigDecimal margen = c == null ? null : SimuladorPromocion.dinero(brutaConCosto)
+                .subtract(SimuladorPromocion.dinero(descuentoConCosto)).subtract(c);
+        return new Escenario(unidades.setScale(2, RoundingMode.HALF_UP), b, d, n, c, margen);
     }
 }

@@ -119,6 +119,16 @@ Quien invita nunca fija la clave de nadie. **Cambio incompatible:** `POST /api/v
 
 **Fuerza bruta.** Registrar una empresa con el correo de una cuenta existente exige su clave y cuenta los fallos en el mismo bloqueo que el inicio de sesión: tras 5 fallos (`app.auth.max-intentos`), la cuenta queda bloqueada durante `app.auth.bloqueo`. El registro responde 423 `CUENTA_BLOQUEADA`. **Cambio incompatible:** el inicio de sesión de una cuenta bloqueada ya no responde 423 sino el mismo 401 `Credenciales inválidas` que un correo sin cuenta, aun con la clave correcta, para no revelar qué correos existen. El límite por IP (`app.auth.solicitudes-por-minuto-ip`, 429 `DEMASIADAS_SOLICITUDES`) cubre `/api/v1/auth/**` y `POST /api/v1/registro`, y decide sobre la ruta decodificada, así que una ruta con `%xx` no lo evita.
 
+**Administradores y roles.** Una persona administradora tiene el rol de sistema Administrador y una membresía activa.
+
+- **Siempre queda una:** cambiar roles, desactivar a la persona o cesar a su empleado responde 409 `ULTIMO_ADMINISTRADOR` si es la última. Las invitaciones pendientes y las personas desactivadas no cuentan.
+- **Solo un Administrador toca ese rol:** darlo, quitarlo, invitar con él, cancelar, reemplazar o reenviar esa invitación, y desactivar o reactivar a quien lo tiene responde 403 `SOLO_ADMINISTRADOR` a cualquier otra persona, aunque tenga `CONFIGURACION:USUARIOS`. Lo mismo al dar un rol que incluye `CONFIGURACION:ROLES`, invitar con él, o reactivar o reenviar la invitación a quien lo tiene. El cese es la excepción: quien puede cesar a un empleado también le quita el acceso a una persona administradora, si queda otra.
+- **Cesar cancela la invitación:** si la persona vinculada al empleado aún no la aceptó, su enlace deja de servir y pierde sus roles.
+- `DELETE /api/v1/roles/{id}` (`CONFIGURACION:ROLES`) borra un rol que nadie tiene. Si alguien lo tiene, aunque esté pendiente o desactivado, responde 409 `ROL_EN_USO` con el número de `personas`. El rol de sistema no se borra.
+- `GET /api/v1/roles` acepta también `CONFIGURACION:USUARIOS`, para poder elegir un rol al invitar.
+- **Cambio incompatible:** `roles` vacío responde 400 al invitar y al cambiar roles. Cada persona tiene al menos uno.
+- **Advertencia:** quien tiene `CONFIGURACION:ROLES` puede ampliar los permisos de su propio rol y de cualquier otro, menos el de Administrador. Conviene darlo solo a personas de confianza.
+
 **Sesiones al cambiar la membresía.** El token de acceso de una empresa lleva la versión de la membresía (claim `mv`). La versión sube al desactivar o reactivar al usuario (`PATCH /api/v1/usuarios/{usuarioId}/estado`), al cambiar sus roles (`PUT /api/v1/usuarios/{usuarioId}/roles`) y al editar los permisos de un rol que tiene (`PUT /api/v1/roles/{id}`; cambiar solo el nombre no la sube). Desde la siguiente solicitud, el token anterior responde 401 aunque no haya vencido; el cliente renueva la sesión y recibe los permisos actuales. Desactivar a un usuario revoca además sus tokens de renovación de esa empresa; sus sesiones en otras empresas siguen. El estado se lee con una caché de 10 segundos que se vacía al confirmar cada cambio. Un token emitido antes de este cambio (sin `mv`) cuenta como versión 0 y sirve hasta vencer mientras la membresía no cambie.
 
 **Permisos reservados.** Un rol de empresa solo admite permisos del catálogo de módulos y nunca `PLATAFORMA*` (400). Las autoridades de la plataforma salen solo de la cuenta del operador.
@@ -222,6 +232,15 @@ Cada usuario opera en las sedes que tiene asignadas, y una de ellas es su sede p
 - `GET /promociones/uso` sin `sedeId` suma solo los usos de las sedes del usuario.
 - Los reportes personalizados traen solo las filas de las sedes del usuario: ver [Reportes personalizados](#reportes-personalizados-módulo-reportes).
 
+**Cambiar almacenes y mover stock.** Con un almacén de una sede sin acceso responden 403 `SEDE_NO_PERMITIDA`, sin guardar nada:
+
+- editar, activar o desactivar el almacén. Mudarlo exige acceso a la sede actual y a la nueva;
+- ingresos (también masivos y por archivo), salidas, transferencias y ajustes. En una sede cerrada responden 409 `SEDE_INACTIVA`;
+- revertir un movimiento, que exige las sedes de todas sus líneas;
+- repetir una `Idempotency-Key` usada en otra sede.
+
+Los niveles de ubicación son de toda la empresa: los cambia quien tiene acceso a todas las sedes.
+
 **Disponibilidad en otras sedes.** `GET /inventario/productos/{productoId}/disponibilidad` detalla almacén y ubicación (`otrosLugares`) solo en las sedes del usuario. De las demás da el total por sede en `otrasSedes` (`sedeId`, `sede`, `cantidad`), sin almacén ni ubicación, para poder pedir un traslado. Con acceso total, `otrasSedes` viene vacío y `otrosLugares` cubre todo. `enTransito` muestra solo los traslados con origen o destino en una sede del usuario, y `totalEmpresa` sigue contando todo el stock y todo el tránsito. El 422 `STOCK_INSUFICIENTE` de una venta sigue la misma regla: `lugaresConStock` con el detalle de las sedes del usuario y `otrasSedes` con el total de las demás.
 
 Las vistas de una sola sede (lista de faltantes, grilla de asistencia, planilla por hacer, cuentas por pagar por antigüedad) siguen usando la sede indicada o la sede por defecto.
@@ -232,9 +251,22 @@ Las vistas de una sola sede (lista de faltantes, grilla de asistencia, planilla 
 - Reactivarla respeta el límite `SEDES` del plan (422 `LIMITE_PLAN`). Sus almacenes siguen inactivos y nadie la recibe asignada.
 - Un almacén no se crea, reactiva ni muda a una sede inactiva (409 `SEDE_INACTIVA`), y un almacén con stock no cambia de sede (409: primero se traslada la mercadería).
 
+## Ingreso por archivo (módulo `INVENTARIO`)
+
+`POST /api/v1/inventario/ingresos/csv` recibe un CSV en UTF-8 con las columnas `codigo,cantidad[,costo]` y cabecera opcional. Es todo o nada: con un error responde 422 con `errores: [{linea, campo, mensaje}]` y no carga ninguna línea.
+
+- **Separador:** punto y coma si aparece en la primera línea con texto; si no, coma. Todo el archivo usa el mismo.
+- **Decimales:** con punto y coma valen `7.5` y `7,5`. Con coma, solo `7.5`.
+- **Números dudosos:** en un archivo con punto y coma, `1,234` da error, porque podría ser 1234 o 1.234. También `1.234,50` y `1,234.50`. `1.234` vale 1.234, salvo que el archivo use coma decimal en otro número: entonces también da error. Para escribirlo sin duda: `1234` o `1,2340`.
+- **Precisión:** hasta 3 decimales en la cantidad y 4 en el costo. Con más da error, porque se guardaría redondeado.
+- **Cabecera:** `codigo`, `cantidad` y, si está, `costo`, en ese orden. Con otro orden o nombre da error, para no cruzar la cantidad y el costo.
+- **Columnas:** dos o tres, y no más que las de la cabecera. Las vacías al final se aceptan.
+
+En un archivo con coma no se distingue una coma decimal de un separador: `ACE-01,7,5` es una línea válida de tres columnas, cantidad 7 y costo 5. Con la cabecera `codigo,cantidad` da error.
+
 ## Traslados entre sedes (módulo `INVENTARIO`)
 
-Llevan mercadería de una sede a otra con seguimiento. Entre almacenes de una misma sede se sigue usando `POST /api/v1/inventario/transferencias`; entre sedes distintas esa transferencia responde 409 `TRASLADO_REQUERIDO`.
+Llevan mercadería de una sede a otra con seguimiento. Entre almacenes de una misma sede se sigue usando `POST /api/v1/inventario/transferencias`; entre sedes distintas esa transferencia responde 409 `TRASLADO_REQUERIDO`, o 403 a quien no tiene acceso a las dos.
 
 - `POST /api/v1/inventario/traslados {almacenOrigenId, ubicacionOrigenId?, sedeDestinoId, fecha?, observacion?, solicitudId?, lineas: [{productoId, cantidad}]}` (`INVENTARIO:TRASLADAR` y acceso a la sede de origen) despacha. El stock sale del almacén de origen y el traslado queda `EN_TRANSITO` con el número `TR-<código de sede>-000001`, correlativo por sede de origen. Si falta stock responde 409 `STOCK_INSUFICIENTE` con `faltantes`; si el destino es la misma sede, 400.
 - `POST /traslados/{id}/recepcion {almacenDestinoId?, fecha?, lineas: [{lineaId, cantidadRecibida, motivoDiferencia}]}` (`INVENTARIO:RECIBIR` y acceso a la sede de destino) ingresa lo recibido; por defecto va al almacén TIENDA. Una línea no indicada llega completa. Si se recibe menos, el motivo es obligatorio (`FALTANTE`, `DANADO`, `OTRO`) y el traslado queda `RECIBIDO_CON_DIFERENCIAS`; si no, `RECIBIDO`. No se recibe más de lo despachado (400), y la recepción bloquea el traslado para que no se reciba dos veces.
@@ -416,6 +448,13 @@ Las categorías de egreso (`CATEGORIA_EGRESO_CAJA`) e ingreso (`CATEGORIA_INGRES
 
 Las categorías de ingreso solo admiten `FINANCIAMIENTO` y `TRASLADO`. El medio de pago efectivo se reconoce por el atributo `{"efectivo": true}`.
 
+**Por sede.** Quien no tiene acceso a todas las sedes trabaja solo con la caja de las suyas:
+
+- Consultar una sesión de otra sede responde 404, aunque la persona sea su titular o supervise la caja. Editar una caja, abrirla, mover o separar dinero, cerrar la sesión o cerrar un apartado responde 403 `SEDE_NO_PERMITIDA`.
+- Un depósito no puede ir a la cuenta de otra sede, ni un pago o adelanto a un empleado de otra sede (403). Las cuentas sin sede sirven a todos.
+- Cambiar la configuración de caja sin indicar `sedeId`, que vale para toda la empresa, exige acceso a todas las sedes. Vale también para `MODO_CAJA`, `CAJA_OBLIGATORIA` y `TOLERANCIA_CAJA` en `PUT /api/v1/parametros/{codigo}`.
+- Si a un cajero le quitan la sede con la caja abierta, la cierra un supervisor de esa sede.
+
 El fondo de guardado (`/api/v1/fondo-guardado`) tiene un saldo general y apartados con meta y fecha objetivo opcionales; cada apartado informa su avance y el aporte sugerido por día. Los depósitos exigen el banco y el número de operación.
 
 ## Asistencia y planilla (módulos `PERSONAL` y `PLANILLA`)
@@ -426,6 +465,15 @@ La asistencia (`/api/v1/asistencia`) es parte de `PERSONAL`. Cada día de un emp
 - **Salida después del cambio de turno:** si alguien sale después del fin de su turno (o de `HORA_CAMBIO_TURNO` si no tiene turno), hay que decidir entre contar el día completo o pagar las horas extra.
 - **Alertas:** se genera una alerta cuando hay 2 o más días seguidos con falta o sin marca. Los descansos no cortan la racha.
 - **Días cerrados:** un día que pertenece a un periodo confirmado ya no se puede editar.
+
+**Por sede.** Quien no tiene acceso a todas las sedes trabaja solo con el personal de las suyas:
+
+- Leer por identificador un empleado, sus condiciones de pago, cargos, adelantos u horario, un periodo o su boleta responde 404 si es de otra sede.
+- Cambiar cualquiera de ellos, su asistencia o sus pagos responde 403 `SEDE_NO_PERMITIDA` y no guarda nada. Mudar a un empleado exige acceso a la sede actual y a la nueva; al editarlo sin `sedeId`, se queda en la suya.
+- Del personal de una sede inactiva se ocupa quien tiene acceso a todas las sedes: puede editarlo, cesarlo, liquidarlo y pagarle.
+- Un periodo y sus pagos son de la sede que tenía el empleado al generarlo. El historial de pagos deja fuera los de sedes ajenas.
+- Si el empleado se mudó, los periodos de su sede anterior muestran allí el total de sus cargos, sin el detalle. Si a un borrador le faltan días por marcar, los marca la sede nueva o quien tiene acceso a todas.
+- Crear o editar un puesto, cambiar su sueldo base o crear un turno exige acceso a todas las sedes, porque valen para toda la empresa.
 
 `PLANILLA` depende de `PERSONAL` y está en los planes que incluyen `PERSONAL`. Sus permisos son:
 
@@ -488,6 +536,12 @@ Pagar desde el fondo de guardado también exige `CAJA:OPERAR`. Sin el módulo `C
 | `APROBACION_RECEPCION` | `true` | Con `false`, al terminar el conteo la recepción se aprueba sola |
 
 Listas configurables: `TALLA` y `COLOR` (sembradas para los rubros ROPA y MULTIRUBRO), `TIPO_COMPROBANTE_COMPRA`, `AGENCIA_ENCOMIENDA` y `MOTIVO_NO_COMPRA`. Un ítem en uso no se borra, solo se desactiva. Las categorías de caja `ENCOMIENDA` y `PASAJES_MERCADERIA` son gastos; `PAGO_PROVEEDOR` es de sistema y la usan los abonos pagados desde la caja.
+
+**Por sede.** Quien no tiene acceso a todas las sedes trabaja solo con las compras de las suyas:
+
+- Consultar una compra, un pedido, una recepción, un abono o un adjunto de otra sede responde 404; cambiarlo responde 403 `SEDE_NO_PERMITIDA`, igual que repetir una `Idempotency-Key` usada en otra sede.
+- Los proveedores son de toda la empresa, pero su deuda, su estado de cuenta y el historial de costos cuentan solo las sedes de la persona. Dos personas pueden ver deudas distintas del mismo proveedor.
+- Una compra o un abono no se paga desde la cuenta de dinero de una sede a la que la persona no tiene acceso (403). Las cuentas sin sede sirven a todos. Un gasto de recepción tampoco va a nombre de un empleado de una sede sin acceso, ni de uno cesado.
 
 **Lista de faltantes y pedidos** (`/api/v1/compras/listas/{sedeId}` y `/api/v1/compras/pedidos`):
 
@@ -746,7 +800,7 @@ El módulo viene en los planes PRUEBA y PRO y depende de `PRECIOS`. Sus permisos
 - Con `canales`, el período base y el aumento aprendido usan solo las ventas de esos canales. La respuesta trae `canales` y `porCanal` (el total de cada canal).
 - Con `maxPorPedido`, cada línea del período base lleva descuento solo en esas unidades. Con `cupo`, solo esa cantidad de las unidades estimadas lleva la promoción y `cupo` dice `unidadesEstimadas`, `unidadesConOferta`, `agotado` y, si se agota, el `diaAgotamiento` de la vigencia y su fecha. Ejemplo: cupo de 50 con 10 por día durante 7 días se agota el quinto día.
 
-**Simular una campaña** (`POST /api/v1/simuladores/simulacion-campana`, SIMULAR): `{"campanaId", "baseDesde", "baseHasta", "aumento"}`. Simula a la vez las promociones activas de la campaña sobre sus productos (los que alcanzan sus promociones y los destacados) y en sus canales. Cada producto, canal y día toma la promoción de mayor descuento por unidad y el cupo de cada promoción limita su descuento. El `resultado` trae `sinPromociones`, `conPromociones` y `diferenciaMargen`, y el detalle por promoción (con `cupoAgotado`), por canal y por producto. Una campaña sin promociones activas o sin productos da un error de validación.
+**Simular una campaña** (`POST /api/v1/simuladores/simulacion-campana`, SIMULAR): `{"campanaId", "baseDesde", "baseHasta", "aumento"}`. Simula a la vez las promociones activas de la campaña sobre sus productos (los que alcanzan sus promociones y los destacados) y en sus canales. Cada producto, canal y día toma la promoción de mayor descuento por unidad y el cupo de cada promoción limita su descuento. El `resultado` trae `sinPromociones`, `conPromociones` y `diferenciaMargen`, y el detalle por promoción (con `cupoAgotado`), por canal y por producto. El margen suma solo los productos con costo; los demás salen con `sinCosto` y sin margen, y su venta sí cuenta en los totales. Un producto con costo y sin ventas en el período base sale con margen 0.00. Una campaña sin promociones activas o sin productos da un error de validación.
 
 **El aumento de ventas.** Con `MANUAL` es el `aumento` indicado (de −100 a 1000, por defecto 0) y `origenAumento` es `MANUAL`. Con `HISTORIAL` se aprende de las promociones que ya terminaron o llevan al menos 7 días. Por cada producto con al menos 5 unidades en los días del período base previos al inicio, el aumento es unidades por día durante la promoción / unidades por día antes − 1. Los aumentos se promedian ponderados por las unidades previas. Se buscan primero los mismos productos (`nivelAprendizaje: PRODUCTO`) y, si no hay, otros productos de sus categorías (`CATEGORIA`). La respuesta lista las `promocionesUsadas`. Sin historial suficiente se usa el aumento indicado (o 0), con `origenAumento: MANUAL` y `sinHistorial: true`.
 
@@ -754,10 +808,10 @@ El módulo viene en los planes PRUEBA y PRO y depende de `PRECIOS`. Sus permisos
 
 **Escenarios** (`/api/v1/simuladores/escenarios`):
 
-- `POST` (SIMULAR) con `{"nombre": "Polos 15 % Fiestas Patrias", "tipo": "PROMOCION", "simulacion": {…}}`, donde `simulacion` es el cuerpo de `/simulacion-promocion`, de `/simulacion-precio` (`tipo: PRECIO`) o de `/simulacion-campana` (`tipo: CAMPANA`, que guarda el `campanaId`). El servidor recalcula y guarda los datos y el resultado: consultarlo después no lo recalcula aunque cambien los costos o las ventas. El nombre es obligatorio, de hasta 120 caracteres.
+- `POST` (SIMULAR) con `{"nombre": "Polos 15 % Fiestas Patrias", "tipo": "PROMOCION", "simulacion": {…}}`, donde `simulacion` es el cuerpo de `/simulacion-promocion`, de `/simulacion-precio` (`tipo: PRECIO`) o de `/simulacion-campana` (`tipo: CAMPANA`, que guarda el `campanaId`). El servidor recalcula y guarda los datos y el resultado: consultarlo después no lo recalcula aunque cambien los costos o las ventas. Un escenario de campaña guardado antes de que el margen dejara fuera los productos sin costo conserva el margen anterior y no marca `sinCosto`: hay que simular otra vez. El nombre es obligatorio, de hasta 120 caracteres.
 - `GET` lista (más reciente primero) y `GET /{id}` consulta (VER); `DELETE /{id}` elimina (SIMULAR).
 - `POST /{id}/promocion` con `{"nombre"}` opcional crea la promoción real con los datos del escenario. Exige SIMULADORES:SIMULAR y PRECIOS:PROMOCIONES (403 sin este último). Un escenario que ya creó su promoción responde 409 `ESCENARIO_CON_PROMOCION`; uno de precio, un error de validación.
-- `GET /{id}/comparacion` (VER) compara lo estimado con lo vendido. Para una promoción, desde su inicio hasta hoy o su fin, solo en los días en que rige y en sus sedes; lo estimado se escala por los días transcurridos / días totales y `parcial` indica que la campaña sigue. Por producto y en total da `unidades`, `descuento`, `ventaNeta` y `margen`, cada uno con `estimado`, `real` y `desviacion` (%, nula si lo estimado es 0). Para un precio, desde su `desde` hasta hoy: unidades por día del período base × (1 + variación) × días transcurridos, y su margen. Para una campaña, desde su inicio hasta hoy o su fin, en sus canales: lo estimado se escala por los días transcurridos y la respuesta agrega `promociones` (lo real son las líneas con esa promoción) y `canales` (también los que vendieron sin historial, con estimado 0). Antes del inicio, o en un escenario de precio sin `desde`, responde 422 `ESCENARIO_NO_INICIADO`.
+- `GET /{id}/comparacion` (VER) compara lo estimado con lo vendido. Para una promoción, desde su inicio hasta hoy o su fin, solo en los días en que rige y en sus sedes; lo estimado se escala por los días transcurridos / días totales y `parcial` indica que la campaña sigue. Por producto y en total da `unidades`, `descuento`, `ventaNeta` y `margen`, cada uno con `estimado`, `real` y `desviacion` (%, nula si lo estimado es 0). Para un precio, desde su `desde` hasta hoy: unidades por día del período base × (1 + variación) × días transcurridos, y su margen. Para una campaña, desde su inicio hasta hoy o su fin, en sus canales: lo estimado se escala por los días transcurridos y la respuesta agrega `promociones` (lo real son las líneas con esa promoción) y `canales` (también los que vendieron sin historial, con estimado 0). Antes del inicio, o en un escenario de precio sin `desde`, responde 422 `ESCENARIO_NO_INICIADO`. Si algún producto no tiene costo, el margen queda vacío en el total y, en una campaña, también en sus promociones y canales.
 
 **Exportación.** `formato=csv` o `formato=xlsx` en la rentabilidad, `GET /escenarios/{id}` y `GET /escenarios/{id}/comparacion` descarga el archivo (`Content-Disposition: attachment`) con encabezado, una fila por producto o categoría y la fila de totales. El CSV va en UTF-8 con BOM, separado por comas y con punto decimal. El Excel tiene una hoja con los montos como números y se escribe sin librerías externas. Otro formato da un error de validación en `formato`. Las clases de exportación (`Tabla`, `Csv`, `Xlsx`, `Pdf`, `Exportacion`) están en `pe.gestion.compartido.exportacion` y también las usan los reportes.
 

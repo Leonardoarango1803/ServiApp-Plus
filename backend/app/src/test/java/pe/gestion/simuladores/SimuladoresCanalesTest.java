@@ -187,4 +187,75 @@ class SimuladoresCanalesTest extends PruebaSimuladores {
         assertThat(comparacion.estado()).isEqualTo(200);
         assertThat(comparacion.texto()).contains("Canal").contains("Tarjetas");
     }
+
+    /** Cambio margen-de-campana-sin-costo. */
+    @Test
+    void comparacionDeUnaCampanaConUnProductoSinCosto() {
+        String polo = producto("POLO", 22, 40, null, 200);
+        String bolsa = producto("BOLSA", 0, 5, null, 200);
+        canal(vendido(polo, 7, 280, hoy.minusDays(5)), "WHATSAPP");
+        vendido(bolsa, 7, 35, hoy.minusDays(5));
+        String todo = crearPromocion("Todo", "DESCUENTO", Map.of("porcentaje", 10, "productos", List.of(polo, bolsa),
+                "desde", dia(-2), "hasta", dia(4)));
+        String campana = exigir(post_("/api/v1/campanas", e.token(), Map.of("codigo", "SIN-COSTO", "nombre",
+                "Sin costo", "desde", dia(-2), "hasta", dia(4), "promociones", List.of(todo))), 201).path("id").asText();
+        JsonNode escenario = exigir(post_(ESCENARIOS, e.token(), Map.of("nombre", "Sin costo", "tipo", "CAMPANA",
+                "simulacion", Map.of("campanaId", campana, "baseDesde", dia(-10), "baseHasta", dia(-4),
+                        "aumento", 0))), 201);
+        JsonNode r = escenario.path("resultado").path("resultado");
+        // 7 polos a 36 menos 22 de costo.
+        assertThat(r.path("conPromociones").path("margen").decimalValue()).isEqualByComparingTo("98.00");
+        r.path("productos").forEach(p -> assertThat(p.path("sinCosto").asBoolean())
+                .isEqualTo("BOLSA".equals(p.path("codigo").asText())));
+
+        vendido(polo, 2, 72, null);
+        vendido(bolsa, 1, 4.5, null);
+        String id = escenario.path("id").asText();
+        margenVacio(id);
+        // Un escenario guardado antes del cambio no trae sinCosto: se abre y se compara igual.
+        sql(baseDe(e.id()), "UPDATE escenario_simulacion SET resultado = "
+                + "resultado #- '{resultado,productos,0,sinCosto}' #- '{resultado,productos,1,sinCosto}' WHERE id = '"
+                + id + "'");
+        exigir(get_(ESCENARIOS + "/" + id, e.token()), 200);
+        margenVacio(id);
+    }
+
+    /** Un producto con costo y sin ventas en el período base no deja sin margen a la campaña. */
+    @Test
+    void comparacionConUnProductoSinVentasEnElPeriodoBase() {
+        String polo = producto("POLO", 22, 40, null, 200);
+        String gorra = producto("GORRA", 10, 30, null, 200);
+        vendido(polo, 7, 280, hoy.minusDays(5));
+        String todo = crearPromocion("Todo", "DESCUENTO", Map.of("porcentaje", 10, "productos", List.of(polo, gorra),
+                "desde", dia(-2), "hasta", dia(4)));
+        String campana = exigir(post_("/api/v1/campanas", e.token(), Map.of("codigo", "NUEVA", "nombre", "Nueva",
+                "desde", dia(-2), "hasta", dia(4), "promociones", List.of(todo))), 201).path("id").asText();
+        String id = exigir(post_(ESCENARIOS, e.token(), Map.of("nombre", "Nueva", "tipo", "CAMPANA", "simulacion",
+                Map.of("campanaId", campana, "baseDesde", dia(-10), "baseHasta", dia(-4), "aumento", 0))), 201)
+                .path("id").asText();
+        vendido(gorra, 1, 27, null);
+        JsonNode c = exigir(get_(ESCENARIOS + "/" + id + "/comparacion", e.token()), 200);
+        // 3 de 7 días de 98.00; lo real, una gorra a 27 con costo 10.
+        for (JsonNode f : List.of(c.path("total"), c.path("canales").get(0), c.path("promociones").get(0))) {
+            assertThat(f.path("margen").path("estimado").decimalValue()).isEqualByComparingTo("42.00");
+            assertThat(f.path("margen").path("real").decimalValue()).isEqualByComparingTo("17.00");
+        }
+    }
+
+    private void margenVacio(String id) {
+        JsonNode c = exigir(get_(ESCENARIOS + "/" + id + "/comparacion", e.token()), 200);
+        assertThat(c.path("total").path("unidades").path("real").decimalValue()).isEqualByComparingTo("3");
+        assertThat(c.path("canales").size()).isPositive();
+        assertThat(c.path("promociones")).hasSize(1);
+        java.util.stream.Stream.of(List.of(c.path("total")), c.path("canales"), c.path("promociones"))
+                .flatMap(x -> java.util.stream.StreamSupport.stream(x.spliterator(), false)).forEach(f -> {
+                    assertThat(f.path("margen").path("estimado").isNumber()).as(f.toString()).isFalse();
+                    assertThat(f.path("margen").path("real").isNumber()).as(f.toString()).isFalse();
+                });
+        for (JsonNode p : c.path("productos")) {
+            boolean conCosto = "POLO".equals(p.path("codigo").asText());
+            assertThat(p.path("margen").path("estimado").isNumber()).isEqualTo(conCosto);
+            assertThat(p.path("margen").path("real").isNumber()).isEqualTo(conCosto);
+        }
+    }
 }

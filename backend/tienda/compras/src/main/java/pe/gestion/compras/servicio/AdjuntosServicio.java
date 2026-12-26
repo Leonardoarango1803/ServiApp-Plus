@@ -9,9 +9,13 @@ import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import pe.gestion.compartido.api.SedeConsulta;
 import pe.gestion.compartido.error.ErrorNegocio;
 import pe.gestion.compras.datos.Adjunto;
 import pe.gestion.compras.datos.AdjuntoContenido;
+import pe.gestion.compras.datos.Compra;
+import pe.gestion.compras.datos.PedidoCompra;
+import pe.gestion.compras.datos.Recepcion;
 import pe.gestion.compras.datos.RepositoriosCompras.AdjuntoContenidoRepositorio;
 import pe.gestion.compras.datos.RepositoriosCompras.AdjuntoRepositorio;
 import pe.gestion.compras.datos.RepositoriosCompras.CompraRepositorio;
@@ -43,9 +47,11 @@ public class AdjuntosServicio {
     private final PedidoRepositorio pedidos;
     private final CompraRepositorio compras;
     private final RecepcionRepositorio recepciones;
+    private final SedeConsulta sedes;
 
     AdjuntosServicio(AdjuntoRepositorio adjuntos, AdjuntoContenidoRepositorio contenidos, PedidoRepositorio pedidos,
-                     CompraRepositorio compras, RecepcionRepositorio recepciones) {
+                     CompraRepositorio compras, RecepcionRepositorio recepciones, SedeConsulta sedes) {
+        this.sedes = sedes;
         this.adjuntos = adjuntos;
         this.contenidos = contenidos;
         this.pedidos = pedidos;
@@ -64,13 +70,17 @@ public class AdjuntosServicio {
         };
     }
 
-    private void exigirEntidad(String entidad, UUID id) {
-        boolean existe = switch (entidad) {
-            case SoporteCompras.PEDIDO -> pedidos.existsById(id);
-            case COMPRA -> compras.existsById(id);
-            default -> recepciones.existsById(id);
-        };
-        if (!existe) {
+    /** Sede del documento al que pertenecen los adjuntos; 404 si no existe. */
+    private UUID sedeDe(String entidad, UUID id) {
+        return (switch (entidad) {
+            case SoporteCompras.PEDIDO -> pedidos.findById(id).map(PedidoCompra::getSedeId);
+            case COMPRA -> compras.findById(id).map(Compra::getSedeId);
+            default -> recepciones.findById(id).map(Recepcion::getSedeId);
+        }).orElseThrow(() -> ErrorNegocio.noEncontrado("Documento no encontrado"));
+    }
+
+    private void exigirVisible(String entidad, UUID id) {
+        if (!sedes.visible(sedeDe(entidad, id))) {
             throw ErrorNegocio.noEncontrado("Documento no encontrado");
         }
     }
@@ -96,7 +106,7 @@ public class AdjuntosServicio {
     @Transactional
     public AdjuntoVista adjuntar(String tipo, UUID id, Archivo archivo, String descripcion) {
         String entidad = entidad(tipo);
-        exigirEntidad(entidad, id);
+        sedes.resolver(sedeDe(entidad, id));
         if (archivo == null || archivo.contenido() == null || archivo.contenido().length == 0) {
             throw ErrorNegocio.validacion("archivo", "Adjunte un archivo");
         }
@@ -136,7 +146,7 @@ public class AdjuntosServicio {
     @Transactional(readOnly = true)
     public List<AdjuntoVista> listar(String tipo, UUID id) {
         String entidad = entidad(tipo);
-        exigirEntidad(entidad, id);
+        exigirVisible(entidad, id);
         return adjuntos.findByEntidadAndEntidadIdOrderByCreadoEnAsc(entidad, id).stream().map(this::vista).toList();
     }
 
@@ -153,6 +163,7 @@ public class AdjuntosServicio {
 
     @Transactional(readOnly = true)
     public Archivo descargar(String tipo, UUID id, UUID adjuntoId) {
+        exigirVisible(entidad(tipo), id);
         Adjunto a = propio(tipo, id, adjuntoId);
         byte[] bytes = contenidos.findById(a.getId()).map(AdjuntoContenido::getContenido)
                 .orElseThrow(() -> ErrorNegocio.noEncontrado("Adjunto sin contenido"));
@@ -161,6 +172,7 @@ public class AdjuntosServicio {
 
     @Transactional
     public void quitar(String tipo, UUID id, UUID adjuntoId) {
+        sedes.resolver(sedeDe(entidad(tipo), id));
         Adjunto a = propio(tipo, id, adjuntoId);
         contenidos.deleteById(a.getId());
         adjuntos.delete(a);

@@ -56,7 +56,8 @@ public class CajasServicio {
 
     @Transactional
     public CajaVista editar(UUID id, String nombre, Boolean activo) {
-        Caja c = cajas.findById(id).orElseThrow(() -> ErrorNegocio.noEncontrado("Caja no encontrada"));
+        Caja c = requerida(id);
+        sedes.resolver(c.getSedeId());
         if (nombre != null && !nombre.isBlank()) {
             c.setNombre(nombre.trim());
         }

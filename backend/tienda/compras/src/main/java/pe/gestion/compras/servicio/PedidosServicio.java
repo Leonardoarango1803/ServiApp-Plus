@@ -218,7 +218,7 @@ public class PedidosServicio {
 
     private PedidoLinea lineaDeListaAbierta(UUID lineaId) {
         PedidoLinea l = lineas.findById(lineaId).orElseThrow(() -> ErrorNegocio.noEncontrado("Línea no encontrada"));
-        PedidoCompra p = pedidos.bloquear(l.getPedidoId()).orElseThrow();
+        PedidoCompra p = bloqueado(l.getPedidoId());
         if (!p.abierta()) {
             throw ErrorNegocio.regla("PEDIDO_ENVIADO", "La línea pertenece al pedido " + p.getNumero()
                     + ", que ya se envió; márquela desde el seguimiento");
@@ -389,7 +389,7 @@ public class PedidosServicio {
     }
 
     private PedidoCompra enviado(UUID id) {
-        PedidoCompra p = pedidos.findById(id).orElseThrow(() -> ErrorNegocio.noEncontrado("Pedido no encontrado"));
+        PedidoCompra p = visible(id);
         if (p.abierta()) {
             throw ErrorNegocio.regla("PEDIDO_NO_ENVIADO", "La lista de faltantes todavía no se envía como pedido");
         }
@@ -443,8 +443,20 @@ public class PedidosServicio {
 
     // ---------- Seguimiento ----------
 
+    /** El pedido o la lista bloqueados, si son de una sede del usuario; antes de mirar su estado. */
+    private PedidoCompra bloqueado(UUID id) {
+        PedidoCompra p = pedidos.bloquear(id).orElseThrow(() -> ErrorNegocio.noEncontrado("Pedido no encontrado"));
+        sedes.resolver(p.getSedeId());
+        return p;
+    }
+
+    private PedidoCompra visible(UUID id) {
+        return pedidos.findById(id).filter(p -> sedes.visible(p.getSedeId()))
+                .orElseThrow(() -> ErrorNegocio.noEncontrado("Pedido no encontrado"));
+    }
+
     private PedidoCompra enCursoBloqueado(UUID pedidoId) {
-        PedidoCompra p = pedidos.bloquear(pedidoId).orElseThrow(() -> ErrorNegocio.noEncontrado("Pedido no encontrado"));
+        PedidoCompra p = bloqueado(pedidoId);
         if (!p.enCurso()) {
             throw ErrorNegocio.regla("PEDIDO_NO_EN_CURSO", "El pedido está " + p.getEstado());
         }
@@ -556,11 +568,8 @@ public class PedidosServicio {
 
     /** Pedido de origen de una compra, que debe estar en curso; queda bloqueado. */
     PedidoCompra pedidoParaCompra(UUID pedidoId, UUID sede) {
-        PedidoCompra p = pedidos.bloquear(pedidoId)
-                .orElseThrow(() -> ErrorNegocio.validacion("pedidoId", "Pedido no encontrado"));
-        if (!p.getSedeId().equals(sede)) {
-            throw ErrorNegocio.validacion("pedidoId", "El pedido es de otra sede");
-        }
+        PedidoCompra p = pedidos.bloquear(pedidoId).filter(x -> x.getSedeId().equals(sede))
+                .orElseThrow(() -> ErrorNegocio.validacion("pedidoId", "Pedido no encontrado en la sede"));
         if (!p.enCurso()) {
             throw ErrorNegocio.regla("PEDIDO_NO_EN_CURSO", "El pedido " + (p.getNumero() == null ? "" : p.getNumero())
                     + " está " + p.getEstado() + "; no se le pueden ligar compras");
@@ -665,7 +674,7 @@ public class PedidosServicio {
     @Transactional
     public PedidoVista anular(UUID pedidoId, String motivo) {
         String m = SoporteCompras.obligatorio(motivo, "motivo", "El motivo de anulación es obligatorio");
-        PedidoCompra p = pedidos.bloquear(pedidoId).orElseThrow(() -> ErrorNegocio.noEncontrado("Pedido no encontrado"));
+        PedidoCompra p = bloqueado(pedidoId);
         List<PedidoLinea> ls = lineas.findByPedidoIdOrderByOrdenAsc(p.getId());
         boolean conSeguimiento = ls.stream().anyMatch(l -> l.getMarcadoEn() != null
                 || !PedidoLinea.PENDIENTE.equals(l.getEstado()) && activa(l));
@@ -710,7 +719,7 @@ public class PedidosServicio {
 
     @Transactional(readOnly = true)
     public PedidoVista detalle(UUID pedidoId) {
-        return vista(pedidos.findById(pedidoId).orElseThrow(() -> ErrorNegocio.noEncontrado("Pedido no encontrado")));
+        return vista(visible(pedidoId));
     }
 
     @Transactional(readOnly = true)
@@ -730,7 +739,9 @@ public class PedidosServicio {
 
     @Transactional(readOnly = true)
     public Trazabilidad trazabilidad(UUID lineaId) {
-        PedidoLinea l = lineas.findById(lineaId).orElseThrow(() -> ErrorNegocio.noEncontrado("Línea no encontrada"));
+        PedidoLinea l = lineas.findById(lineaId)
+                .filter(x -> pedidos.findById(x.getPedidoId()).filter(p -> sedes.visible(p.getSedeId())).isPresent())
+                .orElseThrow(() -> ErrorNegocio.noEncontrado("Línea no encontrada"));
         UUID raiz = l.getRaizLineaId() == null ? l.getId() : l.getRaizLineaId();
         List<PedidoLinea> cadena = lineas.findByRaizLineaIdOrderByAnotadoEnAsc(raiz);
         Map<UUID, PedidoCompra> ps = pedidos.findAllById(cadena.stream().map(PedidoLinea::getPedidoId).toList())

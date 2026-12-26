@@ -27,7 +27,7 @@ class SuscripcionesTest extends PruebaBackoffice {
 
     private Respuesta crearUsuario(EmpresaPrueba e, String nombre) {
         return invitarYAceptar(e.token(), Map.of("correo", nombre + e.ruc() + "@empresa.test",
-                "nombre", nombre, "claveTemporal", CLAVE, "roles", Set.of()));
+                "nombre", nombre, "claveTemporal", CLAVE, "roles", rolMinimo(e.token())));
     }
 
     @Test

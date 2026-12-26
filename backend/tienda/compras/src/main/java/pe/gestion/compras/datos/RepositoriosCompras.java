@@ -127,8 +127,10 @@ public final class RepositoriosCompras {
                 select l.producto_id, c.proveedor_id, c.fecha, l.costo_unitario, c.id
                   from compra_linea l join compra c on c.id = l.compra_id
                  where l.producto_id = :producto and c.estado <> 'ANULADA'
+                   and (:todas = true or c.sede_id in (:sedes))
                  order by c.fecha desc, c.creado_en desc""", nativeQuery = true)
-        List<Object[]> historialCostos(@Param("producto") UUID producto);
+        List<Object[]> historialCostos(@Param("producto") UUID producto, @Param("todas") boolean todas,
+                                       @Param("sedes") Collection<UUID> sedes);
 
         @Query(value = "select exists (select 1 from compra_linea where tallas @> cast(:valor as jsonb))", nativeQuery = true)
         boolean tallaEnUso(@Param("valor") String valorJson);
@@ -194,8 +196,10 @@ public final class RepositoriosCompras {
 
         List<DocumentoPagar> findByEstadoAndVencimientoLessThanEqualOrderByVencimientoAsc(String estado, LocalDate hasta);
 
-        @Query("select coalesce(sum(d.saldo), 0) from DocumentoPagar d where d.proveedorId = :proveedor and d.estado = 'PENDIENTE'")
-        java.math.BigDecimal deuda(@Param("proveedor") UUID proveedor);
+        @Query("select coalesce(sum(d.saldo), 0) from DocumentoPagar d where d.proveedorId = :proveedor "
+                + "and d.estado = 'PENDIENTE' and (:todas = true or d.sedeId in :sedes)")
+        java.math.BigDecimal deuda(@Param("proveedor") UUID proveedor, @Param("todas") boolean todas,
+                                   @Param("sedes") Collection<UUID> sedes);
     }
 
     public interface AbonoRepositorio extends JpaRepository<AbonoProveedor, UUID> {

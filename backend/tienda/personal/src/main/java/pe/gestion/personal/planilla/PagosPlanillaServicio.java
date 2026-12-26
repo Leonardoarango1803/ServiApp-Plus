@@ -31,6 +31,7 @@ import pe.gestion.personal.datos.RepositoriosPersonal.PeriodoRepositorio;
 import pe.gestion.personal.datos.RepositoriosPersonal.PuestoRepositorio;
 import pe.gestion.personal.planilla.PlanillaServicio.PagoVista;
 import pe.gestion.personal.planilla.PlanillaServicio.PeriodoVista;
+import pe.gestion.personal.servicio.AccesoPersonal;
 
 /** Pagos de periodos desde la caja, el fondo de guardado o un medio externo; su anulación; resumen y boleta. */
 @Service
@@ -62,12 +63,14 @@ public class PagosPlanillaServicio {
     private final ObjectProvider<PagosPersonalCaja> caja;
     private final AccesoModulo acceso;
     private final SedeConsulta sedes;
+    private final AccesoPersonal accesoSede;
     private final EmpresaActual empresa;
 
     PagosPlanillaServicio(PlanillaServicio planilla, PeriodoRepositorio periodos, PagoPlanillaRepositorio pagos,
                           EmpleadoRepositorio empleados, PuestoRepositorio puestos,
                           ObjectProvider<PagosPersonalCaja> caja, AccesoModulo acceso, SedeConsulta sedes,
-                          EmpresaActual empresa) {
+                          EmpresaActual empresa, AccesoPersonal accesoSede) {
+        this.accesoSede = accesoSede;
         this.planilla = planilla;
         this.periodos = periodos;
         this.pagos = pagos;
@@ -112,8 +115,10 @@ public class PagosPlanillaServicio {
         if (clave != null && !clave.isBlank()) {
             List<PagoPlanilla> previos = pagos.findByIdempotenciaStartingWith(clave + ":");
             if (!previos.isEmpty()) {
-                return resultado(previos.stream().map(PagoPlanilla::getPeriodoId).distinct()
-                        .map(planilla::periodo).toList(), previos, true);
+                List<PeriodoPago> pagados = previos.stream().map(PagoPlanilla::getPeriodoId).distinct()
+                        .map(id -> periodos.findById(id).orElseThrow()).toList();
+                pagados.forEach(p -> accesoSede.escribir(p.getSedeId()));
+                return resultado(pagados, previos, true);
             }
         }
         if (PagoPlanilla.EXTERNO.equals(origen) && (d.medio() == null || d.medio().isBlank())) {
@@ -231,8 +236,10 @@ public class PagosPlanillaServicio {
 
     @Transactional(readOnly = true)
     public List<PagoVista> historial(UUID empleadoId) {
-        empleado(empleadoId);
-        List<PeriodoPago> ps = periodos.findByEmpleadoIdOrderByDesdeDesc(empleadoId);
+        accesoSede.leer(empleado(empleadoId));
+        // Si cambió de sede, solo los pagos de las sedes de quien consulta.
+        List<PeriodoPago> ps = periodos.findByEmpleadoIdOrderByDesdeDesc(empleadoId).stream()
+                .filter(p -> accesoSede.visible(p.getSedeId())).toList();
         return pagos.findByPeriodoIdIn(ps.stream().map(PeriodoPago::getId).toList()).stream()
                 .sorted(Comparator.comparing(PagoPlanilla::getFecha).reversed())
                 .map(g -> PlanillaServicio.vista(g, empleadoId)).toList();

@@ -20,10 +20,12 @@ import org.springframework.stereotype.Component;
 import pe.gestion.compartido.api.ListasValores;
 import pe.gestion.compartido.api.MovimientosCuentas;
 import pe.gestion.compartido.api.OperacionesCompraCaja;
+import pe.gestion.compartido.api.SedeConsulta;
 import pe.gestion.compartido.error.ErrorNegocio;
 import pe.gestion.compartido.seguridad.UsuarioActual;
 import pe.gestion.compartido.tiempo.Fechas;
 import pe.gestion.compras.datos.Proveedor;
+import pe.gestion.compras.datos.RepositoriosCompras.DocumentoPagarRepositorio;
 import pe.gestion.compras.datos.RepositoriosCompras.ProveedorRepositorio;
 
 /** Validaciones, numeración y movimientos de dinero comunes a pedidos, compras, recepciones y cuentas por pagar. */
@@ -57,9 +59,14 @@ public class SoporteCompras {
     private final ProveedorRepositorio proveedores;
     private final ObjectProvider<OperacionesCompraCaja> caja;
     private final ObjectProvider<MovimientosCuentas> cuentasDinero;
+    private final DocumentoPagarRepositorio documentos;
+    private final SedeConsulta sedes;
 
     SoporteCompras(ListasValores listas, ProveedorRepositorio proveedores, ObjectProvider<OperacionesCompraCaja> caja,
-                   ObjectProvider<MovimientosCuentas> cuentasDinero) {
+                   ObjectProvider<MovimientosCuentas> cuentasDinero, DocumentoPagarRepositorio documentos,
+                   SedeConsulta sedes) {
+        this.documentos = documentos;
+        this.sedes = sedes;
         this.cuentasDinero = cuentasDinero;
         this.listas = listas;
         this.proveedores = proveedores;
@@ -182,6 +189,27 @@ public class SoporteCompras {
         return proveedor(id).map(Proveedor::getNombre).orElse(null);
     }
 
+    /** Deuda pendiente con el proveedor en las sedes del usuario. */
+    BigDecimal deuda(UUID proveedorId) {
+        Optional<Set<UUID>> propias = sedes.accesibles();
+        return dinero(documentos.deuda(proveedorId, propias.isEmpty(), enConsulta(propias)));
+    }
+
+    // ---------- Sedes ----------
+
+    /** Sedes para un filtro {@code in}, que no admite un conjunto vacío. */
+    static Set<UUID> enConsulta(Optional<Set<UUID>> sedes) {
+        return sedes.filter(s -> !s.isEmpty()).orElse(Set.of(ComprasServicio.SIN_SEDE));
+    }
+
+    /** El documento guardado con una clave ya usada solo se devuelve a quien tiene su sede. */
+    void exigirClavePropia(UUID sedeId) {
+        if (!sedes.visible(sedeId)) {
+            throw ErrorNegocio.accesoDenegado("SEDE_NO_PERMITIDA",
+                    "La clave de idempotencia ya se usó en una sede a la que no tiene acceso");
+        }
+    }
+
     // ---------- Dinero ----------
 
     private OperacionesCompraCaja cajaDisponible() {
@@ -250,7 +278,9 @@ public class SoporteCompras {
                 yield new Registro(null, s.apartadoId(), s.movimientoId());
             }
             case CUENTA -> {
-                UUID m = finanzasDisponible().egreso(p.cuentaId(), fecha, monto, NATURALEZA_COMPRA, categoriaCaja,
+                MovimientosCuentas finanzas = finanzasDisponible();
+                finanzas.exigirSede(p.cuentaId(), "cuentaId");
+                UUID m = finanzas.egreso(p.cuentaId(), fecha, monto, NATURALEZA_COMPRA, categoriaCaja,
                         proveedorId, proveedor, origenOperacion, referencia, motivo);
                 yield new Registro(null, null, m);
             }

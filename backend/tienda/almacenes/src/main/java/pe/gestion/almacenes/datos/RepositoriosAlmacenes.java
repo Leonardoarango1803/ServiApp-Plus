@@ -14,6 +14,10 @@ public final class RepositoriosAlmacenes {
     public interface AlmacenRepositorio extends JpaRepository<Almacen, UUID> {
         boolean existsByCodigo(String codigo);
 
+        @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
+        @Query("select a from Almacen a where a.id = ?1")
+        Optional<Almacen> bloquear(UUID id);
+
         @Query("select a from Almacen a where a.sedeId = ?1 and a.tipo = 'TIENDA' and a.activo = true")
         Optional<Almacen> tiendaDeSede(UUID sedeId);
 

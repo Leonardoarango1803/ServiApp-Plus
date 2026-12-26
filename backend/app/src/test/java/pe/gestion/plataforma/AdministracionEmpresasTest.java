@@ -80,7 +80,7 @@ class AdministracionEmpresasTest extends PruebaBackoffice {
         post_(EMPRESAS + "/" + e.id() + "/notas", tokenOperador(), Map.of("texto", "Llamar el lunes"));
         for (String n : List.of("uno", "dos")) {
             assertThat(invitarYAceptar(e.token(), Map.of("correo", n + e.ruc() + "@empresa.test",
-                    "nombre", n, "claveTemporal", CLAVE, "roles", Set.of())).estado()).isEqualTo(201);
+                    "nombre", n, "claveTemporal", CLAVE, "roles", rolMinimo(e.token()))).estado()).isEqualTo(201);
         }
         for (int i = 0; i < 12; i++) crearProducto(e.token(), "U-" + i);
 

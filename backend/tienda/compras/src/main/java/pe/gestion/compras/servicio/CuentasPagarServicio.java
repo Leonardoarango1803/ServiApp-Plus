@@ -125,6 +125,11 @@ public class CuentasPagarServicio {
 
     // ---------- Integración con compras ----------
 
+    /** Para una compra a crédito que además paga una parte: el proveedor se bloquea antes de mover el dinero. */
+    void bloquearProveedor(UUID proveedorId) {
+        bloquear(proveedorId, "proveedorId");
+    }
+
     DocumentoPagar generarDeCompra(Compra c, Proveedor p) {
         bloquear(p.getId(), "proveedorId");
         DocumentoPagar d = new DocumentoPagar();
@@ -194,6 +199,7 @@ public class CuentasPagarServicio {
         if (idem != null) {
             Optional<AbonoProveedor> previo = abonos.findByIdempotencia(idem);
             if (previo.isPresent()) {
+                soporte.exigirClavePropia(previo.get().getSedeId());
                 return new ResultadoAbono(vista(previo.get()), true);
             }
         }
@@ -269,6 +275,7 @@ public class CuentasPagarServicio {
         String m = SoporteCompras.largo(SoporteCompras.obligatorio(motivo, "motivo",
                 "El motivo de anulación es obligatorio"), 300, "motivo");
         AbonoProveedor a = abonos.findById(id).orElseThrow(() -> ErrorNegocio.noEncontrado("Abono no encontrado"));
+        sedes.resolver(a.getSedeId());
         Proveedor p = bloquear(a.getProveedorId(), "proveedorId");
         em.refresh(a);
         if (!a.vigente()) {
@@ -291,7 +298,8 @@ public class CuentasPagarServicio {
 
     @Transactional(readOnly = true)
     public AbonoVista consultarAbono(UUID id) {
-        return vista(abonos.findById(id).orElseThrow(() -> ErrorNegocio.noEncontrado("Abono no encontrado")));
+        return vista(abonos.findById(id).filter(a -> sedes.visible(a.getSedeId()))
+                .orElseThrow(() -> ErrorNegocio.noEncontrado("Abono no encontrado")));
     }
 
     private AbonoVista vista(AbonoProveedor a) {
@@ -301,7 +309,7 @@ public class CuentasPagarServicio {
         return new AbonoVista(a.getId(), a.getSedeId(), a.getProveedorId(), soporte.nombreProveedor(a.getProveedorId()),
                 a.getFecha(), a.getMonto(), a.getOrigen(), a.getMedio(), a.getReferencia(), a.getSesionId(),
                 a.getApartadoId(), a.getMovimientoId(), a.getCuentaId(), a.getNota(), a.getEstado(), a.getMotivoAnulacion(),
-                a.getAnuladoPor(), a.getAnuladoEn(), SoporteCompras.dinero(documentos.deuda(a.getProveedorId())), apl);
+                a.getAnuladoPor(), a.getAnuladoEn(), soporte.deuda(a.getProveedorId()), apl);
     }
 
     // ---------- Consultas ----------
@@ -341,8 +349,11 @@ public class CuentasPagarServicio {
         if (h.isBefore(d)) {
             throw ErrorNegocio.validacion("hasta", "El rango de fechas no es válido");
         }
-        List<DocumentoPagar> docs = documentos.findByProveedorIdOrderByEmisionAscCreadoEnAsc(proveedorId);
-        List<AbonoProveedor> abs = abonos.findByProveedorIdOrderByFechaAscCreadoEnAsc(proveedorId);
+        // Solo las sedes del usuario, también en el saldo inicial.
+        List<DocumentoPagar> docs = documentos.findByProveedorIdOrderByEmisionAscCreadoEnAsc(proveedorId).stream()
+                .filter(x -> sedes.visible(x.getSedeId())).toList();
+        List<AbonoProveedor> abs = abonos.findByProveedorIdOrderByFechaAscCreadoEnAsc(proveedorId).stream()
+                .filter(x -> sedes.visible(x.getSedeId())).toList();
         BigDecimal inicial = docs.stream().filter(x -> x.vigente() && x.getEmision().isBefore(d))
                 .map(DocumentoPagar::getMonto).reduce(CERO, BigDecimal::add)
                 .subtract(abs.stream().filter(x -> x.vigente() && x.getFecha().isBefore(d))
@@ -369,7 +380,7 @@ public class CuentasPagarServicio {
         List<DocumentoVista> pendientes = docs.stream().filter(DocumentoPagar::pendiente)
                 .map(x -> vista(x, hoy, p.getNombre())).toList();
         return new EstadoCuenta(p.getId(), p.getNombre(), d, h, inicial, movimientos, cargos, abonado,
-                inicial.add(cargos).subtract(abonado), SoporteCompras.dinero(documentos.deuda(p.getId())), pendientes);
+                inicial.add(cargos).subtract(abonado), soporte.deuda(p.getId()), pendientes);
     }
 
     private static Tramos tramos(List<DocumentoPagar> docs, LocalDate corte) {

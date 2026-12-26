@@ -13,6 +13,9 @@ public interface MembresiaRepositorio extends JpaRepository<Membresia, Membresia
 
     List<Membresia> findByEmpresaId(UUID empresaId);
 
+    @Query("select m.usuarioId from Membresia m where m.empresaId = ?1 and m.activo = true")
+    List<UUID> usuariosActivos(UUID empresaId);
+
     long countByEmpresaIdAndActivoTrue(UUID empresaId);
 
     long countByEmpresaIdAndPendienteTrue(UUID empresaId);

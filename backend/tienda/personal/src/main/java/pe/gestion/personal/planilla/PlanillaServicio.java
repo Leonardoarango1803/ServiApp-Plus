@@ -14,6 +14,10 @@ import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.LockModeType;
+import jakarta.persistence.PersistenceContext;
+
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -37,6 +41,7 @@ import pe.gestion.personal.datos.RepositoriosPersonal.EmpleadoRepositorio;
 import pe.gestion.personal.datos.RepositoriosPersonal.PagoCuentaRepositorio;
 import pe.gestion.personal.datos.RepositoriosPersonal.PagoPlanillaRepositorio;
 import pe.gestion.personal.datos.RepositoriosPersonal.PeriodoRepositorio;
+import pe.gestion.personal.servicio.AccesoPersonal;
 import pe.gestion.personal.servicio.CondicionesPagoServicio;
 
 /** Periodos de pago: pagos por hacer, generación, edición, confirmación, anulación y liquidación por cese. */
@@ -89,13 +94,17 @@ public class PlanillaServicio {
     private final PagoPlanillaRepositorio pagos;
     private final CalculoPlanilla calculo;
     private final SedeConsulta sedes;
+    private final AccesoPersonal acceso;
     private final CondicionesPagoServicio condiciones;
+
+    @PersistenceContext
+    private EntityManager em;
 
     PlanillaServicio(PeriodoRepositorio periodos, EmpleadoRepositorio empleados, DiaPeriodoRepositorio dias,
                      ConceptoRepositorio conceptos, PagoCuentaRepositorio pagosCuenta,
                      DescuentoCargoRepositorio descuentos, CargoRepositorio cargos, AsistenciaRepositorio asistencias,
                      PagoPlanillaRepositorio pagos, CalculoPlanilla calculo, SedeConsulta sedes,
-                     CondicionesPagoServicio condiciones) {
+                     CondicionesPagoServicio condiciones, AccesoPersonal acceso) {
         this.condiciones = condiciones;
         this.periodos = periodos;
         this.empleados = empleados;
@@ -108,16 +117,22 @@ public class PlanillaServicio {
         this.pagos = pagos;
         this.calculo = calculo;
         this.sedes = sedes;
+        this.acceso = acceso;
     }
 
     // ---------- Lecturas ----------
 
+    /** Periodo que se va a consultar: uno de otra sede responde 404. */
     PeriodoPago periodo(UUID id) {
-        return periodos.findById(id).orElseThrow(() -> ErrorNegocio.noEncontrado("Periodo no encontrado"));
+        return periodos.findById(id).filter(p -> acceso.visible(p.getSedeId()))
+                .orElseThrow(() -> ErrorNegocio.noEncontrado("Periodo no encontrado"));
     }
 
+    /** Periodo que se va a cambiar, bloqueado: uno de otra sede responde 403. */
     PeriodoPago bloquear(UUID id) {
-        return periodos.bloquear(id).orElseThrow(() -> ErrorNegocio.noEncontrado("Periodo no encontrado"));
+        PeriodoPago p = periodos.bloquear(id).orElseThrow(() -> ErrorNegocio.noEncontrado("Periodo no encontrado"));
+        acceso.escribir(p.getSedeId());
+        return p;
     }
 
     private Empleado empleado(UUID id) {
@@ -160,7 +175,10 @@ public class PlanillaServicio {
                 .map(d -> new DiaVista(d.getFecha(), d.getMarca(), d.getHorasExtra(), d.getTarifa(), d.getImporte()))
                 .toList();
         List<CargoPeriodo> cs;
-        if (p.borrador()) {
+        if (!acceso.visible(e.getSedeId())) {
+            // El empleado pasó a una sede ajena al usuario: sus cargos no se detallan, solo cuentan los totales.
+            cs = List.of();
+        } else if (p.borrador()) {
             List<Cargo> pendientes = cargos.pendientes(p.getEmpleadoId());
             Map<UUID, BigDecimal> reparto = repartir(pendientes, p.getDescuentoCargos());
             cs = pendientes.stream().map(c -> new CargoPeriodo(c.getId(), c.getTipo(), c.getFecha(), c.getDescripcion(),
@@ -276,8 +294,8 @@ public class PlanillaServicio {
 
     @Transactional
     public PeriodoVista generar(UUID empleadoId) {
-        Empleado e = empleados.bloquear(empleadoId)
-                .orElseThrow(() -> ErrorNegocio.noEncontrado("Empleado no encontrado"));
+        Empleado e = acceso.escribir(empleados.bloquear(empleadoId)
+                .orElseThrow(() -> ErrorNegocio.noEncontrado("Empleado no encontrado")));
         if (CondicionesPagoServicio.AL_TERMINO.equals(e.getFrecuenciaPago())) {
             throw ErrorNegocio.regla("PAGO_AL_TERMINO",
                     e.nombreCompleto() + " cobra al terminar: se le paga con su liquidación");
@@ -303,7 +321,10 @@ public class PlanillaServicio {
         LocalDate corte = fecha == null || fecha.isAfter(Fechas.hoy()) ? Fechas.hoy() : fecha;
         List<PeriodoVista> r = new ArrayList<>();
         for (Empleado e : empleados.findBySedeIdOrderByApellidosAscNombresAsc(sede)) {
-            if (!e.activo()) continue;
+            if (!e.activo() || calculo.pendientes(e, corte).isEmpty()) continue;
+            // Se vuelve a leer ya bloqueado: pudo cambiar de sede o cesar desde que se cargó la lista.
+            em.refresh(e, LockModeType.PESSIMISTIC_WRITE);
+            if (!e.activo() || !sede.equals(e.getSedeId())) continue;
             int n = calculo.pendientes(e, corte).size();
             for (int i = 0; i < n; i++) {
                 r.add(generar(e.getId()));
@@ -314,8 +335,8 @@ public class PlanillaServicio {
 
     @Transactional
     public PeriodoVista liquidar(UUID empleadoId) {
-        Empleado e = empleados.bloquear(empleadoId)
-                .orElseThrow(() -> ErrorNegocio.noEncontrado("Empleado no encontrado"));
+        Empleado e = acceso.escribir(empleados.bloquear(empleadoId)
+                .orElseThrow(() -> ErrorNegocio.noEncontrado("Empleado no encontrado")));
         if (e.activo()) {
             throw ErrorNegocio.regla("EMPLEADO_NO_CESADO",
                     e.nombreCompleto() + " sigue activo: la liquidación se genera después del cese");

@@ -11,8 +11,11 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.util.HtmlUtils;
 
+import pe.gestion.auth.AdministradoresApi;
 import pe.gestion.auth.CuentasApi;
 import pe.gestion.auth.RolesApi;
 import pe.gestion.auth.control.MembresiaRepositorio;
@@ -48,6 +51,8 @@ public class UsuariosEmpresaServicio {
 
     private final CuentasApi cuentas;
     private final RolesApi rolesApi;
+    private final AdministradoresApi administradores;
+    private final TransactionTemplate txEmpresa;
     private final RolRepositorio roles;
     private final MembresiaRepositorio membresias;
     private final VerificadorLimites limites;
@@ -57,7 +62,8 @@ public class UsuariosEmpresaServicio {
     private final String urlAceptacion;
     private final ObjectProvider<RegistroAuditoria> auditoria;
 
-    UsuariosEmpresaServicio(CuentasApi cuentas, RolesApi rolesApi, RolRepositorio roles,
+    UsuariosEmpresaServicio(CuentasApi cuentas, RolesApi rolesApi, AdministradoresApi administradores,
+                            PlatformTransactionManager transactionManager, RolRepositorio roles,
                             MembresiaRepositorio membresias, VerificadorLimites limites,
                             ObjectProvider<CorreoPlataforma> correo, ObjectProvider<EmpresaActual> empresaActual,
                             @Value("${app.auth.invitaciones.vigencia:72h}") Duration vigencia,
@@ -65,6 +71,8 @@ public class UsuariosEmpresaServicio {
                             ObjectProvider<RegistroAuditoria> auditoria) {
         this.cuentas = cuentas;
         this.rolesApi = rolesApi;
+        this.administradores = administradores;
+        this.txEmpresa = new TransactionTemplate(transactionManager);
         this.roles = roles;
         this.membresias = membresias;
         this.limites = limites;
@@ -109,15 +117,26 @@ public class UsuariosEmpresaServicio {
     public UsuarioEmpresa invitar(String correoInvitado, String nombre, Set<UUID> rolIds) {
         UUID empresa = ContextoEmpresa.requerida();
         CorreoPlataforma c = correoConfigurado();
-        // El límite se cuenta dentro de la transacción que crea la invitación, bajo su bloqueo.
-        CuentasApi.InvitacionEmitida inv = cuentas.invitar(correoInvitado, nombre, empresa, UsuarioActual.requerido(),
-                vigencia, this::verificarLimiteUsuarios);
-        try {
-            rolesApi.asignarRoles(inv.usuarioId(), rolIds);
-        } catch (RuntimeException e) {
-            cuentas.cancelarInvitacion(inv.usuarioId(), empresa);
-            throw e;
-        }
+        // Todo con el rol Administrador bloqueado, para que otra invitación a la misma persona no cambie sus roles en
+        // medio. Lo que se puede rechazar se comprueba antes de crear la cuenta.
+        CuentasApi.InvitacionEmitida inv = txEmpresa.execute(tx -> {
+            rolesApi.exigirExistentes(rolIds);
+            boolean yaInvitada = administradores.comprobarInvitacion(correoInvitado, rolIds)
+                    .filter(id -> cuentas.pendiente(id, empresa)).isPresent();
+            // El límite se cuenta dentro de la transacción que crea la invitación, bajo su bloqueo.
+            CuentasApi.InvitacionEmitida nueva = cuentas.invitar(correoInvitado, nombre, empresa,
+                    UsuarioActual.requerido(), vigencia, this::verificarLimiteUsuarios);
+            try {
+                rolesApi.asignarRoles(nueva.usuarioId(), rolIds);
+            } catch (RuntimeException e) {
+                // Si ya estaba invitada, conserva su membresía pendiente y los roles que tenía.
+                if (!yaInvitada) {
+                    cuentas.cancelarInvitacion(nueva.usuarioId(), empresa);
+                }
+                throw e;
+            }
+            return nueva;
+        });
         enviar(c, inv);
         UsuarioEmpresa u = usuario(inv.usuarioId());
         auditar("USUARIOS.INVITACION_ENVIADA", u.id(), Cambios.nuevos().de("roles", List.of(), u.roles()), u.correo());
@@ -127,8 +146,11 @@ public class UsuariosEmpresaServicio {
     public UsuarioEmpresa reenviarInvitacion(UUID usuarioId) {
         UUID empresa = ContextoEmpresa.requerida();
         CorreoPlataforma c = correoConfigurado();
-        CuentasApi.InvitacionEmitida inv = cuentas.reenviarInvitacion(usuarioId, empresa, UsuarioActual.requerido(),
-                vigencia);
+        // El enlace nuevo anula el anterior y vuelve a dar plazo a una invitación vencida.
+        CuentasApi.InvitacionEmitida inv = txEmpresa.execute(tx -> {
+            administradores.comprobarAcceso(usuarioId);
+            return cuentas.reenviarInvitacion(usuarioId, empresa, UsuarioActual.requerido(), vigencia);
+        });
         enviar(c, inv);
         auditar("USUARIOS.INVITACION_REENVIADA", usuarioId, Cambios.nuevos(), inv.correo());
         return usuario(usuarioId);
@@ -136,9 +158,17 @@ public class UsuariosEmpresaServicio {
 
     public void cancelarInvitacion(UUID usuarioId) {
         UUID empresa = ContextoEmpresa.requerida();
-        cuentas.cancelarInvitacion(usuarioId, empresa);
-        List<String> antes = rolesApi.nombresDeRoles(usuarioId);
-        rolesApi.asignarRoles(usuarioId, Set.of());
+        List<String> antes = txEmpresa.execute(tx -> {
+            administradores.tomarTurno();
+            // Una persona activa no tiene invitación: su rechazo lo da cancelarInvitacion.
+            if (cuentas.pendiente(usuarioId, empresa)) {
+                administradores.comprobarCambioDeRoles(usuarioId, Set.of());
+            }
+            cuentas.cancelarInvitacion(usuarioId, empresa);
+            List<String> nombres = rolesApi.nombresDeRoles(usuarioId);
+            rolesApi.asignarRoles(usuarioId, Set.of());
+            return nombres;
+        });
         auditar("USUARIOS.INVITACION_CANCELADA", usuarioId, Cambios.nuevos().de("roles", antes, List.of()), null);
     }
 
@@ -186,7 +216,10 @@ public class UsuariosEmpresaServicio {
                 throw new ErrorNegocio(org.springframework.http.HttpStatus.CONFLICT, "INVITACION_NO_ACEPTADA",
                         "El usuario todavía no aceptó la invitación");
             }
-            cuentas.vincular(usuarioId, empresa, this::verificarLimiteUsuarios);
+            txEmpresa.executeWithoutResult(tx -> {
+                administradores.comprobarAcceso(usuarioId);
+                cuentas.vincular(usuarioId, empresa, this::verificarLimiteUsuarios);
+            });
             auditar("USUARIOS.USUARIO_ACTIVADO", usuarioId, Cambios.nuevos().de("activo", false, true), null);
         } else if (!activo) {
             // Desactivar no cierra la invitación: si se permitiera, el invitado la aceptaría después y quedaría activo.
@@ -194,7 +227,11 @@ public class UsuariosEmpresaServicio {
                 throw new ErrorNegocio(org.springframework.http.HttpStatus.CONFLICT, "INVITACION_PENDIENTE",
                         "El usuario tiene una invitación pendiente: cancele la invitación para quitarle el acceso");
             }
-            cuentas.desactivarMembresia(usuarioId, empresa);
+            // La membresía se confirma en la base de control con el rol Administrador todavía bloqueado.
+            txEmpresa.executeWithoutResult(tx -> {
+                administradores.comprobarDesactivacion(usuarioId);
+                cuentas.desactivarMembresia(usuarioId, empresa);
+            });
             if (actual) {
                 auditar("USUARIOS.USUARIO_DESACTIVADO", usuarioId, Cambios.nuevos().de("activo", true, false), null);
             }
@@ -208,12 +245,17 @@ public class UsuariosEmpresaServicio {
 
     public void cambiarRoles(UUID usuarioId, Set<UUID> rolIds) {
         UUID empresa = ContextoEmpresa.requerida();
-        cuentas.membresia(usuarioId, empresa)
-                .orElseThrow(() -> ErrorNegocio.noEncontrado("El usuario no pertenece a la empresa"));
         // Los roles se confirman en la base de la empresa y recién después sube la versión: los tokens vigentes del
         // usuario dejan de servir y la renovación trae los permisos nuevos.
-        List<String> antes = rolesApi.nombresDeRoles(usuarioId);
-        rolesApi.asignarRoles(usuarioId, rolIds);
+        List<String> antes = txEmpresa.execute(tx -> {
+            administradores.tomarTurno();
+            cuentas.membresia(usuarioId, empresa)
+                    .orElseThrow(() -> ErrorNegocio.noEncontrado("El usuario no pertenece a la empresa"));
+            administradores.comprobarCambioDeRoles(usuarioId, rolIds);
+            List<String> nombres = rolesApi.nombresDeRoles(usuarioId);
+            rolesApi.asignarRoles(usuarioId, rolIds);
+            return nombres;
+        });
         cuentas.subirVersion(usuarioId, empresa);
         auditar("USUARIOS.ROLES_CAMBIADOS", usuarioId,
                 Cambios.nuevos().de("roles", antes, rolesApi.nombresDeRoles(usuarioId)), null);

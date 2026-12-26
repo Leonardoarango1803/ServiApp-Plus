@@ -13,6 +13,9 @@ public interface CargosPersonal {
     /** Lanza un error de validación si el empleado no existe y EMPLEADO_CESADO si no está activo. */
     void verificarActivo(UUID empleadoId, String campo);
 
+    /** Como {@link #verificarActivo}, pero antes exige que el empleado sea de una sede del usuario: 403 si no. */
+    void verificarActivoEnSede(UUID empleadoId, String campo);
+
     /** Registra un cargo pendiente de descontar en planilla, ligado a su origen (movimiento de caja, venta o consumo). */
     UUID registrarCargo(String tipo, UUID empleadoId, LocalDate fecha, BigDecimal monto, String descripcion,
                         String origen, UUID referenciaId);

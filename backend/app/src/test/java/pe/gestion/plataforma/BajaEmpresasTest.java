@@ -178,7 +178,7 @@ class BajaEmpresasTest extends PruebaBackoffice {
         EmpresaPrueba otra = nuevaEmpresa();
         // El administrador de la empresa también es usuario de otra.
         assertThat(invitarYAceptar(otra.token(), Map.of("correo", e.adminCorreo(), "nombre", "Compartido",
-                "claveTemporal", CLAVE, "roles", Set.of())).estado()).isIn(200, 201);
+                "claveTemporal", CLAVE, "roles", rolMinimo(otra.token()))).estado()).isIn(200, 201);
         String base = baseDe(e.id());
         String foto = archivos.guardar(e.id(), "productos", "png", new byte[] {1});
         post_("/api/v1/plataforma/empresas/" + e.id() + "/respaldos", tokenOperador(), Map.of("motivo", "Antes"));

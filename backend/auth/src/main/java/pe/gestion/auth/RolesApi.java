@@ -78,15 +78,23 @@ public class RolesApi {
         return roles.rolesDeUsuario(usuarioId).stream().map(Rol::getNombre).sorted().toList();
     }
 
-    @Transactional
-    public void asignarRoles(UUID usuarioId, Collection<UUID> rolIds) {
+    /** Rechaza la lista si algún rol no existe en la empresa. */
+    @Transactional(readOnly = true)
+    public void exigirExistentes(Collection<UUID> rolIds) {
         for (UUID rolId : rolIds) {
             if (!roles.existsById(rolId)) {
                 throw ErrorNegocio.validacion("roles", "Rol inexistente: " + rolId);
             }
         }
+    }
+
+    @Transactional
+    public void asignarRoles(UUID usuarioId, Collection<UUID> rolIds) {
+        exigirExistentes(rolIds);
         usuarioRoles.eliminarDeUsuario(usuarioId);
         usuarioRoles.flush();
         rolIds.forEach(r -> usuarioRoles.save(new UsuarioRol(usuarioId, r)));
+        // Si alguien borró un rol en medio, falla aquí y quien llama puede deshacer lo suyo.
+        usuarioRoles.flush();
     }
 }

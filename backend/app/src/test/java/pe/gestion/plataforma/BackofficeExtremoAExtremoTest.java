@@ -54,7 +54,7 @@ class BackofficeExtremoAExtremoTest extends PruebaBackoffice {
         // 2. La implementación: datos de la empresa, capacitación y un paso omitido
         for (int i = 0; i < 10; i++) crearProducto(token, "E2E-" + i);
         assertThat(invitarYAceptar(token, Map.of("correo", "cajero" + ruc + "@empresa.test",
-                "nombre", "Cajero", "claveTemporal", CLAVE, "roles", Set.of())).estado()).isEqualTo(201);
+                "nombre", "Cajero", "claveTemporal", CLAVE, "roles", rolMinimo(token))).estado()).isEqualTo(201);
         assertThat(post_("/api/v1/cajas", token, Map.of("codigo", "CAJA-1", "nombre", "Caja 1")).estado())
                 .isEqualTo(201);
         put_(EMPRESAS + id + "/implementacion/responsable", ventas.token(), Map.of("operadorId", ventas.id()));

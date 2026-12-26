@@ -44,8 +44,17 @@ public interface MovimientosCuentas {
      */
     void sincronizarReporte(UUID reporteId, UUID sedeId, LocalDate fecha, Map<String, BigDecimal> montos);
 
-    /** Valida que la cuenta esté activa y reciba depósitos (BANCO, BILLETERA u OTRA); devuelve su entidad. */
+    /**
+     * Valida que la cuenta sea de una sede del usuario o de toda la empresa (403 si no), esté activa y reciba depósitos
+     * (BANCO, BILLETERA u OTRA); devuelve su entidad.
+     */
     String validarCuentaDeposito(UUID cuentaId, String campo);
+
+    /**
+     * Exige que la cuenta sea de una sede del usuario o de toda la empresa (403 {@code SEDE_NO_PERMITIDA}), sin mirar
+     * su estado; la deja bloqueada.
+     */
+    void exigirSede(UUID cuentaId, String campo);
 
     /** Ingreso en una cuenta con su naturaleza, origen y referencia; devuelve el id del movimiento. */
     UUID ingreso(UUID cuentaId, LocalDate fecha, BigDecimal monto, String naturaleza, String categoria, String origen,
