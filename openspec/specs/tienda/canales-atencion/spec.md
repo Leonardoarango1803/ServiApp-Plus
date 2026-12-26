@@ -111,3 +111,10 @@ Los mensajes automáticos MUST quedar en la conversación marcados como automát
 #### Scenario: Mensaje fuera de horario
 - **WHEN** un cliente escribe a las 22:00 y vuelve a escribir a las 22:10
 - **THEN** recibe un solo mensaje fuera de horario, y la conversación sigue sin primera respuesta
+
+### Requirement: Parámetros de plantilla limpios en la mesa de ayuda
+Antes de enviar una plantilla de WhatsApp desde la mesa de ayuda, cada parámetro SHALL limpiarse: los saltos de línea, las tabulaciones y los caracteres de control pasan a espacio, y los espacios seguidos se juntan en uno.
+
+#### Scenario: Parámetro con tabulación
+- **WHEN** un usuario envía una plantilla con el parámetro "Pedido\t123"
+- **THEN** la plantilla sale con el parámetro "Pedido 123"
