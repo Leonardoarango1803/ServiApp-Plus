@@ -116,4 +116,20 @@ class CargosSimultaneosTest extends PruebaPlanilla {
         ok(r.get(1), 200);
         cargo("PENDIENTE", "60", 1);
     }
+
+    /** Cambio no-mover-dinero-en-caja-cerrada (issue #51). */
+    @Test
+    void pagarUnPeriodoMientrasSeCierraLaCaja() throws Exception {
+        String sesion = abrirOk(e.token(), caja("CAJA-1"), 500);
+        String periodo = periodo(w);
+        ok(confirmar(periodo).get(), 200);
+        List<Respuesta> r = aLaVez(fila("caja_sesion", sesion), List.of(),
+                () -> cerrar(e.token(), sesion, Map.of("contado", 500)),
+                () -> post_("/api/v1/planillas/pagos", e.token(), Map.of("periodos", List.of(periodo),
+                        "origen", "CAJA")));
+        ok(r.get(0), 200);
+        assertThat(ok(r.get(1), 409).path("codigo").asText()).isEqualTo("SESION_CERRADA");
+        assertThat(ok(get_(PERIODOS + "/" + periodo, e.token()), 200).path("estado").asText()).isEqualTo("CONFIRMADO");
+        assertThat(sesion(e.token(), sesion).path("movimientos")).isEmpty();
+    }
 }

@@ -35,7 +35,7 @@ Descartado: agregar una versión a la sesión. Necesita una migración y no evit
 
 ### D2. Se rechaza, no se cambia de caja
 
-La operación que llegó tarde responde 409, con el mensaje que ya tiene cada camino: `CONFLICTO` en ventas y cobros, `SESION_CERRADA` en los demás.
+La operación que llegó tarde responde 409, con el mensaje que ya tiene cada camino: `CONFLICTO` en ventas, entregas de pedidos web, anulaciones, devoluciones y cobros; `SESION_CERRADA` en los demás.
 
 Descartado: buscar otra sesión abierta y seguir. La persona creería que el dinero entró a una caja y estaría en otra, o en ninguna.
 

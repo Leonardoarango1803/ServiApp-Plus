@@ -20,6 +20,9 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
 
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.PersistenceContext;
+
 import pe.gestion.caja.datos.Caja;
 import pe.gestion.caja.datos.CajaMovimiento;
 import pe.gestion.caja.datos.CajaSesion;
@@ -99,6 +102,9 @@ public class SesionesServicio {
     private final ObjectProvider<MovimientosCuentas> cuentas;
     private final RegistroAuditoria auditoria;
 
+    @PersistenceContext
+    private EntityManager em;
+
     SesionesServicio(SesionRepositorio sesiones, MovimientoRepositorio movimientos, CajaRepositorio cajas,
                      CajasServicio cajasServicio, CategoriasCaja categorias, ConfiguracionCaja configuracion,
                      FondoServicio fondo, VentasApi ventas, SedeConsulta sedes, AccesoModulo acceso,
@@ -174,8 +180,10 @@ public class SesionesServicio {
 
     // ---------- Movimientos ----------
 
+    /** Bloquea la sesión y la vuelve a leer: quien llama pudo cargarla abierta antes de que otro la cerrara. */
     CajaSesion bloquearAbierta(UUID id) {
         CajaSesion s = sesiones.bloquear(id).orElseThrow(() -> ErrorNegocio.noEncontrado("Sesión no encontrada"));
+        em.refresh(s);
         if (!s.abierta()) {
             throw new ErrorNegocio(HttpStatus.CONFLICT, "SESION_CERRADA", "La sesión de caja está cerrada");
         }
