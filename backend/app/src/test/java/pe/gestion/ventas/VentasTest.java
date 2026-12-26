@@ -198,4 +198,20 @@ class VentasTest extends PruebaIntegracion {
         assertThat(dia.path("totalDetallado").decimalValue()).isEqualByComparingTo("50");
         assertThat(dia.path("diferencia").decimalValue()).isEqualByComparingTo("10");
     }
+
+    /** Cambio no-redondear-cantidades-del-inventario (issue #34): la venta no se guarda con otra cantidad. */
+    @Test
+    void ventaConCuatroDecimalesSeRechazaSinDejarVentaNiPago() {
+        String base = baseDe(e.id());
+        Object ventas = filas(base, "SELECT count(*) AS n FROM venta").get(0).get("n");
+        Object pagos = filas(base, "SELECT count(*) AS n FROM venta_pago").get(0).get("n");
+        Respuesta r = vender(martillo, new java.math.BigDecimal("1.2345"),
+                List.of(pago("EFECTIVO", new java.math.BigDecimal("30.86"))), null);
+        assertThat(r.estado()).as(r.cuerpo().toString()).isEqualTo(422);
+        assertThat(r.codigo()).isEqualTo("LINEAS_INVALIDAS");
+        assertThat(r.cuerpo().path("errores").get(0).path("campo").asText()).isEqualTo("cantidad");
+        assertThat(filas(base, "SELECT count(*) AS n FROM venta").get(0).get("n")).isEqualTo(ventas);
+        assertThat(filas(base, "SELECT count(*) AS n FROM venta_pago").get(0).get("n")).isEqualTo(pagos);
+        assertThat(stockTienda(martillo)).isEqualByComparingTo("10");
+    }
 }
