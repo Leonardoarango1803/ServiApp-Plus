@@ -100,4 +100,50 @@ public abstract class PruebaPrecios extends PruebaCompras {
         Respuesta r = patch_("/api/v1/modulos/PRECIOS", e.token(), Map.of("activo", false));
         assertThat(r.estado()).as(r.cuerpo().toString()).isEqualTo(200);
     }
+
+    // ---------- Dos sedes ----------
+
+    /** Sede NORTE con su tienda; la empresa pasa al plan PRO, que admite varias. */
+    protected String sedeNorte() {
+        assertThat(post_("/api/v1/plataforma/empresas/" + e.id() + "/plan", tokenOperador(), Map.of("plan", "PRO"))
+                .estado()).isLessThan(300);
+        String norte = exigir(post_("/api/v1/sedes", e.token(), Map.of("codigo", "NORTE", "nombre", "Norte")), 201)
+                .path("id").asText();
+        exigir(post_("/api/v1/almacenes", e.token(), Map.of("codigo", "T-NOR", "nombre", "Tienda Norte",
+                "tipo", "TIENDA", "sedeId", norte)), 201);
+        return norte;
+    }
+
+    protected String sedeCentral() {
+        return elementos(exigir(get_("/api/v1/sedes?todas=true", e.token()), 200)).stream()
+                .filter(s -> s.path("principal").asBoolean()).findFirst().orElseThrow().path("id").asText();
+    }
+
+    /** Ingresa stock del producto en la tienda de la sede. */
+    protected void surtir(String producto, String sedeId, Object cantidad, Object costo) {
+        String almacen = elementos(exigir(get_("/api/v1/almacenes?sedeId=" + sedeId, e.token()), 200)).get(0)
+                .path("id").asText();
+        exigir(post_("/api/v1/inventario/ingresos", e.token(), Map.of("almacenId", almacen, "motivo", "COMPRA",
+                "lineas", List.of(Map.of("productoId", producto, "cantidad", cantidad, "costoUnitario", costo)))), 201);
+    }
+
+    /** Usuario con todos los permisos del administrador salvo CONFIGURACION:TODAS_LAS_SEDES, asignado a las sedes. */
+    protected String usuarioDeSedes(String nombre, String... sedes) {
+        java.util.Set<String> permisos = new java.util.HashSet<>();
+        get_("/api/v1/auth/sesiones/actual", e.token()).cuerpo().path("permisos").forEach(p -> permisos.add(p.asText()));
+        permisos.remove("CONFIGURACION:TODAS_LAS_SEDES");
+        String rol = exigir(post_("/api/v1/roles", e.token(), Map.of("nombre", "Rol " + nombre, "permisos", permisos)),
+                201).path("id").asText();
+        String correo = nombre + e.ruc() + "@empresa.test";
+        String id = exigir(invitarYAceptar(e.token(), Map.of("correo", correo, "nombre", nombre,
+                "claveTemporal", CLAVE, "roles", java.util.Set.of(rol))), 201).path("id").asText();
+        exigir(put_("/api/v1/usuarios/" + id + "/sedes", e.token(), Map.of("sedeIds", List.of(sedes),
+                "sedePorDefectoId", sedes[0])), 200);
+        return tokenEmpresa(correo, CLAVE, e.id());
+    }
+
+    protected static void prohibida(Respuesta r) {
+        assertThat(r.estado()).as(r.cuerpo().toString()).isEqualTo(403);
+        assertThat(r.codigo()).isEqualTo("SEDE_NO_PERMITIDA");
+    }
 }

@@ -81,6 +81,25 @@ public class PromocionesServicio {
         this.sedes = sedes;
     }
 
+    // ---------- Sedes ----------
+
+    /** Se ve la promoción sin sedes (de toda la empresa) y la que incluye alguna del usuario. */
+    public static boolean visible(Promocion p, SedeConsulta sedes) {
+        return p.getSedes().isEmpty() || p.getSedes().stream().anyMatch(sedes::tieneAcceso);
+    }
+
+    /**
+     * Regla D5 de limitar-ventas-por-sede: cambiar una promoción exige acceso a todas sus sedes, y a todas las de la
+     * empresa si no indica ninguna. Para que baste el permiso en las de toda la empresa, se quita el primer bloque.
+     */
+    public static void exigirCambio(Set<UUID> sedesPromocion, SedeConsulta sedes) {
+        if (sedesPromocion.isEmpty() && !sedes.accesoTotal()) {
+            throw ErrorNegocio.accesoDenegado("SEDE_NO_PERMITIDA",
+                    "Solo quien tiene acceso a todas las sedes cambia una promoción de toda la empresa; indique la sede");
+        }
+        sedesPromocion.forEach(sedes::resolver);
+    }
+
     // ---------- Vistas ----------
 
     static String nombreDia(DayOfWeek d) {
@@ -111,11 +130,18 @@ public class PromocionesServicio {
         return promociones.findById(id).orElseThrow(() -> ErrorNegocio.noEncontrado("Promoción no encontrada"));
     }
 
+    /** Promoción que se va a cambiar: 403 si el usuario no tiene acceso a sus sedes. */
+    private Promocion editable(UUID id) {
+        Promocion p = entidad(id);
+        exigirCambio(p.getSedes(), sedes);
+        return p;
+    }
+
     @Transactional(readOnly = true)
     public List<PromocionVista> listar(String estado, Boolean vigentes) {
         LocalDate hoy = Fechas.hoy();
         return promociones.findAllByOrderByDesdeDescNombreAsc().stream()
-                .filter(p -> estado == null || estado.equals(p.getEstado()))
+                .filter(p -> visible(p, sedes) && (estado == null || estado.equals(p.getEstado())))
                 .map(this::vista)
                 .filter(v -> vigentes == null || v.vigenteHoy() == vigentes)
                 .toList();
@@ -123,7 +149,11 @@ public class PromocionesServicio {
 
     @Transactional(readOnly = true)
     public PromocionVista consultar(UUID id) {
-        return vista(entidad(id));
+        Promocion p = entidad(id);
+        if (!visible(p, sedes)) {
+            throw ErrorNegocio.noEncontrado("Promoción no encontrada");
+        }
+        return vista(p);
     }
 
     // ---------- Registro y edición ----------
@@ -186,7 +216,9 @@ public class PromocionesServicio {
     @Transactional
     public PromocionVista crear(PromocionDatos d) {
         Promocion p = new Promocion();
-        aplicar(p, validar(d));
+        Normalizada n = validar(d);
+        exigirCambio(n.sedes(), sedes);
+        aplicar(p, n);
         PromocionVista v = vista(promociones.saveAndFlush(p));
         auditar("PRECIOS.PROMOCION_CREADA", p, cambios(null, foto(p)));
         return v;
@@ -194,9 +226,10 @@ public class PromocionesServicio {
 
     @Transactional
     public PromocionVista actualizar(UUID id, PromocionDatos d) {
-        Promocion p = entidad(id);
+        Promocion p = editable(id);
         Map<String, Object> antes = foto(p);
         Normalizada n = validar(d);
+        exigirCambio(n.sedes(), sedes);
         if (usos.existsByPromocionId(id)) {
             boolean mismaRegla = Objects.equals(n.tipo(), p.getTipo()) && iguales(n.porcentaje(), p.getPorcentaje())
                     && iguales(n.precioOferta(), p.getPrecioOferta()) && iguales(n.cupo(), p.getCupo())
@@ -228,7 +261,7 @@ public class PromocionesServicio {
 
     @Transactional
     public PromocionVista pausar(UUID id) {
-        Promocion p = entidad(id);
+        Promocion p = editable(id);
         String antes = p.getEstado();
         p.setEstado(Promocion.PAUSADA);
         auditar("PRECIOS.PROMOCION_PAUSADA", p, Cambios.nuevos().de("estado", antes, p.getEstado()));
@@ -237,7 +270,7 @@ public class PromocionesServicio {
 
     @Transactional
     public PromocionVista reanudar(UUID id) {
-        Promocion p = entidad(id);
+        Promocion p = editable(id);
         String antes = p.getEstado();
         p.setEstado(Promocion.ACTIVA);
         auditar("PRECIOS.PROMOCION_REANUDADA", p, Cambios.nuevos().de("estado", antes, p.getEstado()));
@@ -327,6 +360,7 @@ public class PromocionesServicio {
             try {
                 sedes.resolver(s);
             } catch (ErrorNegocio e) {
+                if ("SEDE_NO_PERMITIDA".equals(e.codigo())) throw e;
                 throw ErrorNegocio.validacion("sedes", "Sede no encontrada: " + s);
             }
         }

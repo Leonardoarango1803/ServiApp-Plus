@@ -23,9 +23,9 @@ public class ClientesServicio implements VerificadorUsoLista {
 
     public record ClienteVista(UUID id, String tipoDocumento, String numeroDocumento, String nombre, String telefono,
                                BigDecimal saldo, boolean activo, BigDecimal limiteCredito) {
-        static ClienteVista de(Cliente c) {
+        static ClienteVista de(Cliente c, BigDecimal saldo) {
             return new ClienteVista(c.getId(), c.getTipoDocumento(), c.getNumeroDocumento(), c.getNombre(),
-                    c.getTelefono(), c.getSaldo(), c.isActivo(), c.getLimiteCredito());
+                    c.getTelefono(), saldo, c.isActivo(), c.getLimiteCredito());
         }
     }
 
@@ -33,13 +33,19 @@ public class ClientesServicio implements VerificadorUsoLista {
     private final ListasValores listas;
     private final PagoVentaRepositorio pagos;
     private final ReporteDiarioRepositorio reportes;
+    private final SaldosVisibles saldos;
 
     ClientesServicio(ClienteRepositorio clientes, ListasValores listas, PagoVentaRepositorio pagos,
-                     ReporteDiarioRepositorio reportes) {
+                     ReporteDiarioRepositorio reportes, SaldosVisibles saldos) {
         this.clientes = clientes;
         this.listas = listas;
         this.pagos = pagos;
         this.reportes = reportes;
+        this.saldos = saldos;
+    }
+
+    private ClienteVista vista(Cliente c) {
+        return ClienteVista.de(c, saldos.de(c));
     }
 
     private void validarDocumento(String tipo, String numero) {
@@ -57,14 +63,14 @@ public class ClientesServicio implements VerificadorUsoLista {
 
     @Transactional
     public ClienteVista crear(Datos d) {
-        return ClienteVista.de(crearEntidad(d));
+        return vista(crearEntidad(d));
     }
 
     @Transactional
     public ClienteVista crear(Datos d, BigDecimal limiteCredito) {
         Cliente c = crearEntidad(d);
         c.setLimiteCredito(limite(limiteCredito));
-        return ClienteVista.de(c);
+        return vista(c);
     }
 
     private static BigDecimal limite(BigDecimal v) {
@@ -112,19 +118,21 @@ public class ClientesServicio implements VerificadorUsoLista {
         if (nombre != null && !nombre.isBlank()) c.setNombre(nombre.trim());
         c.setTelefono(telefono);
         if (activo != null) c.setActivo(activo);
-        return ClienteVista.de(c);
+        return vista(c);
     }
 
     @Transactional(readOnly = true)
     public ClienteVista consultar(UUID id) {
-        return clientes.findById(id).map(ClienteVista::de)
+        return clientes.findById(id).map(this::vista)
                 .orElseThrow(() -> ErrorNegocio.noEncontrado("Cliente no encontrado"));
     }
 
     @Transactional(readOnly = true)
     public List<ClienteVista> buscar(String texto) {
         String patron = "%" + (texto == null ? "" : texto.trim().toLowerCase()) + "%";
-        return clientes.buscar(patron).stream().limit(200).map(ClienteVista::de).toList();
+        List<Cliente> encontrados = clientes.buscar(patron).stream().limit(200).toList();
+        java.util.Map<UUID, BigDecimal> deuda = saldos.de(encontrados);
+        return encontrados.stream().map(c -> ClienteVista.de(c, deuda.get(c.getId()))).toList();
     }
 
     @Override

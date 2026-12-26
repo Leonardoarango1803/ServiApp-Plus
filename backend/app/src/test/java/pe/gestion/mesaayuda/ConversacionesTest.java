@@ -381,4 +381,35 @@ class ConversacionesTest extends PruebaMesaAyuda {
         assertThat(conversacion(nueva).path("conversacion").path("contacto").path("id").asText())
                 .isNotEqualTo(contacto);
     }
+
+    /** Cambio limitar-ventas-por-sede: la ficha muestra las ventas y la deuda de las sedes del usuario. */
+    @Test
+    void laFichaSoloTraeVentasDeMisSedes() {
+        String centro = sedeCentral();
+        String norte = sedeNorte();
+        String delNorte = usuarioDeSedes("nora", norte);
+        String polo = producto("POLO-F", 10, 1, null, 1000);
+        surtir(polo, norte, 1000, 10);
+        String ana = cliente("4", "Ana Torres", "987 111 222");
+        String deNorte = aCuenta(ana, polo, norte, 100);
+        // Seis ventas más nuevas en CENTRO: las de NORTE se filtran antes de tomar las últimas cinco.
+        for (int i = 0; i < 6; i++) aCuenta(ana, polo, centro, 50);
+        whatsappActivo();
+        String contacto = conversacion(escribe("51987111222", "Ana", "Hola")).path("conversacion").path("contacto")
+                .path("id").asText();
+
+        JsonNode mia = exigir(get_(MA + "/contactos/" + contacto, delNorte), 200).path("cliente");
+        assertThat(mia.path("saldo").decimalValue()).isEqualByComparingTo("100");
+        assertThat(mia.path("ultimasVentas")).hasSize(1);
+        assertThat(mia.path("ultimasVentas").get(0).path("id").asText()).isEqualTo(deNorte);
+        JsonNode toda = exigir(get_(MA + "/contactos/" + contacto, e.token()), 200).path("cliente");
+        assertThat(toda.path("saldo").decimalValue()).isEqualByComparingTo("400");
+        assertThat(toda.path("ultimasVentas")).hasSize(5);
+    }
+
+    private String aCuenta(String cliente, String producto, String sede, int monto) {
+        return exigir(post_("/api/v1/ventas", e.token(), Map.of("sedeId", sede, "clienteId", cliente, "lineas",
+                List.of(Map.of("productoId", producto, "cantidad", monto)), "pagos",
+                List.of(Map.of("medioPago", "A_CUENTA", "monto", monto)))), 201).path("id").asText();
+    }
 }

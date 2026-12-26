@@ -21,6 +21,7 @@ import org.springframework.transaction.annotation.Transactional;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
+import pe.gestion.compartido.api.SedeConsulta;
 import pe.gestion.compartido.error.ErrorNegocio;
 import pe.gestion.compartido.seguridad.UsuarioActual;
 import pe.gestion.compartido.tiempo.Fechas;
@@ -79,9 +80,11 @@ public class EscenariosServicio {
     private final HistorialVentas historial;
     private final PreciosApi precios;
     private final ObjectMapper mapper;
+    private final SedeConsulta sedes;
 
     EscenariosServicio(EscenarioRepositorio escenarios, SimulacionServicio simulacion, HistorialVentas historial,
-                       PreciosApi precios, ObjectMapper mapper) {
+                       PreciosApi precios, ObjectMapper mapper, SedeConsulta sedes) {
+        this.sedes = sedes;
         this.escenarios = escenarios;
         this.simulacion = simulacion;
         this.historial = historial;
@@ -94,7 +97,24 @@ public class EscenariosServicio {
     }
 
     private EscenarioSimulacion entidad(UUID id) {
-        return escenarios.findById(id).orElseThrow(() -> ErrorNegocio.noEncontrado("Escenario no encontrado"));
+        return escenarios.findById(id).filter(e -> visible(e, tieneTodas()))
+                .orElseThrow(() -> ErrorNegocio.noEncontrado("Escenario no encontrado"));
+    }
+
+    /** El resultado guarda cifras de ventas: lo ve quien tiene acceso a todas las sedes con que se calculó. */
+    private boolean visible(EscenarioSimulacion e, boolean tieneTodas) {
+        return tieneTodas || e.getSedes() != null && e.getSedes().stream().allMatch(sedes::tieneAcceso);
+    }
+
+    /** Tiene el permiso, o asignadas todas las sedes que existen (como en una empresa de una sola tienda). */
+    private boolean tieneTodas() {
+        return sedes.accesoTotal() || sedes.todas().stream().allMatch(s -> sedes.tieneAcceso(s.id()));
+    }
+
+    /** Lo vendido en las sedes con que se calculó el escenario, para comparar lo mismo con lo mismo. */
+    private List<LineaCosteada> vendido(EscenarioSimulacion e, LocalDate desde, LocalDate hasta, Set<UUID> productos) {
+        return historial.lineas(desde, hasta, null, productos).stream()
+                .filter(l -> e.getSedes() == null || e.getSedes().contains(l.linea().sedeId())).toList();
     }
 
     private Object resultado(EscenarioSimulacion e) {
@@ -141,6 +161,7 @@ public class EscenariosServicio {
         } else {
             throw ErrorNegocio.validacion("tipo", "El tipo debe ser PROMOCION, PRECIO o CAMPANA");
         }
+        e.setSedes(sedes.accesibles().map(List::copyOf).orElse(null));
         return vista(escenarios.saveAndFlush(e));
     }
 
@@ -154,7 +175,8 @@ public class EscenariosServicio {
 
     @Transactional(readOnly = true)
     public List<EscenarioResumen> listar() {
-        return escenarios.findAllByOrderByCreadoEnDesc().stream().map(e -> new EscenarioResumen(e.getId(),
+        boolean tieneTodas = tieneTodas();
+        return escenarios.findAllByOrderByCreadoEnDesc().stream().filter(e -> visible(e, tieneTodas)).map(e -> new EscenarioResumen(e.getId(),
                 e.getNombre(), e.getTipo(), e.getPromocionId(), e.getDesdePrecio(), e.getCreadoPor(), e.getCreadoEn(),
                 e.getCampanaId())).toList();
     }
@@ -295,7 +317,7 @@ public class EscenariosServicio {
         Map<UUID, Real> porPromocion = new HashMap<>();
         Map<String, Real> porCanal = new HashMap<>();
         boolean conCosto = true;
-        for (LineaCosteada lc : historial.lineas(desde, fin, null, ids)) {
+        for (LineaCosteada lc : vendido(e, desde, fin, ids)) {
             if (!canales.isEmpty() && !canales.contains(lc.linea().canal())) continue;
             porProducto.computeIfAbsent(lc.linea().productoId(), k -> new Real()).sumar(lc);
             porCanal.computeIfAbsent(lc.linea().canal(), k -> new Real()).sumar(lc);
@@ -342,7 +364,7 @@ public class EscenariosServicio {
 
         Set<UUID> ids = r.productos().stream().map(SimuladorPromocion.ProductoSimulado::id).collect(Collectors.toSet());
         Map<UUID, Real> reales = new HashMap<>();
-        for (LineaCosteada lc : historial.lineas(promo.desde(), fin, null, ids)) {
+        for (LineaCosteada lc : vendido(e, promo.desde(), fin, ids)) {
             if (!promo.rigeEl(lc.linea().fecha())) continue;
             if (!promo.sedes().isEmpty() && !promo.sedes().contains(lc.linea().sedeId())) continue;
             reales.computeIfAbsent(lc.linea().productoId(), k -> new Real()).sumar(lc);
@@ -376,7 +398,7 @@ public class EscenariosServicio {
 
         Set<UUID> ids = r.productos().stream().map(SimuladorPrecio.ProductoSimulado::id).collect(Collectors.toSet());
         Map<UUID, Real> reales = new HashMap<>();
-        historial.lineas(desde, hoy, null, ids)
+        vendido(e, desde, hoy, ids)
                 .forEach(lc -> reales.computeIfAbsent(lc.linea().productoId(), k -> new Real()).sumar(lc));
         List<FilaComparacion> filas = new ArrayList<>();
         for (SimuladorPrecio.ProductoSimulado p : r.productos()) {

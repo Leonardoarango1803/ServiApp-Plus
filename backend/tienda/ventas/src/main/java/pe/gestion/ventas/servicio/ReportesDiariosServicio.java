@@ -132,6 +132,7 @@ public class ReportesDiariosServicio {
     @Transactional
     public ReporteVista corregir(UUID id, Datos d) {
         ReporteDiario r = reportes.findById(id).orElseThrow(() -> ErrorNegocio.noEncontrado("Reporte no encontrado"));
+        sedes.resolver(r.getSedeId());
         Map<String, BigDecimal> pagos = validar(d);
         Map<String, Object> anterior = new LinkedHashMap<>();
         anterior.put("total", r.getTotal());

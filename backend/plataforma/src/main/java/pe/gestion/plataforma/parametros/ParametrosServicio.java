@@ -76,7 +76,7 @@ public class ParametrosServicio implements Parametros {
     }
 
     /** Parámetros que, a nivel de empresa, solo cambia quien tiene acceso a todas las sedes. */
-    private static final Set<String> CAJA = Set.of(MODO_CAJA, CAJA_OBLIGATORIA, TOLERANCIA_CAJA);
+    private static final Set<String> DE_EMPRESA = Set.of(MODO_CAJA, CAJA_OBLIGATORIA, TOLERANCIA_CAJA, MODO_VENTAS);
 
     private static String clave(String codigo, UUID sedeId) {
         return ContextoEmpresa.actual().map(UUID::toString).orElse("-") + "|" + codigo + "|" + sedeId;
@@ -127,9 +127,11 @@ public class ParametrosServicio implements Parametros {
     @Override
     @Transactional
     public void establecer(String codigo, String valor, UUID sedeId) {
-        if (sedeId == null && CAJA.contains(codigo) && !sedes.accesoTotal()) {
+        if (sedeId == null && DE_EMPRESA.contains(codigo) && !sedes.accesoTotal()) {
             throw ErrorNegocio.accesoDenegado("SEDE_NO_PERMITIDA",
-                    "Solo quien tiene acceso a todas las sedes cambia la configuración de caja de toda la empresa; indique la sede");
+                    "Solo quien tiene acceso a todas las sedes cambia "
+                            + (MODO_VENTAS.equals(codigo) ? "el modo de ventas" : "la configuración de caja")
+                            + " de toda la empresa; indique la sede");
         }
         Optional<ParametroGlobal> global = globales.findById(codigo);
         if (global.map(ParametroGlobal::isProtegido).orElse(false)) {

@@ -232,6 +232,18 @@ Cada usuario opera en las sedes que tiene asignadas, y una de ellas es su sede p
 - `GET /promociones/uso` sin `sedeId` suma solo los usos de las sedes del usuario.
 - Los reportes personalizados traen solo las filas de las sedes del usuario: ver [Reportes personalizados](#reportes-personalizados-módulo-reportes).
 
+**Ventas, cobros, precios y simuladores por sede** (cambio `limitar-ventas-por-sede`). Quien no tiene acceso a todas las sedes trabaja solo con lo de las suyas:
+- corregir un reporte diario, anular un consumo del personal o cancelar un precio programado de otra sede da 403 `SEDE_NO_PERMITIDA`, igual que repetir una `Idempotency-Key` usada en una venta o un cobro de otra sede;
+- **Deuda de un cliente:** su saldo y su estado de cuenta cuentan solo los documentos de las sedes del usuario, y los cobros por la parte que pagó esos documentos. Dos personas pueden ver saldos distintos del mismo cliente. El límite de crédito se comprueba con la deuda total, y el 422 `LIMITE_CREDITO` trae `saldo` solo con acceso a todas las sedes;
+- **Cobrar:** solo documentos de sus sedes. Leer un cobro de otra sede da 404. En el detalle de un cobro, lo aplicado a otra sede muestra solo el monto. Anularlo exige la sede del cobro y las de sus documentos;
+- **Promociones:** ve las que no tienen sede y las que incluyen alguna de las suyas; las demás dan 404. Cambiarlas exige acceso a todas sus sedes, y crear o cambiar una sin sede, a todas las de la empresa;
+- **Campañas:** ve solo las promociones que puede ver, y al editar se conservan las demás. Vincular, quitar o cancelar exige poder cambiar las promociones afectadas. Los resultados cuentan las ventas de sus sedes;
+- **Simuladores:** parten de las ventas de sus sedes. Un escenario recuerda con qué sedes se calculó, se compara con lo vendido en ellas y solo existe para quien las tiene todas. Los guardados antes de este cambio cuentan como de todas las sedes;
+- **Modo de ventas:** cambiarlo sin `sedeId` exige acceso a todas las sedes, también por `/parametros/MODO_VENTAS`;
+- «acceso a todas las sedes» es el permiso `CONFIGURACION:TODAS_LAS_SEDES`. Para las promociones sin sede y el modo de ventas de la empresa no basta con tener asignadas todas, tampoco en una empresa de una sola sede;
+- el cupo restante de una promoción y los usos de un cupón son de toda la empresa, porque hacen falta para vender: se ven sin detalle de sede;
+- en la mesa de ayuda, la ficha del contacto trae las últimas ventas y el saldo del cliente en sus sedes.
+
 **Cambiar almacenes y mover stock.** Con un almacén de una sede sin acceso responden 403 `SEDE_NO_PERMITIDA`, sin guardar nada:
 
 - editar, activar o desactivar el almacén. Mudarlo exige acceso a la sede actual y a la nueva;

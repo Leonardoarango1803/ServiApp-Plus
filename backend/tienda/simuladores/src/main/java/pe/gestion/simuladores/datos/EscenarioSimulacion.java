@@ -1,6 +1,7 @@
 package pe.gestion.simuladores.datos;
 
 import java.time.LocalDate;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
@@ -32,6 +33,9 @@ public class EscenarioSimulacion extends EntidadAuditada {
     private UUID promocionId;
     private LocalDate desdePrecio;
     private UUID campanaId;
+    /** Sedes con cuyas ventas se calculó; nulo = todas las de la empresa. */
+    @JdbcTypeCode(SqlTypes.JSON)
+    private List<UUID> sedes;
 
     protected EscenarioSimulacion() {}
 
@@ -54,5 +58,7 @@ public class EscenarioSimulacion extends EntidadAuditada {
     public void setPromocionId(UUID promocionId) { this.promocionId = promocionId; }
     public UUID getCampanaId() { return campanaId; }
     public void setCampanaId(UUID campanaId) { this.campanaId = campanaId; }
+    public List<UUID> getSedes() { return sedes; }
+    public void setSedes(List<UUID> sedes) { this.sedes = sedes; }
     public LocalDate getDesdePrecio() { return desdePrecio; }
 }

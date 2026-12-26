@@ -220,6 +220,8 @@ public class VentasServicio {
         if (clave != null && !clave.isBlank()) {
             Optional<Venta> previa = ventas.findByIdempotencia(clave);
             if (previa.isPresent()) {
+                // La clave usada en otra sede no muestra su venta
+                sedes.resolver(previa.get().getSedeId());
                 return new Resultado(vista(previa.get()), true);
             }
         }

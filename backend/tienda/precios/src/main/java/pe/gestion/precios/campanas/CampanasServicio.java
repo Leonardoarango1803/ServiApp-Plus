@@ -17,6 +17,7 @@ import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import pe.gestion.catalogo.CatalogoApi;
+import pe.gestion.compartido.api.SedeConsulta;
 import pe.gestion.compartido.archivos.AlmacenArchivos;
 import pe.gestion.compartido.archivos.Imagenes;
 import pe.gestion.compartido.auditoria.Accion;
@@ -77,9 +78,12 @@ public class CampanasServicio {
     private final CatalogoApi catalogo;
     private final AlmacenArchivos archivos;
     private final RegistroAuditoria auditoria;
+    private final SedeConsulta sedes;
 
     CampanasServicio(CampanaRepositorio campanas, PromocionRepositorio promociones, CuponRepositorio cupones,
-                     CatalogoApi catalogo, AlmacenArchivos archivos, RegistroAuditoria auditoria) {
+                     CatalogoApi catalogo, AlmacenArchivos archivos, RegistroAuditoria auditoria,
+                     SedeConsulta sedes) {
+        this.sedes = sedes;
         this.auditoria = auditoria;
         this.campanas = campanas;
         this.promociones = promociones;
@@ -165,6 +169,9 @@ public class CampanasServicio {
     @Transactional
     public CampanaVista cancelar(UUID id) {
         Campana c = entidad(id);
+        // Pausa sus promociones: exige poder cambiarlas todas, o no cancela nada.
+        List<Promocion> suyas = promociones.findByCampanaIdOrderByNombreAsc(id);
+        suyas.forEach(p -> PromocionesServicio.exigirCambio(p.getSedes(), sedes));
         String estado = c.estado(Fechas.hoy());
         if (Campana.CANCELADA.equals(estado)) {
             throw ErrorNegocio.conflicto("La campaña ya está cancelada");
@@ -174,7 +181,7 @@ public class CampanasServicio {
         }
         c.cancelar(UsuarioActual.id().orElse(null));
         auditar("PRECIOS.CAMPANA_CANCELADA", c, Cambios.nuevos().de("estado", estado, Campana.CANCELADA), null);
-        promociones.findByCampanaIdOrderByNombreAsc(id).forEach(p -> {
+        suyas.forEach(p -> {
             if (Promocion.ACTIVA.equals(p.getEstado())) p.setEstado(Promocion.PAUSADA);
         });
         cupones.findByCampanaIdOrderByCodigoAsc(id).forEach(x -> x.setActivo(false));
@@ -304,6 +311,12 @@ public class CampanasServicio {
         if (cs.size() != idsCupones.size()) {
             throw ErrorNegocio.validacion("cupones", "Algún cupón no existe");
         }
+        // Quita las que ya no vienen, salvo las que el usuario no ve: esas se conservan.
+        List<Promocion> quitadas = promociones.findByCampanaIdOrderByNombreAsc(c.getId()).stream()
+                .filter(p -> !idsPromociones.contains(p.getId()) && PromocionesServicio.visible(p, sedes)).toList();
+        quitadas.forEach(p -> PromocionesServicio.exigirCambio(p.getSedes(), sedes));
+        ps.stream().filter(p -> !c.getId().equals(p.getCampanaId()))
+                .forEach(p -> PromocionesServicio.exigirCambio(p.getSedes(), sedes));
         for (Promocion p : ps) {
             if (p.getCampanaId() != null && !p.getCampanaId().equals(c.getId())) {
                 throw enOtra("La promoción \"" + p.getNombre() + "\" ya pertenece a otra campaña", p.getCampanaId())
@@ -316,8 +329,7 @@ public class CampanasServicio {
                         .con("cuponId", x.getId());
             }
         }
-        promociones.findByCampanaIdOrderByNombreAsc(c.getId()).stream()
-                .filter(p -> !idsPromociones.contains(p.getId())).forEach(p -> p.setCampanaId(null));
+        quitadas.forEach(p -> p.setCampanaId(null));
         cupones.findByCampanaIdOrderByCodigoAsc(c.getId()).stream()
                 .filter(x -> !idsCupones.contains(x.getId())).forEach(x -> x.setCampanaId(null));
         ps.forEach(p -> p.setCampanaId(c.getId()));
@@ -334,6 +346,7 @@ public class CampanasServicio {
                 c.getHasta(), c.estado(Fechas.hoy()), List.copyOf(c.getCanales()),
                 c.getDestacados().stream().map(x -> new DestacadoDatos(x.getProductoId(), x.getModeloId())).toList(),
                 promociones.findByCampanaIdOrderByNombreAsc(c.getId()).stream()
+                        .filter(p -> PromocionesServicio.visible(p, sedes))
                         .map(p -> new PromocionVinculada(p.getId(), p.getNombre(), p.getTipo(), p.getEstado()))
                         .toList(),
                 cupones.findByCampanaIdOrderByCodigoAsc(c.getId()).stream()

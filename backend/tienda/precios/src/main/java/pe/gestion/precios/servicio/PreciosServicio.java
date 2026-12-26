@@ -155,6 +155,9 @@ public class PreciosServicio {
     public void cancelar(UUID programadoId) {
         PrecioProgramado p = programados.findById(programadoId)
                 .orElseThrow(() -> ErrorNegocio.noEncontrado("Cambio programado no encontrado"));
+        if (p.getSedeId() != null) {
+            sedes.resolver(p.getSedeId());
+        }
         if (!PrecioProgramado.PENDIENTE.equals(p.getEstado())) {
             throw ErrorNegocio.conflicto("El cambio programado ya está " + p.getEstado());
         }

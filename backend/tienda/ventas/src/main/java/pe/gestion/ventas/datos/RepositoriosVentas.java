@@ -42,6 +42,11 @@ public final class RepositoriosVentas {
         List<CuentaCobrar> findByEstadoAndVencimientoLessThanEqualOrderByVencimientoAsc(String estado, LocalDate hasta);
 
         List<CuentaCobrar> findByClienteIdAndEstadoOrderByEmisionAscCreadoEnAsc(UUID clienteId, String estado);
+
+        /** Deuda de cada cliente en las sedes indicadas: {@code [clienteId, saldo]}. */
+        @Query("select c.clienteId, sum(c.saldo) from CuentaCobrar c where c.estado <> 'ANULADA' "
+                + "and c.clienteId in ?1 and c.sedeId in ?2 group by c.clienteId")
+        List<Object[]> saldos(Collection<UUID> clientes, Collection<UUID> sedes);
     }
 
     public interface CobroRepositorio extends JpaRepository<Cobro, UUID> {
@@ -54,6 +59,8 @@ public final class RepositoriosVentas {
         List<CobroAplicacion> findByCobroId(UUID cobroId);
 
         List<CobroAplicacion> findByCuentaId(UUID cuentaId);
+
+        List<CobroAplicacion> findByCuentaIdIn(Collection<UUID> cuentas);
     }
 
     public interface ReporteDiarioRepositorio extends JpaRepository<ReporteDiario, UUID> {
@@ -77,6 +84,10 @@ public final class RepositoriosVentas {
         List<ConsumoPersonal> findBySedeIdAndFechaBetweenOrderByFechaAsc(UUID sedeId, LocalDate desde, LocalDate hasta);
 
         List<ConsumoPersonal> findByFechaBetweenOrderByFechaAsc(LocalDate desde, LocalDate hasta);
+
+        @Lock(LockModeType.PESSIMISTIC_WRITE)
+        @Query("select c from ConsumoPersonal c where c.id = ?1")
+        Optional<ConsumoPersonal> bloquear(UUID id);
     }
 
     public interface VentaRepositorio extends JpaRepository<Venta, UUID> {
