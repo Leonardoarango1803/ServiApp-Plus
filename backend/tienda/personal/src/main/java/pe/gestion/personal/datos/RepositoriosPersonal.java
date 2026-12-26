@@ -31,6 +31,15 @@ public final class RepositoriosPersonal {
 
         List<Cargo> findByEmpleadoIdInAndFechaBetween(Collection<UUID> empleados, LocalDate desde, LocalDate hasta);
 
+        @Lock(LockModeType.PESSIMISTIC_WRITE)
+        @Query("select c from Cargo c where c.id = ?1")
+        Optional<Cargo> bloquear(UUID id);
+
+        /** Todos los cargos del empleado, bloqueados en el mismo orden que {@link #pendientesBloqueados}. */
+        @Lock(LockModeType.PESSIMISTIC_WRITE)
+        @Query("select c from Cargo c where c.empleadoId = ?1 order by c.fecha, c.creadoEn")
+        List<Cargo> bloquearDeEmpleado(UUID empleadoId);
+
         /** Cargos pendientes del empleado en orden FIFO, bloqueados para descontarlos. */
         @Lock(LockModeType.PESSIMISTIC_WRITE)
         @Query("select c from Cargo c where c.empleadoId = ?1 and c.estado = 'PENDIENTE' order by c.fecha, c.creadoEn")

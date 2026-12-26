@@ -3,13 +3,9 @@ package pe.gestion.ventas;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 
-import java.sql.DriverManager;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.TimeUnit;
-import java.util.function.Supplier;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -238,25 +234,6 @@ class VentasDeOtraSedeTest extends PruebaPrecios {
 
     // ---------- Operaciones a la vez ----------
 
-    /** Hace la operación mientras otra tiene bloqueada la fila; la otra confirma sus cambios cuando la ve esperar. */
-    private Respuesta mientras(String bloqueo, List<String> cambios, Supplier<Respuesta> operacion) throws Exception {
-        try (var c = DriverManager.getConnection(urlBase(baseDe(e.id())), "postgres", ""); var st = c.createStatement()) {
-            c.setAutoCommit(false);
-            st.execute(bloqueo + " FOR UPDATE");
-            var r = CompletableFuture.supplyAsync(operacion);
-            boolean espera = false;
-            for (int i = 0; i < 100 && !espera; i++) {
-                Thread.sleep(100);
-                espera = !filas(baseDe(e.id()), "SELECT 1 FROM pg_stat_activity WHERE datname = current_database() "
-                        + "AND wait_event_type = 'Lock'").isEmpty();
-            }
-            assertThat(espera).as("la operación espera el bloqueo").isTrue();
-            for (String s : cambios) st.execute(s);
-            c.commit();
-            return r.get(30, TimeUnit.SECONDS);
-        }
-    }
-
     @Test
     void anularUnCobroMientrasSeRegistraOtro() throws Exception {
         String rosa = cliente(null);
@@ -264,10 +241,10 @@ class VentasDeOtraSedeTest extends PruebaPrecios {
         String doc = documento(rosa, venta).path("id").asText();
         String cobro = exigir(post_(COBROS, e.token(), cobro(rosa, norte, 30)), 201).path("id").asText();
         // Otro cobro de 50 termina mientras la anulación espera: 100 - 50 = 50.
-        exigir(mientras("SELECT 1 FROM cliente WHERE id = '" + rosa + "'", List.of(
+        exigir(aLaVez(fila("cliente", rosa), List.of(
                 "UPDATE cliente SET saldo = 20 WHERE id = '" + rosa + "'",
                 "UPDATE cuenta_cobrar SET saldo = 20 WHERE id = '" + doc + "'"),
-                () -> post_(COBROS + "/" + cobro + "/anulacion", delNorte, Map.of("motivo", "Error"))), 200);
+                () -> post_(COBROS + "/" + cobro + "/anulacion", delNorte, Map.of("motivo", "Error"))).get(0), 200);
         assertThat(d(documento(rosa, venta).path("saldo"))).isEqualByComparingTo("50");
         debe(e.token(), rosa, 50);
     }
@@ -278,11 +255,11 @@ class VentasDeOtraSedeTest extends PruebaPrecios {
         String venta = fiado(rosa, norte, 100);
         String doc = documento(rosa, venta).path("id").asText();
         String cobro = exigir(post_(COBROS, e.token(), cobro(rosa, norte, 50)), 201).path("id").asText();
-        exigir(mientras("SELECT 1 FROM cliente WHERE id = '" + rosa + "'", List.of(
+        exigir(aLaVez(fila("cliente", rosa), List.of(
                 "UPDATE cliente SET saldo = 100 WHERE id = '" + rosa + "'",
                 "UPDATE cuenta_cobrar SET saldo = 100 WHERE id = '" + doc + "'",
                 "UPDATE cobro SET estado = 'ANULADO' WHERE id = '" + cobro + "'"),
-                () -> post_(VENTAS + "/" + venta + "/anulacion", delNorte, Map.of("motivo", "Error"))), 200);
+                () -> post_(VENTAS + "/" + venta + "/anulacion", delNorte, Map.of("motivo", "Error"))).get(0), 200);
         debe(e.token(), rosa, 0);
     }
 
@@ -292,10 +269,10 @@ class VentasDeOtraSedeTest extends PruebaPrecios {
         String anyi = empleado("Anyi", "40000002");
         String consumo = exigir(post_(VENTAS + "/consumos-personal", e.token(), Map.of("empleadoId", anyi,
                 "monto", 25, "descripcion", "Blusa", "sedeId", centro)), 201).path("id").asText();
-        Respuesta r = mientras("SELECT 1 FROM consumo_personal WHERE id = '" + consumo + "'", List.of(
+        Respuesta r = aLaVez(fila("consumo_personal", consumo), List.of(
                 "UPDATE consumo_personal SET estado = 'ANULADO' WHERE id = '" + consumo + "'"),
                 () -> post_(VENTAS + "/consumos-personal/" + consumo + "/anulacion", e.token(),
-                        Map.of("motivo", "Error")));
+                        Map.of("motivo", "Error"))).get(0);
         assertThat(r.estado()).as(r.cuerpo().toString()).isEqualTo(409);
     }
 

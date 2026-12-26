@@ -15,13 +15,18 @@ import org.springframework.transaction.annotation.Transactional;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.PersistenceContext;
+
 import pe.gestion.compartido.api.MovimientosCuentas;
 import pe.gestion.compartido.api.SedeConsulta;
 import pe.gestion.compartido.error.ErrorNegocio;
+import pe.gestion.compartido.persistencia.BloqueoTransaccional;
 import pe.gestion.compartido.seguridad.UsuarioActual;
 import pe.gestion.compartido.tiempo.Fechas;
 import pe.gestion.ventas.datos.ReporteDiario;
 import pe.gestion.ventas.datos.ReporteDiarioHistorial;
+import pe.gestion.ventas.datos.RepositoriosVentas.DiaReporte;
 import pe.gestion.ventas.datos.RepositoriosVentas.HistorialReporteRepositorio;
 import pe.gestion.ventas.datos.RepositoriosVentas.ReporteDiarioRepositorio;
 
@@ -52,6 +57,9 @@ public class ReportesDiariosServicio {
     private final ObjectMapper json;
     private final ObjectProvider<MovimientosCuentas> cuentasDinero;
 
+    @PersistenceContext
+    private EntityManager em;
+
     ReportesDiariosServicio(ReporteDiarioRepositorio reportes, HistorialReporteRepositorio historial, ModoVentas modo,
                             SedeConsulta sedes, ObjectMapper json, ObjectProvider<MovimientosCuentas> cuentasDinero) {
         this.cuentasDinero = cuentasDinero;
@@ -60,6 +68,14 @@ public class ReportesDiariosServicio {
         this.modo = modo;
         this.sedes = sedes;
         this.json = json;
+    }
+
+    /**
+     * Atiende de uno en uno los cambios al reporte de una sede y una fecha, aunque el reporte aún no exista. Se toma
+     * antes de leerlo: así cada cambio parte de lo que dejó el anterior.
+     */
+    private void bloquearDia(UUID sede, LocalDate fecha) {
+        BloqueoTransaccional.tomar(em, "REPORTE_DIARIO:" + sede + ":" + fecha);
     }
 
     private Map<String, BigDecimal> validar(Datos d) {
@@ -102,6 +118,7 @@ public class ReportesDiariosServicio {
             throw ErrorNegocio.validacion("fecha", "La fecha no puede ser futura");
         }
         Map<String, BigDecimal> pagos = validar(d);
+        bloquearDia(sede, fecha);
         reportes.findBySedeIdAndFecha(sede, fecha).ifPresent(r -> {
             throw new ErrorNegocio(org.springframework.http.HttpStatus.CONFLICT, "REPORTE_DUPLICADO",
                     "Ya existe el reporte de la sede para el " + fecha + "; corríjalo en lugar de registrar otro")
@@ -131,8 +148,10 @@ public class ReportesDiariosServicio {
     /** Corrige un reporte existente guardando la versión anterior en el historial. */
     @Transactional
     public ReporteVista corregir(UUID id, Datos d) {
+        DiaReporte dia = reportes.diaDe(id).orElseThrow(() -> ErrorNegocio.noEncontrado("Reporte no encontrado"));
+        sedes.resolver(dia.sedeId());
+        bloquearDia(dia.sedeId(), dia.fecha());
         ReporteDiario r = reportes.findById(id).orElseThrow(() -> ErrorNegocio.noEncontrado("Reporte no encontrado"));
-        sedes.resolver(r.getSedeId());
         Map<String, BigDecimal> pagos = validar(d);
         Map<String, Object> anterior = new LinkedHashMap<>();
         anterior.put("total", r.getTotal());
@@ -171,6 +190,7 @@ public class ReportesDiariosServicio {
         modo.validarPagos(aporte);
         modo.rechazarPlanilla(aporte);
         modo.rechazarEnLinea(aporte, "pagos");
+        bloquearDia(sede, fecha);
         ReporteDiario r = reportes.findBySedeIdAndFecha(sede, fecha).orElse(null);
         Map<String, Object> anterior = new LinkedHashMap<>();
         if (r == null) {
@@ -204,6 +224,7 @@ public class ReportesDiariosServicio {
      */
     @Transactional
     public void aportarConsumo(UUID sede, LocalDate fecha, String medio, BigDecimal monto) {
+        bloquearDia(sede, fecha);
         ReporteDiario r = reportes.findBySedeIdAndFecha(sede, fecha).orElse(null);
         Map<String, Object> anterior = new LinkedHashMap<>();
         if (r == null) {

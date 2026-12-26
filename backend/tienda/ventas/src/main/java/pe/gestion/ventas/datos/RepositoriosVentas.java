@@ -63,10 +63,17 @@ public final class RepositoriosVentas {
         List<CobroAplicacion> findByCuentaIdIn(Collection<UUID> cuentas);
     }
 
+    public record DiaReporte(UUID sedeId, LocalDate fecha) {}
+
     public interface ReporteDiarioRepositorio extends JpaRepository<ReporteDiario, UUID> {
         Optional<ReporteDiario> findBySedeIdAndFecha(UUID sedeId, LocalDate fecha);
 
         List<ReporteDiario> findByFechaBetweenOrderByFechaAsc(LocalDate desde, LocalDate hasta);
+
+        /** Sede y fecha del reporte sin cargarlo, para bloquear el día antes de leerlo. */
+        @Query("select new pe.gestion.ventas.datos.RepositoriosVentas$DiaReporte(r.sedeId, r.fecha) "
+                + "from ReporteDiario r where r.id = ?1")
+        Optional<DiaReporte> diaDe(UUID id);
 
         @Query("select count(r) > 0 from ReporteDiario r join r.pagos p where key(p) = ?1")
         boolean usaMedio(String medio);

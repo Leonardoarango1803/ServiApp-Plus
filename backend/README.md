@@ -419,6 +419,18 @@ Al migrar la base de una empresa ya aprovisionada se vuelven a sincronizar sus m
 
 **En los reportes.** Las devoluciones restan en su fecha: en el resumen de ventas (total, canal y medios, con `devoluciones` por día) y en `VENTAS_LINEAS` (filas con `tipo` `DEVOLUCION` y montos negativos). Hay una fuente nueva, `VENTAS_DEVOLUCIONES`, y `VENTAS` trae la columna `devuelto`. Una venta `DEVUELTA` sigue contando en su fecha y las devoluciones de una venta anulada no restan. `VENTAS_PAGOS` y el margen del comparativo de sedes no descuentan devoluciones.
 
+## Ventas, caja y planilla a la vez
+
+Cuando dos personas tocan a la vez el mismo cliente, cargo, caja o reporte del día, la segunda espera a la primera y parte de lo que esta dejó:
+
+- editar un cliente no cambia su saldo, aunque se le esté cobrando;
+- un consumo del personal queda anulado o descontado, nunca las dos cosas. Si la planilla lo descontó primero, la anulación recibe `CONSUMO_DESCONTADO`; si se anuló primero, el periodo recibe `PERIODO_DESACTUALIZADO`, salvo que otros cargos pendientes cubran el descuento;
+- el reporte del día conserva todos los consumos y cierres de caja, también si se registran a la vez en un día sin reporte. Corregirlo reemplaza los montos declarados y conserva los consumos.
+
+**Orden de bloqueos.** Ventas, devoluciones, anulaciones, cobros, consumos y cierres de caja bloquean lo que usan en este orden: cargo del personal, promociones con cupo, cliente, correlativo de la sede, sesión de caja, fondo de guardado, reporte del día, cuentas de dinero y productos. Una operación nueva debe seguirlo; con otro orden, dos operaciones pueden esperarse entre sí y PostgreSQL cancela una. Clientes, cargos y reportes del día se leen por primera vez ya bloqueados o se recargan después de bloquearlos.
+
+Todavía no lo siguen los depósitos y retiros entre la caja y una cuenta de dinero, el pago de varios periodos de planilla, los pedidos web con cupo o cupón y las cuentas de una misma venta entre sí.
+
 ## Caja y fondo de guardado (módulo `CAJA`)
 
 El módulo `CAJA` depende de `VENTAS` y está en los planes PRUEBA y PRO. Sus permisos son:

@@ -159,23 +159,23 @@ public class CuentasCobrarServicio implements SaldosClientes {
 
     /**
      * Anula el documento de una venta que se anula: sin cobros vigentes lo anula y resta su saldo del cliente; con
-     * cobros, rechaza la anulación indicando cuáles anular primero. Devuelve falso si la venta no tiene documento.
+     * cobros, rechaza la anulación indicando cuáles anular primero. Una venta sin documento no cambia el saldo.
      */
-    boolean anularDeVenta(Venta v) {
+    void anularDeVenta(Venta v) {
         Optional<CuentaCobrar> doc = cuentas.findByVentaId(v.getId());
         if (doc.isEmpty()) {
-            return false;
+            return;
         }
         CuentaCobrar d = doc.get();
         if (CuentaCobrar.ANULADA.equals(d.getEstado())) {
-            return true;
+            return;
         }
         Cliente c = clientes.findById(d.getClienteId()).orElseThrow();
         bloquear(c);
         // Se leyó antes del bloqueo: un cobro o su anulación pudo cambiar su saldo.
         em.refresh(d);
         if (CuentaCobrar.ANULADA.equals(d.getEstado())) {
-            return true;
+            return;
         }
         List<UUID> vigentes = aplicaciones.findByCuentaId(d.getId()).stream().map(CobroAplicacion::getCobroId)
                 .distinct().map(cobros::findById).flatMap(Optional::stream).filter(Cobro::vigente)
@@ -187,7 +187,6 @@ public class CuentasCobrarServicio implements SaldosClientes {
         }
         c.sumarSaldo(d.getSaldo().negate());
         d.anular();
-        return true;
     }
 
     /**

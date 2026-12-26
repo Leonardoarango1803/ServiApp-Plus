@@ -109,7 +109,8 @@ public class ClientesServicio implements VerificadorUsoLista {
     @Transactional
     public ClienteVista actualizar(UUID id, String nombre, String telefono, Boolean activo, BigDecimal limiteCredito,
                                    boolean quitarLimite) {
-        Cliente c = clientes.findById(id).orElseThrow(() -> ErrorNegocio.noEncontrado("Cliente no encontrado"));
+        // Bloqueado: guardar reescribe toda la fila, también el saldo que un cobro puede estar cambiando.
+        Cliente c = clientes.bloquear(id).orElseThrow(() -> ErrorNegocio.noEncontrado("Cliente no encontrado"));
         if (quitarLimite) {
             c.setLimiteCredito(null);
         } else if (limiteCredito != null) {

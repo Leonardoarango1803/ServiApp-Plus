@@ -557,20 +557,8 @@ public class VentasServicio {
             personal.disponible().anularCargo(v.getCargoId());
         }
         // El documento por cobrar se anula primero: con cobros vigentes la venta no se puede anular.
-        if (!cuentasCobrar.anularDeVenta(v)) {
-            BigDecimal aCuenta = pagos.findByVentaId(v.getId()).stream().filter(p -> modo.esACuenta(p.getMedioPago()))
-                    .map(VentaDetalle.Pago::getMonto).reduce(BigDecimal.ZERO, BigDecimal::add);
-            if (aCuenta.signum() > 0 && v.getClienteId() != null) {
-                clientes.findById(v.getClienteId()).ifPresent(c -> c.sumarSaldo(aCuenta.negate()));
-            }
-        }
-        if (devueltas.isEmpty()) {
-            if (v.getMovimientoId() != null) {
-                inventario.revertir(v.getMovimientoId(), "Anulación de la venta " + v.getNumero() + ": " + motivo);
-            }
-        } else {
-            devolverRestoAlStock(v, motivo);
-        }
+        cuentasCobrar.anularDeVenta(v);
+        // Mismo orden que la venta (cliente, caja, cuentas y productos) para que no se bloqueen entre sí.
         Map<String, BigDecimal> pagados = new LinkedHashMap<>();
         pagos.findByVentaId(v.getId()).forEach(p -> pagados.merge(p.getMedioPago(), p.getMonto(), BigDecimal::add));
         BigDecimal yaReembolsado = devueltas.stream().map(pe.gestion.ventas.datos.VentaDevolucion::getEfectivo)
@@ -587,6 +575,13 @@ public class VentasServicio {
             } else {
                 finanzas.revertir("VENTA", v.getId(), "ANULACION_VENTA", texto);
             }
+        }
+        if (devueltas.isEmpty()) {
+            if (v.getMovimientoId() != null) {
+                inventario.revertir(v.getMovimientoId(), "Anulación de la venta " + v.getNumero() + ": " + motivo);
+            }
+        } else {
+            devolverRestoAlStock(v, motivo);
         }
         PromocionesVenta promociones = promocionesVenta.getIfAvailable();
         if (promociones != null) {
