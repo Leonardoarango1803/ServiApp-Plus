@@ -27,5 +27,5 @@
 ## Workflow follow-up
 
 - Aprobado por el dueño el 2026-12-25, sin cambios. Falta programarlo.
-- Programar después de guardar `filtrar-finanzas-por-sede` (#13), que cambia los mismos servicios.
+- Programar sobre `limitar-finanzas-por-sede` (#13), que ya está en `main` de GitHub y cambió los mismos servicios.
 - Archivar con sincronización de specs y hacer el commit con `Closes #29`, cuando el dueño lo pida.

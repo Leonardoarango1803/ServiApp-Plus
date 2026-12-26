@@ -33,5 +33,5 @@ Fuera de alcance:
 - `finanzas/servicio/AlquileresServicio` (finalización y anulación de pagos), `CuotasAlquiler` y `CalculoPeriodos`; `finanzas/datos/AlquilerCuota`.
 - API: campo opcional `ultimoMes` en `POST /api/v1/alquileres/{id}/finalizacion`; `rentaCompleta` y `rentaDevuelta` en cada cuota del contrato. Sin rutas nuevas ni permisos nuevos: sigue pidiendo `FINANZAS:GESTIONAR`.
 - Una migración de empresa (dos columnas y dos categorías) y una de control (las dos categorías en el catálogo global).
-- Se programa después de guardar `filtrar-finanzas-por-sede` (#13), que cambia los mismos servicios.
+- Se programa sobre `limitar-finanzas-por-sede` (#13), que ya está en `main` de GitHub y cambió los mismos servicios.
 - `backend/README.md` y `PROTOTYPE/diseno/08-finanzas/DISENO.md`.

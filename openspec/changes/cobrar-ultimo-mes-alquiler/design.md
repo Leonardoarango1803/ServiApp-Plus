@@ -71,7 +71,7 @@ Un evento `ULTIMO_MES` por cuota ajustada, con el monto nuevo y un detalle como 
 
 - [La pantalla muestra el monto antes de confirmar y lo calcula ella] → la regla de D2 queda en la especificación con ejemplos, y la respuesta trae el monto definitivo.
 - [Terminar por días no se puede deshacer] → el mismo límite de hoy; la pantalla muestra el resultado antes de confirmar.
-- [El mismo servicio cambia en `filtrar-finanzas-por-sede`] → se programa después de guardarlo.
+- [El mismo servicio cambió en `limitar-finanzas-por-sede`] → se programa sobre ese cambio, que ya está en `main` de GitHub.
 
 ## Migration Plan
 

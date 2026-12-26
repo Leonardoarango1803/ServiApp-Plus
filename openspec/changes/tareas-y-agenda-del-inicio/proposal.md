@@ -66,5 +66,5 @@ Fuera de alcance:
 - Una fuente de tareas en `caja`, `inventario`, `compras`, `ventas`, `finanzas`, `personal`, `tiendaweb`, `mesaayuda` y `facturacion`. Una fuente de agenda en `compras`, `personal` y `facturacion`.
 - Una migración de empresa: columna opcional `llegada_esperada` en `recepcion`.
 - Sin permisos ni dependencias nuevas. La bandeja de avisos no cambia.
-- Conviene programarlo sobre `limitar-personal-por-sede` y `limitar-caja-e-inventario-por-sede`, que ya están en `main` de GitHub, y después de `filtrar-compras-por-sede` y `filtrar-finanzas-por-sede`, que hoy tocan esos módulos.
+- Conviene programarlo sobre `limitar-personal-por-sede`, `limitar-caja-e-inventario-por-sede`, `limitar-compras-por-sede` y `limitar-finanzas-por-sede`, que ya están en `main` de GitHub y cambiaron esos módulos.
 - Documentación: `backend/README.md` y `DISENO.md` de `01-inicio-y-menu` y `06-compras`.
