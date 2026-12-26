@@ -55,10 +55,18 @@ Descartado: ordenar por nombre con el id como desempate. El nombre se puede edit
 
 Descartado: un bloqueo por sede. Haría esperar a operaciones que no se tocan, como marcar a una persona.
 
+## Hallazgos de la implementación
+
+- **Planilla y propuesta de asistencia no se cruzan.** Hibernate bloquea al empleado con `FOR NO KEY UPDATE`, no con `FOR UPDATE`, y la clave foránea de cada marca nueva toma `FOR KEY SHARE`: los dos modos son compatibles en PostgreSQL. La prueba retiene a un empleado con `FOR KEY SHARE` y la planilla no espera, ni con el código anterior. Por eso `generarLote` y `proponer` quedan como estaban: cambiarlos no corrige nada y haría que la planilla bloquee a todos los empleados desde el inicio. La prueba queda como regresión de que las dos terminan.
+- **Los dos pagos cruzados sí chocaban:** confirmar un periodo bloquea los cargos pendientes de su empleado, y con el código anterior la base cancelaba uno de los dos pagos con un 500. Se corrige con D5 en `pagar`.
+- `pagar` ordena por el texto del UUID (`ORDEN_BASE`) también los periodos que bloquea, para usar el mismo orden que la base.
+- Una repetición con la clave también revisa la sede de cada periodo pedido de más, antes de comparar el contenido.
+- Revisión de seguridad: el dinero se mueve ordenado por sede, porque la caja y el fondo se bloquean por sede; dos pagos de varias sedes pedidos en orden contrario podían cancelarse. La respuesta conserva el orden pedido.
+- Revisión de seguridad: una repetición busca también la clave sin recortar, como se guardaba antes de este cambio.
+
 ## Risks / Trade-offs
 
 - [Un cliente que repite una clave para otro pago recibe ahora 409] → antes recibía un pago que no se hizo. Se documenta.
-- [Generar la planilla bloquea a todos los empleados desde el inicio] → hoy los va bloqueando y al final los tiene a todos.
 - [Las pruebas simultáneas pueden pasar por casualidad] → cada una fuerza el cruce: otra transacción retiene un registro hasta que las dos operaciones están esperando. Deben fallar con el código actual.
 
 ## Migration Plan

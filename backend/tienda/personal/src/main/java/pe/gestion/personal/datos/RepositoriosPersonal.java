@@ -133,6 +133,10 @@ public final class RepositoriosPersonal {
 
         Optional<PagoPlanilla> findByIdempotencia(String idempotencia);
 
+        /** El periodo de un pago, sin cargar el pago en memoria. */
+        @Query("select g.periodoId from PagoPlanilla g where g.id = ?1")
+        Optional<UUID> periodoDe(UUID pagoId);
+
         List<PagoPlanilla> findByPeriodoIdOrderByCreadoEnAsc(UUID periodoId);
 
         List<PagoPlanilla> findByPeriodoIdIn(Collection<UUID> periodos);
