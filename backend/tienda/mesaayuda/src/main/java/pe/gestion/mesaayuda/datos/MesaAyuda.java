@@ -105,6 +105,8 @@ public final class MesaAyuda {
         public UUID id = UUID.randomUUID();
         public String nombre;
         public String telefono;
+        /** Teléfono que escribió un visitante del chat web: sin verificar, no identifica al contacto. */
+        public String telefonoDeclarado;
         public UUID clienteId;
         public boolean anonimizado;
         public OffsetDateTime creadoEn = OffsetDateTime.now();

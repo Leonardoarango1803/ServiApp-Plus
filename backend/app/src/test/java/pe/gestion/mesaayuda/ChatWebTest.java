@@ -98,16 +98,19 @@ class ChatWebTest extends PruebaMesaAyuda {
     }
 
     @Test
-    void mismoContactoPorWhatsAppYPorElChat() {
+    void elChatConElTelefonoDeWhatsAppQuedaEnOtroContactoQueLoSugiere() {
+        // Cambio proteger-reversion-chat-y-avisos: el teléfono del chat no está verificado y no liga contactos.
         whatsappActivo();
         chatHabilitado();
         String wa = escribe("51987111222", "Ana", "Hola por WhatsApp");
         String contacto = conversacion(wa).path("conversacion").path("contacto").path("id").asText();
         JsonNode chat = iniciarChat("Ana", "Hola por la web", "987 111 222");
-        JsonNode conv = conversacion(chat.path("conversacionId").asText());
-        assertThat(conv.path("conversacion").path("contacto").path("id").asText()).isEqualTo(contacto);
-        JsonNode ficha = exigir(get_(MA + "/contactos/" + contacto, e.token()), 200);
-        assertThat(ficha.path("conversaciones")).hasSize(2);
+        String delChat = conversacion(chat.path("conversacionId").asText()).path("conversacion").path("contacto")
+                .path("id").asText();
+        assertThat(delChat).isNotEqualTo(contacto);
+        assertThat(exigir(get_(MA + "/contactos/" + contacto, e.token()), 200).path("conversaciones")).hasSize(1);
+        assertThat(exigir(get_(MA + "/contactos/" + delChat, e.token()), 200).path("mismoTelefono").path("id")
+                .asText()).isEqualTo(contacto);
     }
 
     @Test

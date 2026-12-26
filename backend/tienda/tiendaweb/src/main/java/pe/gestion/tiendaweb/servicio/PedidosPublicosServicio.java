@@ -184,6 +184,22 @@ public class PedidosPublicosServicio {
         return t;
     }
 
+    /**
+     * El nombre y la dirección van en avisos de WhatsApp y comprobantes: una sola línea, sin caracteres de control, sin
+     * separadores de línea o de párrafo Unicode y sin controles de dirección del texto.
+     */
+    private static void unaLinea(String s, String campo) {
+        if (s != null && s.codePoints().anyMatch(PedidosPublicosServicio::rompeLinea)) {
+            throw ErrorNegocio.validacion(campo, "Escriba el dato en una sola línea, sin saltos de línea ni tabulaciones");
+        }
+    }
+
+    private static boolean rompeLinea(int c) {
+        int tipo = Character.getType(c);
+        return Character.isISOControl(c) || tipo == Character.LINE_SEPARATOR || tipo == Character.PARAGRAPH_SEPARATOR
+                || (c >= 0x202A && c <= 0x202E) || (c >= 0x2066 && c <= 0x2069);
+    }
+
     private String huellaContenido(Registro r) {
         try {
             Registro sinCaptcha = new Registro(r.canal(), r.lineas(), r.entrega(), r.direccion(), r.referencia(),
@@ -210,7 +226,7 @@ public class PedidosPublicosServicio {
         if (r.canal() == null || !Tienda.WHATSAPP.equals(r.canal()) && !Tienda.WEB.equals(r.canal())) {
             throw ErrorNegocio.validacion("canal", "El canal es WHATSAPP o WEB");
         }
-        texto(r.nombre(), 2, 80, "nombre", true);
+        unaLinea(texto(r.nombre(), 2, 80, "nombre", true), "nombre");
         if (r.telefono() == null || !TELEFONO.matcher(r.telefono().trim()).matches()) {
             throw ErrorNegocio.validacion("telefono", "El teléfono es +51 seguido de 9 dígitos que empieza con 9");
         }
@@ -219,8 +235,8 @@ public class PedidosPublicosServicio {
             throw ErrorNegocio.validacion("entrega", "La forma de entrega es RECOJO o DELIVERY");
         }
         if (Pedidos.DELIVERY.equals(r.entrega().tipo())) {
-            texto(r.direccion(), 5, 200, "direccion", true);
-            texto(r.referencia(), 1, 200, "referencia", false);
+            unaLinea(texto(r.direccion(), 5, 200, "direccion", true), "direccion");
+            unaLinea(texto(r.referencia(), 1, 200, "referencia", false), "referencia");
         }
         if (r.medioPago() == null || r.medioPago().isBlank()) {
             throw ErrorNegocio.validacion("medioPago", "Indica el medio de pago");

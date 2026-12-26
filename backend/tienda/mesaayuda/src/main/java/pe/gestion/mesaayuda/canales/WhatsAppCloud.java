@@ -95,6 +95,15 @@ public class WhatsAppCloud implements CanalMensajeria {
         return enviar(cred, m);
     }
 
+    /**
+     * WhatsApp rechaza parámetros de plantilla con saltos de línea, tabulaciones o más de cuatro espacios seguidos: los
+     * caracteres de control, los separadores Unicode (U+2028, U+2029, NEL, espacios anchos) y los controles de dirección
+     * del texto, y los espacios seguidos, pasan a un solo espacio (cambio proteger-reversion-chat-y-avisos).
+     */
+    static String limpiar(String p) {
+        return p == null ? "" : p.replaceAll("[\\p{Cc}\\p{Z}\\s\\u202A-\\u202E\\u2066-\\u2069]+", " ").trim();
+    }
+
     @Override
     public String enviarPlantilla(Map<String, String> cred, String telefono, String plantilla, String idioma,
                                   List<String> parametros) {
@@ -103,7 +112,7 @@ public class WhatsAppCloud implements CanalMensajeria {
         t.putObject("language").put("code", idioma);
         if (parametros != null && !parametros.isEmpty()) {
             ArrayNode ps = t.putArray("components").addObject().put("type", "body").putArray("parameters");
-            parametros.forEach(p -> ps.addObject().put("type", "text").put("text", p));
+            parametros.forEach(p -> ps.addObject().put("type", "text").put("text", limpiar(p)));
         }
         return enviar(cred, m);
     }
