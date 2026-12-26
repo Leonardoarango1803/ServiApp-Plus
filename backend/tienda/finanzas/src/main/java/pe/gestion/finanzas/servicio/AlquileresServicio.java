@@ -227,6 +227,7 @@ public class AlquileresServicio {
         if (idem != null) {
             Optional<AlquilerContrato> previo = contratos.findByIdempotencia(idem);
             if (previo.isPresent()) {
+                SoporteFinanzas.exigirSede(sedes, previo.get().getSedeId());
                 return new ResultadoContrato(vista(previo.get(), refrescar(previo.get(), Fechas.hoy())), true);
             }
         }
@@ -259,8 +260,8 @@ public class AlquileresServicio {
             if (!c.cobrado()) {
                 throw ErrorNegocio.validacion("contratoLocalId", "Solo un contrato COBRADO subarrienda un local");
             }
-            AlquilerContrato local = contratos.findById(d.contratoLocalId()).orElseThrow(
-                    () -> ErrorNegocio.validacion("contratoLocalId", "Contrato del local no encontrado"));
+            AlquilerContrato local = contratos.findById(d.contratoLocalId())
+                    .filter(x -> sedes.visible(x.getSedeId())).orElseThrow(() -> ErrorNegocio.validacion("contratoLocalId", "Contrato del local no encontrado"));
             if (local.cobrado() || !local.vigente()) {
                 throw ErrorNegocio.validacion("contratoLocalId",
                         "El contrato del local debe ser un contrato PAGADO vigente");
@@ -327,6 +328,22 @@ public class AlquileresServicio {
         return contratos.bloquear(id).orElseThrow(() -> ErrorNegocio.noEncontrado("Contrato de alquiler no encontrado"));
     }
 
+    /** Contrato bloqueado de una sede del usuario, antes de mirar su estado. */
+    private AlquilerContrato propio(UUID id) {
+        AlquilerContrato c = bloquear(id);
+        SoporteFinanzas.exigirSede(sedes, c.getSedeId());
+        return c;
+    }
+
+    /** Contrato bloqueado que el usuario puede ver; uno de otra sede responde como inexistente. */
+    private AlquilerContrato visible(UUID id) {
+        AlquilerContrato c = bloquear(id);
+        if (!sedes.visible(c.getSedeId())) {
+            throw ErrorNegocio.noEncontrado("Contrato de alquiler no encontrado");
+        }
+        return c;
+    }
+
     private static void exigirVigente(AlquilerContrato c) {
         if (!c.vigente()) {
             throw ErrorNegocio.regla("CONTRATO_NO_VIGENTE", "El contrato " + c.getNumero() + " está "
@@ -349,7 +366,7 @@ public class AlquileresServicio {
 
     @Transactional
     public ContratoVista cambiarServicios(UUID id, ServiciosDatos d) {
-        AlquilerContrato c = bloquear(id);
+        AlquilerContrato c = propio(id);
         exigirVigente(c);
         aplicarServicios(c, d.servicios() == null ? List.of() : d.servicios());
         em.flush();
@@ -360,6 +377,10 @@ public class AlquileresServicio {
         if (!c.cobrado() && !lista.isEmpty()) {
             throw ErrorNegocio.validacion("servicios", "Solo los contratos COBRADOS reparten servicios");
         }
+        Map<UUID, AlquilerServicio> previos = servicios.findByContratoId(c.getId()).stream()
+                .collect(Collectors.toMap(AlquilerServicio::getGastoId, s -> s));
+        // Gastos de otra sede que ya se repartían: se conservan tal cual, sin recalcularlos
+        Set<UUID> ajenos = new HashSet<>();
         Map<UUID, ServicioDatos> nuevos = new LinkedHashMap<>();
         for (ServicioDatos s : lista) {
             if (s.gastoId() == null) {
@@ -368,8 +389,14 @@ public class AlquileresServicio {
             if (nuevos.put(s.gastoId(), s) != null) {
                 throw ErrorNegocio.validacion("servicios.gastoId", "Un gasto fijo se reparte una sola vez");
             }
-            gastos.findById(s.gastoId())
-                    .orElseThrow(() -> ErrorNegocio.validacion("servicios.gastoId", "Gasto fijo no encontrado"));
+            GastoFijo gasto = gastos.findById(s.gastoId()).orElse(null);
+            if (gasto != null && !sedes.visible(gasto.getSedeId()) && sinCambios(previos.get(s.gastoId()), s)) {
+                ajenos.add(gasto.getId());
+                continue;
+            }
+            if (gasto == null || !sedes.visible(gasto.getSedeId())) {
+                throw ErrorNegocio.validacion("servicios.gastoId", "Gasto fijo no encontrado");
+            }
             if (!AlquilerServicio.MONTO.equals(s.tipo()) && !AlquilerServicio.PORCENTAJE.equals(s.tipo())) {
                 throw ErrorNegocio.validacion("servicios.tipo", "El reparto debe ser MONTO o PORCENTAJE");
             }
@@ -391,6 +418,9 @@ public class AlquileresServicio {
         Map<UUID, AlquilerServicio> actuales = servicios.findByContratoId(c.getId()).stream()
                 .collect(Collectors.toMap(AlquilerServicio::getGastoId, s -> s));
         for (ServicioDatos d : nuevos.values()) {
+            if (ajenos.contains(d.gastoId())) {
+                continue;
+            }
             AlquilerServicio s = actuales.get(d.gastoId());
             if (s == null) {
                 s = new AlquilerServicio();
@@ -407,9 +437,14 @@ public class AlquileresServicio {
         }
     }
 
+    private static boolean sinCambios(AlquilerServicio previo, ServicioDatos d) {
+        return previo != null && previo.getTipo().equals(d.tipo()) && d.valor() != null
+                && previo.getValor().compareTo(d.valor()) == 0;
+    }
+
     @Transactional
     public ContratoVista ajustarRenta(UUID id, RentaDatos d) {
-        AlquilerContrato c = bloquear(id);
+        AlquilerContrato c = propio(id);
         exigirVigente(c);
         if (d.desde() == null) {
             throw ErrorNegocio.validacion("desde", "Indique desde qué mes rige la renta");
@@ -448,7 +483,7 @@ public class AlquileresServicio {
     @Transactional
     public ContratoVista agregarCargo(UUID cuotaId, CargoDatos d) {
         AlquilerCuota q = cuotasRepo.findById(cuotaId).orElseThrow(() -> ErrorNegocio.noEncontrado("Cuota no encontrada"));
-        AlquilerContrato c = bloquear(q.getContratoId());
+        AlquilerContrato c = propio(q.getContratoId());
         if (c.anulado()) {
             throw ErrorNegocio.regla("CONTRATO_NO_VIGENTE", "El contrato " + c.getNumero() + " está anulado");
         }
@@ -473,7 +508,7 @@ public class AlquileresServicio {
     @Transactional
     public ContratoVista quitarCargo(UUID cargoId) {
         AlquilerCargo x = cargos.findById(cargoId).orElseThrow(() -> ErrorNegocio.noEncontrado("Cargo no encontrado"));
-        AlquilerContrato c = bloquear(x.getContratoId());
+        AlquilerContrato c = propio(x.getContratoId());
         if (x.getPagado().signum() > 0) {
             throw ErrorNegocio.conflicto("El cargo ya tiene pagos aplicados").con("pagado", x.getPagado());
         }
@@ -484,7 +519,7 @@ public class AlquileresServicio {
 
     @Transactional
     public ContratoVista condonar(UUID contratoId, CondonacionDatos d) {
-        AlquilerContrato c = bloquear(contratoId);
+        AlquilerContrato c = propio(contratoId);
         String nota = largo(obligatorio(d.nota(), "nota", "Indique por qué se condona la mora"), 300, "nota");
         List<Estado> lista = refrescar(c, Fechas.hoy());
         Estado e = lista.stream().filter(x -> x.cuota().getId().equals(d.cuotaId())).findFirst()
@@ -543,7 +578,7 @@ public class AlquileresServicio {
 
     @Transactional
     public ContratoVista registrarGarantia(UUID contratoId, GarantiaDatos d) {
-        AlquilerContrato c = bloquear(contratoId);
+        AlquilerContrato c = propio(contratoId);
         exigirVigente(c);
         if (c.garantiaVigente() || AlquilerContrato.LIQUIDADA.equals(c.getGarantiaEstado())) {
             throw ErrorNegocio.conflicto("La garantía del contrato ya se registró");
@@ -668,10 +703,12 @@ public class AlquileresServicio {
             Optional<AlquilerPago> previo = pagos.findByIdempotencia(idem);
             if (previo.isPresent()) {
                 AlquilerContrato c = contratos.findById(previo.get().getContratoId()).orElseThrow();
+                SoporteFinanzas.exigirSede(sedes, c.getSedeId());
+                SoporteFinanzas.exigirSede(sedes, previo.get().getSedeId());
                 return new ResultadoPago(vista(previo.get()), vista(c, refrescar(c, Fechas.hoy())), true);
             }
         }
-        AlquilerContrato c = bloquear(contratoId);
+        AlquilerContrato c = propio(contratoId);
         if (c.anulado()) {
             throw ErrorNegocio.regla("CONTRATO_NO_VIGENTE", "El contrato " + c.getNumero() + " está anulado");
         }
@@ -719,6 +756,8 @@ public class AlquileresServicio {
     @Transactional
     public PagoVista anularPago(UUID pagoId, String motivo, UUID cajaId) {
         AlquilerPago p = pagos.bloquear(pagoId).orElseThrow(() -> ErrorNegocio.noEncontrado("Cobro o pago no encontrado"));
+        AlquilerContrato c = propio(p.getContratoId());
+        SoporteFinanzas.exigirSede(sedes, p.getSedeId());
         if (!p.vigente()) {
             throw ErrorNegocio.conflicto("El cobro o pago ya está anulado");
         }
@@ -727,7 +766,6 @@ public class AlquileresServicio {
         }
         String texto = largo(obligatorio(motivo, "motivo", "Indique el motivo de la anulación"), 300, "motivo");
         dinero.exigirDisponible(p.getOrigen());
-        AlquilerContrato c = bloquear(p.getContratoId());
         Lugar l = new Lugar(p.getOrigen(), p.getSedeId(), p.getCajaId(), p.getApartadoId(), p.getCuentaId());
         for (AlquilerPagoMovimiento m : pagoMovimientos.findByPagoId(p.getId())) {
             dinero.revertir(l, m.getMovimientoId(), cajaId, ORIGEN_ANULACION, texto);
@@ -757,7 +795,7 @@ public class AlquileresServicio {
 
     @Transactional
     public ContratoVista finalizar(UUID contratoId, FinalizacionDatos d) {
-        AlquilerContrato c = bloquear(contratoId);
+        AlquilerContrato c = propio(contratoId);
         exigirVigente(c);
         if (d.fin() == null) {
             throw ErrorNegocio.validacion("fin", "Indique la fecha de fin del contrato");
@@ -853,7 +891,7 @@ public class AlquileresServicio {
 
     @Transactional
     public ContratoVista anular(UUID contratoId, String motivo) {
-        AlquilerContrato c = bloquear(contratoId);
+        AlquilerContrato c = propio(contratoId);
         if (c.anulado()) {
             throw ErrorNegocio.conflicto("El contrato ya está anulado");
         }
@@ -888,7 +926,7 @@ public class AlquileresServicio {
 
     @Transactional
     public ContratoVista consultar(UUID id) {
-        AlquilerContrato c = bloquear(id);
+        AlquilerContrato c = visible(id);
         return vista(c, refrescar(c, Fechas.hoy()));
     }
 
@@ -959,7 +997,7 @@ public class AlquileresServicio {
         if (desde == null || hasta == null || hasta.isBefore(desde)) {
             throw ErrorNegocio.validacion("hasta", "Indique un rango de meses válido (desde y hasta)");
         }
-        AlquilerContrato local = bloquear(contratoId);
+        AlquilerContrato local = visible(contratoId);
         if (local.cobrado()) {
             throw ErrorNegocio.validacion("contratoId", "El neto se consulta sobre un contrato PAGADO");
         }
@@ -968,7 +1006,7 @@ public class AlquileresServicio {
         List<ResumenContrato> subarriendos = new ArrayList<>();
         Map<LocalDate, BigDecimal> cobrado = new HashMap<>();
         for (AlquilerContrato x : contratos.findByContratoLocalId(local.getId())) {
-            if (x.anulado()) continue;
+            if (x.anulado() || !sedes.visible(x.getSedeId())) continue;
             AlquilerContrato c = bloquear(x.getId());
             List<Estado> lista = refrescar(c, hoy);
             subarriendos.add(resumen(c, lista));

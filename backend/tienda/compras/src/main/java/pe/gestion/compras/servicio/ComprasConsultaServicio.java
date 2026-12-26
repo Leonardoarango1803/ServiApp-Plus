@@ -25,7 +25,7 @@ class ComprasConsultaServicio implements ComprasConsulta {
     @Override
     @Transactional(readOnly = true)
     public Optional<ComprasConsulta.Compra> compra(UUID id) {
-        return compras.findById(id).map(c -> new ComprasConsulta.Compra(c.getId(), c.getFecha(), c.getTotal(),
-                soporte.nombreProveedor(c.getProveedorId()), !c.vigente()));
+        return compras.findById(id).map(c -> new ComprasConsulta.Compra(c.getId(), c.getSedeId(), c.getFecha(),
+                c.getTotal(), soporte.nombreProveedor(c.getProveedorId()), !c.vigente()));
     }
 }

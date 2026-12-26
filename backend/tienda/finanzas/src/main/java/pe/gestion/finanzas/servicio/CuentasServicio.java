@@ -137,10 +137,32 @@ public class CuentasServicio {
         this.caja = caja;
     }
 
+    // ---------- Sede ----------
+
+    /** Cuenta que el usuario puede ver; una de otra sede responde como inexistente. */
+    private CuentaDinero visible(UUID id) {
+        return cuentas.findById(id).filter(c -> sedes.visible(c.getSedeId()))
+                .orElseThrow(() -> ErrorNegocio.noEncontrado("Cuenta no encontrada"));
+    }
+
+    /** Cuenta bloqueada de una sede del usuario o de toda la empresa, antes de mirar su estado. */
+    private CuentaDinero propia(UUID id, String campo) {
+        CuentaDinero c = libro.bloquear(id, campo);
+        SoporteFinanzas.exigirSede(sedes, c.getSedeId());
+        return c;
+    }
+
+    /** Cuenta propia, activa y que acepta movimientos directos. */
+    private CuentaDinero operable(UUID id, String campo) {
+        propia(id, campo);
+        return libro.operable(id, campo);
+    }
+
     // ---------- Cuentas ----------
 
     @Transactional
     public CuentaVista registrar(CuentaDatos d) {
+        SoporteFinanzas.exigirSedeOTodas(sedes, d.sedeId());
         String tipo = obligatorio(d.tipo(), "tipo", "Indique el tipo de cuenta");
         if (!CuentaDinero.TIPOS.contains(tipo)) {
             throw ErrorNegocio.validacion("tipo", "Tipo de cuenta no válido: " + tipo);
@@ -167,6 +189,8 @@ public class CuentasServicio {
     @Transactional
     public CuentaVista editar(UUID id, CuentaDatos d) {
         CuentaDinero c = libro.bloquear(id, "id");
+        SoporteFinanzas.exigirSedeOTodas(sedes, c.getSedeId());
+        SoporteFinanzas.exigirSedeOTodas(sedes, d.sedeId());
         if (d.tipo() != null && !d.tipo().equals(c.getTipo())) {
             throw ErrorNegocio.validacion("tipo", "El tipo de la cuenta no se puede cambiar");
         }
@@ -200,6 +224,10 @@ public class CuentasServicio {
             if (d.cuentaAbonoId() == null) {
                 throw ErrorNegocio.validacion("cuentaAbonoId", "Indique la cuenta de banco donde abona el POS");
             }
+            if (!d.cuentaAbonoId().equals(c.getCuentaAbonoId())) {
+                cuentas.findById(d.cuentaAbonoId())
+                        .ifPresent(a -> SoporteFinanzas.exigirSede(sedes, a.getSedeId()));
+            }
             CuentaDinero abono = cuentas.findById(d.cuentaAbonoId())
                     .filter(a -> a.isActivo() && CuentaDinero.BANCO.equals(a.getTipo()))
                     .orElseThrow(() -> ErrorNegocio.validacion("cuentaAbonoId",
@@ -213,13 +241,17 @@ public class CuentasServicio {
     @Transactional
     public CuentaVista activar(UUID id, boolean activo) {
         CuentaDinero c = libro.bloquear(id, "id");
+        SoporteFinanzas.exigirSedeOTodas(sedes, c.getSedeId());
         if (!activo && c.isActivo()) {
+            // Desactivarla quita sus medios de pago: los de otra sede o de toda la empresa piden acceso a ellos
+            List<MedioCuenta> asociados = medios.findByCuentaId(c.getId());
+            asociados.forEach(m -> SoporteFinanzas.exigirSedeOTodas(sedes, m.getSedeId()));
             if (c.getSaldo().signum() != 0 || c.getPorLiquidar().signum() != 0) {
                 throw ErrorNegocio.regla("CUENTA_CON_SALDO", "La cuenta " + c.getNombre() + " tiene saldo "
                         + c.getSaldo() + " y " + c.getPorLiquidar() + " por liquidar")
                         .con("saldo", c.getSaldo()).con("porLiquidar", c.getPorLiquidar());
             }
-            medios.deleteAll(medios.findByCuentaId(c.getId()));
+            medios.deleteAll(asociados);
         }
         if (activo && !c.isActivo() && cuentas.nombreEnUso(c.getNombre(), c.getId())) {
             throw ErrorNegocio.conflicto("Ya existe una cuenta activa con el nombre " + c.getNombre());
@@ -244,7 +276,7 @@ public class CuentasServicio {
 
     @Transactional(readOnly = true)
     public CuentaVista consultar(UUID id) {
-        return vista(cuentas.findById(id).orElseThrow(() -> ErrorNegocio.noEncontrado("Cuenta no encontrada")));
+        return vista(visible(id));
     }
 
     private CuentaVista vista(CuentaDinero c) {
@@ -259,6 +291,7 @@ public class CuentasServicio {
 
     @Transactional
     public List<MedioVista> asociar(MedioDatos d) {
+        SoporteFinanzas.exigirSedeOTodas(sedes, d.sedeId());
         String medio = obligatorio(d.medioPago(), "medioPago", "Indique el medio de pago");
         listas.activoRequerido(ListasValores.MEDIO_PAGO, medio, "medioPago");
         if (!automaticas.asociable(medio)) {
@@ -275,6 +308,7 @@ public class CuentasServicio {
             }
             return medios();
         }
+        cuentas.findById(d.cuentaId()).ifPresent(x -> SoporteFinanzas.exigirSede(sedes, x.getSedeId()));
         CuentaDinero c = cuentas.findById(d.cuentaId()).filter(CuentaDinero::isActivo)
                 .orElseThrow(() -> ErrorNegocio.validacion("cuentaId", "La cuenta no existe o está inactiva"));
         if (actual == null) {
@@ -288,9 +322,10 @@ public class CuentasServicio {
 
     @Transactional(readOnly = true)
     public List<MedioVista> medios() {
-        Map<UUID, String> nombres = cuentas.findAll().stream()
+        // El nombre de una cuenta de otra sede no se muestra, aunque reciba un medio de la empresa
+        Map<UUID, String> nombres = cuentas.findAll().stream().filter(c -> sedes.visible(c.getSedeId()))
                 .collect(Collectors.toMap(CuentaDinero::getId, CuentaDinero::getNombre));
-        return medios.findAll().stream()
+        return medios.findAll().stream().filter(m -> sedes.visible(m.getSedeId()))
                 .sorted(Comparator.comparing(MedioCuenta::getMedioPago)
                         .thenComparing(m -> m.getSedeId() == null ? "" : m.getSedeId().toString()))
                 .map(m -> new MedioVista(m.getId(), m.getMedioPago(), nombreMedio(m.getMedioPago()), m.getSedeId(),
@@ -331,6 +366,7 @@ public class CuentasServicio {
 
     @Transactional
     public MovimientoVista registrarMovimiento(UUID cuentaId, MovimientoDatos d) {
+        CuentaDinero c = propia(cuentaId, "cuentaId");
         String tipo = obligatorio(d.tipo(), "tipo", "Indique si es ingreso o egreso");
         if (!CuentaMovimiento.INGRESO.equals(tipo) && !CuentaMovimiento.EGRESO.equals(tipo)) {
             throw ErrorNegocio.validacion("tipo", "El tipo debe ser INGRESO o EGRESO");
@@ -339,7 +375,6 @@ public class CuentasServicio {
         BigDecimal monto = positivo(d.monto(), "monto");
         String motivo = largo(obligatorio(d.motivo(), "motivo", "El motivo es obligatorio"), 300, "motivo");
         String[] cat = categoria(ingreso, d.categoria());
-        CuentaDinero c = libro.bloquear(cuentaId, "cuentaId");
         if (c.esTarjeta()) {
             throw ErrorNegocio.regla("MOVIMIENTO_NO_PERMITIDO", "La cuenta de tarjeta " + c.getNombre()
                     + " no recibe movimientos manuales: se mueve con sus cobros y liquidaciones");
@@ -355,9 +390,10 @@ public class CuentasServicio {
 
     @Transactional
     public MovimientoVista anularMovimiento(UUID movimientoId, String motivo) {
-        String razon = largo(obligatorio(motivo, "motivo", "El motivo de anulación es obligatorio"), 300, "motivo");
         CuentaMovimiento m = movimientos.findById(movimientoId)
                 .orElseThrow(() -> ErrorNegocio.noEncontrado("Movimiento no encontrado"));
+        propia(m.getCuentaId(), "cuentaId");
+        String razon = largo(obligatorio(motivo, "motivo", "El motivo de anulación es obligatorio"), 300, "motivo");
         if (!ORIGEN_MANUAL.equals(m.getOrigen()) && !ORIGEN_AJUSTE.equals(m.getOrigen())) {
             throw ErrorNegocio.regla("MOVIMIENTO_NO_ANULABLE",
                     "Solo se anulan movimientos manuales y ajustes; los demás se anulan desde su operación");
@@ -384,11 +420,11 @@ public class CuentasServicio {
         CuentaDinero desde;
         CuentaDinero hacia;
         if (primero) {
-            desde = libro.operable(d.desdeId(), "desdeId");
-            hacia = libro.operable(d.haciaId(), "haciaId");
+            desde = operable(d.desdeId(), "desdeId");
+            hacia = operable(d.haciaId(), "haciaId");
         } else {
-            hacia = libro.operable(d.haciaId(), "haciaId");
-            desde = libro.operable(d.desdeId(), "desdeId");
+            hacia = operable(d.haciaId(), "haciaId");
+            desde = operable(d.desdeId(), "desdeId");
         }
         UUID traslado = UUID.randomUUID();
         String texto = motivo == null ? "Traslado de " + desde.getNombre() + " a " + hacia.getNombre() : motivo;
@@ -406,7 +442,7 @@ public class CuentasServicio {
             throw ErrorNegocio.regla("CAJA_NO_DISPONIBLE", "Retirar a la caja requiere el módulo de caja");
         }
         BigDecimal monto = positivo(d.monto(), "monto");
-        CuentaDinero cuenta = libro.operable(d.cuentaId(), "cuentaId");
+        CuentaDinero cuenta = operable(d.cuentaId(), "cuentaId");
         UUID sede = sedes.resolverParaEscribir(d.sedeId() != null ? d.sedeId() : cuenta.getSedeId());
         String motivo = texto(d.motivo()) == null ? "Retiro de " + cuenta.getNombre() : texto(d.motivo());
         CuentaMovimiento m = libro.mover(cuenta, false, Fechas.hoy(), monto, LibroCuentas.TRASLADO, "RETIRO_BANCO",
@@ -418,6 +454,7 @@ public class CuentasServicio {
 
     @Transactional
     public AjusteVista ajustar(UUID cuentaId, AjusteDatos d) {
+        propia(cuentaId, "cuentaId");
         String nota = largo(obligatorio(d.nota(), "nota", "La nota del ajuste es obligatoria"), 300, "nota");
         if (d.saldo() == null) {
             throw ErrorNegocio.validacion("saldo", "Indique el saldo del extracto");
@@ -440,7 +477,7 @@ public class CuentasServicio {
 
     @Transactional(readOnly = true)
     public ConsultaMovimientos movimientos(UUID cuentaId, LocalDate desde, LocalDate hasta) {
-        CuentaDinero c = cuentas.findById(cuentaId).orElseThrow(() -> ErrorNegocio.noEncontrado("Cuenta no encontrada"));
+        CuentaDinero c = visible(cuentaId);
         LocalDate d = desde == null ? Fechas.hoy().withDayOfMonth(1) : desde;
         LocalDate h = hasta == null ? Fechas.hoy() : hasta;
         if (h.isBefore(d)) {
@@ -517,6 +554,7 @@ public class CuentasServicio {
         Map<UUID, CuentaDinero> porId = cuentas.findAll().stream()
                 .collect(Collectors.toMap(CuentaDinero::getId, c -> c));
         return liquidaciones.buscar(texto(estado), cuentaId).stream()
+                .filter(l -> sedes.visible(porId.get(l.getCuentaId()).getSedeId()))
                 .filter(l -> !l.pendiente() || l.getBruto().signum() != 0)
                 .map(l -> vista(l, porId.get(l.getCuentaId()))).toList();
     }
@@ -536,7 +574,7 @@ public class CuentasServicio {
     public LiquidacionVista confirmar(UUID liquidacionId, ConfirmacionDatos d) {
         LiquidacionTarjeta l = liquidaciones.findById(liquidacionId)
                 .orElseThrow(() -> ErrorNegocio.noEncontrado("Liquidación no encontrada"));
-        CuentaDinero pos = libro.bloquear(l.getCuentaId(), "cuentaId");
+        CuentaDinero pos = propia(l.getCuentaId(), "cuentaId");
         l = liquidaciones.bloquear(liquidacionId).orElseThrow();
         if (!l.pendiente()) {
             throw ErrorNegocio.conflicto("La liquidación ya está confirmada");

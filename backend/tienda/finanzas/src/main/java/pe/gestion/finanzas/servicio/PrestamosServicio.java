@@ -263,6 +263,7 @@ public class PrestamosServicio implements FinanciamientoCompras {
         if (idem != null) {
             Optional<Prestamo> previo = prestamos.findByIdempotencia(idem);
             if (previo.isPresent()) {
+                SoporteFinanzas.exigirSede(sedes, previo.get().getSedeId());
                 return new ResultadoPrestamo(vista(previo.get()), true);
             }
         }
@@ -372,6 +373,13 @@ public class PrestamosServicio implements FinanciamientoCompras {
         return prestamos.bloquear(id).orElseThrow(() -> ErrorNegocio.noEncontrado("Préstamo no encontrado"));
     }
 
+    /** Préstamo bloqueado de una sede del usuario, antes de mirar su estado. */
+    private Prestamo propio(UUID id) {
+        Prestamo p = bloquear(id);
+        SoporteFinanzas.exigirSede(sedes, p.getSedeId());
+        return p;
+    }
+
     private static void exigirVigente(Prestamo p) {
         if (!p.vigente()) {
             throw ErrorNegocio.regla("PRESTAMO_NO_VIGENTE", "El préstamo " + p.getNumero() + " está "
@@ -463,11 +471,12 @@ public class PrestamosServicio implements FinanciamientoCompras {
             Optional<PrestamoPago> previo = pagos.findByIdempotencia(idem);
             if (previo.isPresent()) {
                 Prestamo p = prestamos.findById(previo.get().getPrestamoId()).orElseThrow();
+                SoporteFinanzas.exigirSede(sedes, p.getSedeId());
                 return new ResultadoPago(vista(previo.get()), vista(p), true);
             }
         }
+        Prestamo p = propio(prestamoId);
         LocalDate fecha = SoporteFinanzas.fecha(d.fecha(), "fecha");
-        Prestamo p = bloquear(prestamoId);
         exigirVigente(p);
         if (fecha.isBefore(p.getFechaDesembolso())) {
             throw ErrorNegocio.validacion("fecha", "La fecha del pago no puede ser anterior al desembolso");
@@ -659,9 +668,9 @@ public class PrestamosServicio implements FinanciamientoCompras {
 
     @Transactional
     public PagoVista anularPago(UUID pagoId, String motivo, UUID cajaId) {
-        String razon = largo(obligatorio(motivo, "motivo", "El motivo de anulación es obligatorio"), 300, "motivo");
         PrestamoPago encontrado = pagos.findById(pagoId).orElseThrow(() -> ErrorNegocio.noEncontrado("Pago no encontrado"));
-        Prestamo p = bloquear(encontrado.getPrestamoId());
+        Prestamo p = propio(encontrado.getPrestamoId());
+        String razon = largo(obligatorio(motivo, "motivo", "El motivo de anulación es obligatorio"), 300, "motivo");
         PrestamoPago pago = pagos.bloquear(pagoId).orElseThrow();
         if (!pago.vigente()) {
             throw ErrorNegocio.conflicto("El pago ya está anulado");
@@ -698,8 +707,8 @@ public class PrestamosServicio implements FinanciamientoCompras {
 
     @Transactional
     public PrestamoVista condonar(UUID prestamoId, CondonacionDatos d) {
+        Prestamo p = propio(prestamoId);
         String nota = largo(obligatorio(d.nota(), "nota", "La nota de la condonación es obligatoria"), 300, "nota");
-        Prestamo p = bloquear(prestamoId);
         exigirVigente(p);
         recalcular(p);
         if (d.cuotaId() == null) {
@@ -722,7 +731,7 @@ public class PrestamosServicio implements FinanciamientoCompras {
 
     @Transactional
     public PrestamoVista reprogramar(UUID prestamoId, ReprogramacionDatos d) {
-        Prestamo p = bloquear(prestamoId);
+        Prestamo p = propio(prestamoId);
         exigirVigente(p);
         if (p.interesMensual()) {
             throw ErrorNegocio.regla("REPROGRAMACION_NO_APLICA",
@@ -756,7 +765,7 @@ public class PrestamosServicio implements FinanciamientoCompras {
 
     @Transactional
     public PrestamoVista cambiarInteres(UUID prestamoId, InteresDatos d) {
-        Prestamo p = bloquear(prestamoId);
+        Prestamo p = propio(prestamoId);
         exigirVigente(p);
         if (!p.interesMensual()) {
             throw ErrorNegocio.regla("CAMBIO_INTERES_NO_APLICA",
@@ -781,8 +790,8 @@ public class PrestamosServicio implements FinanciamientoCompras {
 
     @Transactional
     public PrestamoVista anular(UUID prestamoId, String motivo, UUID cajaId) {
+        Prestamo p = propio(prestamoId);
         String razon = largo(obligatorio(motivo, "motivo", "El motivo de anulación es obligatorio"), 300, "motivo");
-        Prestamo p = bloquear(prestamoId);
         if (Prestamo.ANULADO.equals(p.getEstado())) {
             throw ErrorNegocio.conflicto("El préstamo ya está anulado");
         }
@@ -814,7 +823,7 @@ public class PrestamosServicio implements FinanciamientoCompras {
 
     @Transactional
     public PrestamoVista vincularCompra(UUID prestamoId, CompraDatos d) {
-        Prestamo p = bloquear(prestamoId);
+        Prestamo p = propio(prestamoId);
         if (!p.recibido()) {
             throw ErrorNegocio.regla("PRESTAMO_NO_RECIBIDO", "Solo los préstamos recibidos financian compras");
         }
@@ -826,7 +835,7 @@ public class PrestamosServicio implements FinanciamientoCompras {
         }
         BigDecimal monto = positivo(d.monto(), "monto");
         ComprasConsulta consulta = comprasConsulta();
-        ComprasConsulta.Compra compra = consulta.compra(d.compraId())
+        ComprasConsulta.Compra compra = consulta.compra(d.compraId()).filter(x -> sedes.visible(x.sedeId()))
                 .orElseThrow(() -> ErrorNegocio.validacion("compraId", "Compra no encontrada"));
         if (compra.anulada()) {
             throw ErrorNegocio.validacion("compraId", "La compra está anulada");
@@ -856,7 +865,7 @@ public class PrestamosServicio implements FinanciamientoCompras {
 
     @Transactional
     public PrestamoVista desvincularCompra(UUID prestamoId, UUID compraId) {
-        Prestamo p = bloquear(prestamoId);
+        Prestamo p = propio(prestamoId);
         Compra vinculo = compras.findById(new CompraClave(p.getId(), compraId))
                 .orElseThrow(() -> ErrorNegocio.noEncontrado("La compra no está vinculada al préstamo"));
         compras.delete(vinculo);
@@ -868,7 +877,8 @@ public class PrestamosServicio implements FinanciamientoCompras {
     @Transactional(readOnly = true)
     public List<Financiamiento> prestamosDe(UUID compraId) {
         return compras.findByCompraId(compraId).stream()
-                .map(c -> prestamos.findById(c.getPrestamoId()).filter(p -> !Prestamo.ANULADO.equals(p.getEstado()))
+                .map(c -> prestamos.findById(c.getPrestamoId())
+                        .filter(p -> sedes.visible(p.getSedeId())).filter(p -> !Prestamo.ANULADO.equals(p.getEstado()))
                         .map(p -> new Financiamiento(p.getId(), p.getNumero(), p.getContraparte(), c.getMonto()))
                         .orElse(null))
                 .filter(java.util.Objects::nonNull).toList();
@@ -880,7 +890,8 @@ public class PrestamosServicio implements FinanciamientoCompras {
 
     @Transactional
     public PrestamoVista consultar(UUID id) {
-        Prestamo p = prestamos.findById(id).orElseThrow(() -> ErrorNegocio.noEncontrado("Préstamo no encontrado"));
+        Prestamo p = prestamos.findById(id).filter(x -> sedes.visible(x.getSedeId()))
+                .orElseThrow(() -> ErrorNegocio.noEncontrado("Préstamo no encontrado"));
         if (p.interesMensual() && p.vigente()) {
             p = bloquear(id);
             recalcular(p);
@@ -894,6 +905,9 @@ public class PrestamosServicio implements FinanciamientoCompras {
         List<ResumenPrestamo> lista = new ArrayList<>();
         for (Prestamo p : prestamos.buscar(texto(direccion), texto(estado), t == null ? null
                 : "%" + t.toLowerCase() + "%")) {
+            if (!sedes.visible(p.getSedeId())) {
+                continue;
+            }
             if (p.interesMensual() && p.vigente()) {
                 recalcular(bloquear(p.getId()));
             }
@@ -908,6 +922,13 @@ public class PrestamosServicio implements FinanciamientoCompras {
                 lista.stream().map(ResumenPrestamo::totalPendiente).reduce(BigDecimal.ZERO, BigDecimal::add));
     }
 
+    /** Vencimientos de las sedes del usuario. */
+    @Transactional
+    public List<Vencimiento> vencimientosVisibles(Integer dias) {
+        return vencimientos(dias).stream().filter(v -> sedes.visible(v.sedeId())).toList();
+    }
+
+    /** Vencimientos de todas las sedes, para los avisos. */
     @Transactional
     public List<Vencimiento> vencimientos(Integer dias) {
         int d = dias == null ? 7 : Math.max(0, dias);
@@ -950,7 +971,7 @@ public class PrestamosServicio implements FinanciamientoCompras {
         List<InteresPrestamo> detalle = new ArrayList<>();
         for (Map.Entry<UUID, BigDecimal[]> e : porPrestamo.entrySet()) {
             Prestamo p = prestamos.findById(e.getKey()).orElseThrow();
-            if (Prestamo.ANULADO.equals(p.getEstado())) {
+            if (Prestamo.ANULADO.equals(p.getEstado()) || !sedes.visible(p.getSedeId())) {
                 continue;
             }
             BigDecimal[] v = e.getValue();
@@ -1001,6 +1022,8 @@ public class PrestamosServicio implements FinanciamientoCompras {
             if (!anulada) {
                 asignado = asignado.add(c.getMonto());
             }
+            // De una compra de otra sede solo se cuenta lo asignado, para que cuadre lo disponible del préstamo
+            x = x.filter(v -> sedes.visible(v.sedeId()));
             vinculadas.add(new CompraVista(c.getCompraId(), c.getMonto(), x.map(ComprasConsulta.Compra::fecha)
                     .orElse(null), x.map(ComprasConsulta.Compra::total).orElse(null),
                     x.map(ComprasConsulta.Compra::proveedor).orElse(null), anulada));
