@@ -42,7 +42,10 @@ La segunda petición encuentra el estado nuevo y responde el 409 de siempre.
 
 ### D3. Los saldos ya guardados no se tocan
 
-`backend/README.md` incluirá una consulta de solo lectura que lista las cuentas cuyo saldo no coincide con sus movimientos. Corregirlas queda en manos de cada tienda, con el ajuste al extracto que ya existe.
+`backend/README.md` incluirá cuatro consultas de solo lectura: cuentas cuyo saldo no coincide con sus movimientos, lo que se anuló o confirmó dos veces, tarjetas con dinero por liquidar fuera de sus grupos y préstamos cuya deuda no coincide con sus pagos.
+
+- Si sobra un movimiento, sirve el ajuste al extracto que ya existe, salvo en las cuentas de tarjeta. Esas y los préstamos se revisan a mano.
+- Si el saldo no sumó un cobro, el ajuste no sirve: compara el extracto con los movimientos, que están completos, y no encuentra diferencia. Se comprobó al programarlo. La guía trae la instrucción para igualar esa cuenta a sus movimientos, una vez revisada.
 
 Descartado: recalcular los saldos en una migración. Cambiaría dinero sin que la tienda lo revise.
 

@@ -23,6 +23,9 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.PersistenceContext;
+
 import pe.gestion.compartido.api.ListasValores;
 import pe.gestion.compartido.api.SedeConsulta;
 import pe.gestion.compartido.error.ErrorNegocio;
@@ -97,6 +100,9 @@ public class GastosFijosServicio {
     private final RepartoServicios reparto;
     private final ListasValores listas;
     private final SedeConsulta sedes;
+
+    @PersistenceContext
+    private EntityManager em;
 
     GastosFijosServicio(GastoRepositorio gastos, ObligacionRepositorio obligaciones, GastoPagoRepositorio pagos,
                         DineroFinanzas dinero, RepartoServicios reparto, ListasValores listas, SedeConsulta sedes) {
@@ -284,8 +290,12 @@ public class GastosFijosServicio {
         return r;
     }
 
+    /** Bloquea el gasto y lo vuelve a leer: quien llama pudo cargarlo antes de que otro lo cambiara. */
     private GastoFijo bloquear(UUID id) {
-        return gastos.bloquear(id).orElseThrow(() -> ErrorNegocio.noEncontrado("Gasto fijo no encontrado"));
+        GastoFijo g = gastos.bloquear(id)
+                .orElseThrow(() -> ErrorNegocio.noEncontrado("Gasto fijo no encontrado"));
+        em.refresh(g);
+        return g;
     }
 
     /** Gasto bloqueado que el usuario puede ver; uno de otra sede responde como inexistente. */
@@ -301,6 +311,7 @@ public class GastosFijosServicio {
     private GastoObligacion bloquearObligacion(UUID id) {
         GastoObligacion o = obligaciones.bloquear(id)
                 .orElseThrow(() -> ErrorNegocio.noEncontrado("Obligación no encontrada"));
+        em.refresh(o);
         SoporteFinanzas.exigirSede(sedes, gastos.findById(o.getGastoId()).orElseThrow().getSedeId());
         return o;
     }

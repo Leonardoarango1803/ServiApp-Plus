@@ -369,8 +369,12 @@ public class PrestamosServicio implements FinanciamientoCompras {
         return ((Number) valor).longValue();
     }
 
+    /** Bloquea el préstamo y lo vuelve a leer: quien llama pudo cargarlo antes de que otro lo cambiara. */
     private Prestamo bloquear(UUID id) {
-        return prestamos.bloquear(id).orElseThrow(() -> ErrorNegocio.noEncontrado("Préstamo no encontrado"));
+        Prestamo p = prestamos.bloquear(id)
+                .orElseThrow(() -> ErrorNegocio.noEncontrado("Préstamo no encontrado"));
+        em.refresh(p);
+        return p;
     }
 
     /** Préstamo bloqueado de una sede del usuario, antes de mirar su estado. */
@@ -672,6 +676,8 @@ public class PrestamosServicio implements FinanciamientoCompras {
         Prestamo p = propio(encontrado.getPrestamoId());
         String razon = largo(obligatorio(motivo, "motivo", "El motivo de anulación es obligatorio"), 300, "motivo");
         PrestamoPago pago = pagos.bloquear(pagoId).orElseThrow();
+        // Se leyó antes de bloquear el préstamo: otra persona pudo anularlo mientras tanto.
+        em.refresh(pago);
         if (!pago.vigente()) {
             throw ErrorNegocio.conflicto("El pago ya está anulado");
         }

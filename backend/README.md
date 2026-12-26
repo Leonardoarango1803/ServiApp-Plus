@@ -628,6 +628,66 @@ Lista nueva: `ENTIDAD_FINANCIERA` (BCP, BBVA, Interbank, Scotiabank, Banco de la
 
 **Liquidación de tarjeta.** Lo cobrado con un medio asociado a una cuenta `TARJETA` queda por liquidar, agrupado por fecha de venta. `GET /liquidaciones` propone el abono neto (bruto menos la comisión) y su fecha esperada, y marca los vencidos. `POST /liquidaciones/{id}/confirmacion` registra lo recibido: el POS baja en el bruto, la cuenta de abono sube en lo recibido y la diferencia queda como comisión (GASTO_FINANCIERO).
 
+**Operaciones a la vez.** Quien mueve dinero de una cuenta, confirma un abono o cambia un préstamo espera a la operación anterior y vuelve a leer los datos antes de cambiarlos. El saldo suma todos los cobros aunque lleguen juntos. Confirmar un abono, anular un movimiento manual o anular un pago de préstamo se aplica una sola vez; la segunda petición recibe un 409.
+
+Antes de `cuadrar-finanzas-simultaneas` no era así y alguna cuenta pudo quedar descuadrada. Estas consultas solo leen y se ejecutan en la base de cada empresa. La primera lista las cuentas cuyo saldo no coincide con sus movimientos:
+
+```sql
+SELECT c.id, c.nombre, c.saldo + c.por_liquidar AS guardado,
+       coalesce(sum(CASE m.tipo WHEN 'INGRESO' THEN m.monto ELSE -m.monto END), 0) AS segun_movimientos
+  FROM cuenta_dinero c LEFT JOIN cuenta_movimiento m ON m.cuenta_id = c.id
+ GROUP BY c.id
+HAVING c.saldo + c.por_liquidar
+       <> coalesce(sum(CASE m.tipo WHEN 'INGRESO' THEN m.monto ELSE -m.monto END), 0);
+```
+
+El ajuste al extracto **no** corrige estas cuentas: compara el extracto con los movimientos, que están completos, y no encuentra diferencia. Una vez revisada la cuenta, quien administra la base iguala el saldo a sus movimientos:
+
+```sql
+BEGIN;
+SELECT saldo, por_liquidar FROM cuenta_dinero WHERE id = '<cuenta>' FOR UPDATE;
+UPDATE cuenta_dinero c
+   SET saldo = CASE WHEN c.tipo = 'TARJETA' THEN c.saldo ELSE t.total END,
+       por_liquidar = CASE WHEN c.tipo = 'TARJETA' THEN t.total ELSE c.por_liquidar END
+  FROM (SELECT coalesce(sum(CASE tipo WHEN 'INGRESO' THEN monto ELSE -monto END), 0) AS total
+          FROM cuenta_movimiento WHERE cuenta_id = '<cuenta>') t
+ WHERE c.id = '<cuenta>';
+COMMIT;
+```
+
+La segunda lista lo que se anuló o confirmó dos veces, si el dinero pasó por una cuenta. En las cuentas de tipo `BANCO`, `BILLETERA` y `OTRA` el ajuste al extracto quita lo que sobra. Una cuenta `TARJETA` no admite ajuste: si un abono se confirmó dos veces, le queda menos por liquidar de lo que debe y su comisión cuenta dos veces como gasto. Hay que revisarla a mano.
+
+```sql
+SELECT c.nombre, 'anulado dos veces' AS caso, m.revierte_id AS id
+  FROM cuenta_movimiento m JOIN cuenta_dinero c ON c.id = m.cuenta_id
+ WHERE m.revierte_id IS NOT NULL GROUP BY c.nombre, m.revierte_id HAVING count(*) > 1
+UNION ALL
+SELECT c.nombre, 'abono confirmado dos veces', m.liquidacion_id
+  FROM cuenta_movimiento m JOIN cuenta_dinero c ON c.id = m.cuenta_id
+ WHERE m.origen = 'LIQUIDACION_TARJETA' AND m.tipo = 'INGRESO'
+ GROUP BY c.nombre, m.liquidacion_id HAVING count(*) > 1;
+```
+
+La tercera lista las cuentas de tarjeta con dinero por liquidar que no está en ningún grupo pendiente. Pasaba si una venta entraba mientras se confirmaba el abono de ese día, o si el abono se confirmó dos veces:
+
+```sql
+SELECT c.id, c.nombre, c.por_liquidar, coalesce(sum(l.bruto), 0) AS en_grupos
+  FROM cuenta_dinero c
+  LEFT JOIN liquidacion_tarjeta l ON l.cuenta_id = c.id AND l.estado = 'PENDIENTE'
+ WHERE c.tipo = 'TARJETA'
+ GROUP BY c.id HAVING c.por_liquidar <> coalesce(sum(l.bruto), 0);
+```
+
+La cuarta lista los préstamos cuya deuda no coincide con sus pagos, como pasaba al anular dos veces el mismo pago. Ajustar la cuenta no corrige la deuda ni las cuotas: también hay que revisarlos a mano.
+
+```sql
+SELECT p.numero, p.contraparte, p.capital_pendiente,
+       p.capital - coalesce(sum(x.capital), 0) AS segun_pagos
+  FROM prestamo p
+  LEFT JOIN prestamo_pago x ON x.prestamo_id = p.id AND x.estado = 'VIGENTE'
+ GROUP BY p.id HAVING p.capital_pendiente <> p.capital - coalesce(sum(x.capital), 0);
+```
+
 **Préstamos** (`/api/v1/prestamos`, registro y pagos aceptan `Idempotency-Key`):
 
 | Modalidad | Ejemplo |

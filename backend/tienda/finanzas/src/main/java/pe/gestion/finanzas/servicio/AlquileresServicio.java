@@ -324,8 +324,12 @@ public class AlquileresServicio {
         return ((Number) valor).longValue();
     }
 
+    /** Bloquea el contrato y lo vuelve a leer: quien llama pudo cargarlo antes de que otro lo cambiara. */
     private AlquilerContrato bloquear(UUID id) {
-        return contratos.bloquear(id).orElseThrow(() -> ErrorNegocio.noEncontrado("Contrato de alquiler no encontrado"));
+        AlquilerContrato c = contratos.bloquear(id)
+                .orElseThrow(() -> ErrorNegocio.noEncontrado("Contrato de alquiler no encontrado"));
+        em.refresh(c);
+        return c;
     }
 
     /** Contrato bloqueado de una sede del usuario, antes de mirar su estado. */

@@ -8,5 +8,5 @@ La anulación de un pago MUST aplicarse una sola vez, aunque dos personas la pid
 - **THEN** se deben 5000.00, la cuenta recupera 2000.00 una sola vez y la segunda petición responde 409
 
 #### Scenario: Consulta durante un pago
-- **WHEN** se consulta un préstamo de 5000.00 mientras se registra un pago de 2000.00 de capital
+- **WHEN** se consulta un préstamo de interés mensual de 5000.00 mientras se registra un pago de 2000.00 de capital
 - **THEN** la consulta espera al pago y muestra 3000.00 pendientes

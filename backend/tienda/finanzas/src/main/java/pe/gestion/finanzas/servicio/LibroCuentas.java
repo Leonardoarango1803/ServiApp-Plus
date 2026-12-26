@@ -6,6 +6,9 @@ import java.util.UUID;
 
 import org.springframework.stereotype.Component;
 
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.PersistenceContext;
+
 import pe.gestion.compartido.error.ErrorNegocio;
 import pe.gestion.compartido.seguridad.UsuarioActual;
 import pe.gestion.compartido.tiempo.Fechas;
@@ -39,17 +42,24 @@ class LibroCuentas {
     private final MovimientoRepositorio movimientos;
     private final LiquidacionRepositorio liquidaciones;
 
+    @PersistenceContext
+    private EntityManager em;
+
     LibroCuentas(CuentaRepositorio cuentas, MovimientoRepositorio movimientos, LiquidacionRepositorio liquidaciones) {
         this.cuentas = cuentas;
         this.movimientos = movimientos;
         this.liquidaciones = liquidaciones;
     }
 
+    /** Bloquea la cuenta y la vuelve a leer: quien llama pudo cargar su saldo antes de que otro lo cambiara. */
     CuentaDinero bloquear(UUID id, String campo) {
         if (id == null) {
             throw ErrorNegocio.validacion(campo, "Indique la cuenta");
         }
-        return cuentas.bloquear(id).orElseThrow(() -> ErrorNegocio.validacion(campo, "Cuenta no encontrada"));
+        CuentaDinero c = cuentas.bloquear(id)
+                .orElseThrow(() -> ErrorNegocio.validacion(campo, "Cuenta no encontrada"));
+        em.refresh(c);
+        return c;
     }
 
     /** Cuenta activa que acepta movimientos de dinero directos (no TARJETA), bloqueada. */
