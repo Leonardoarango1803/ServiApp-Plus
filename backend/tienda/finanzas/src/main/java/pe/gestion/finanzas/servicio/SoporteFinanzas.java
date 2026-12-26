@@ -5,8 +5,11 @@ import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.util.UUID;
 
+import jakarta.persistence.EntityManager;
+
 import pe.gestion.compartido.api.SedeConsulta;
 import pe.gestion.compartido.error.ErrorNegocio;
+import pe.gestion.compartido.persistencia.BloqueoTransaccional;
 import pe.gestion.compartido.seguridad.UsuarioActual;
 import pe.gestion.compartido.tiempo.Fechas;
 
@@ -101,6 +104,14 @@ final class SoporteFinanzas {
                     "Solo quien tiene acceso a todas las sedes configura lo que es de toda la empresa");
         }
         exigirSede(sedes, sede);
+    }
+
+    /**
+     * Turno de la empresa para gastos fijos y alquileres, hasta el fin de la transacción. Se pide antes de leer nada:
+     * un recibo se reparte entre contratos y cobrar un contrato cambia lo repartido, así que las operaciones se cruzan.
+     */
+    static void tomarTurno(EntityManager em) {
+        BloqueoTransaccional.tomar(em, "FINANZAS:GASTOS_Y_ALQUILERES");
     }
 
     static String clave(String clave) {

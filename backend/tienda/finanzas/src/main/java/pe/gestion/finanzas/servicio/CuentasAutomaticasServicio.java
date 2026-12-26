@@ -79,6 +79,11 @@ class CuentasAutomaticasServicio implements MovimientosCuentas {
                 .filter(id -> cuentas.findById(id).map(CuentaDinero::isActivo).orElse(false));
     }
 
+    /** Igual que {@link #cuentaDe}, con la cuenta bloqueada: si la desactivaron durante la espera, no hay cuenta. */
+    private Optional<CuentaDinero> cuentaBloqueada(String medio, UUID sede) {
+        return cuentaDe(medio, sede).map(id -> libro.bloquear(id, "cuentaId")).filter(CuentaDinero::isActivo);
+    }
+
     private static String naturalezaDe(String origen) {
         return "VENTA".equals(origen) ? LibroCuentas.VENTA : LibroCuentas.COBRO;
     }
@@ -93,11 +98,8 @@ class CuentasAutomaticasServicio implements MovimientosCuentas {
             if (p.monto() == null || p.monto().signum() <= 0) {
                 continue;
             }
-            cuentaDe(p.medioPago(), sedeId).ifPresent(id -> {
-                CuentaDinero c = libro.bloquear(id, "cuentaId");
-                libro.automatico(c, true, fecha, p.monto(), naturalezaDe(origen), origen, referenciaId,
-                        p.medioPago(), nombreMedio(p.medioPago()));
-            });
+            cuentaBloqueada(p.medioPago(), sedeId).ifPresent(c -> libro.automatico(c, true, fecha, p.monto(),
+                    naturalezaDe(origen), origen, referenciaId, p.medioPago(), nombreMedio(p.medioPago())));
         }
     }
 
@@ -137,9 +139,15 @@ class CuentasAutomaticasServicio implements MovimientosCuentas {
         medios.addAll(previos.keySet());
         for (String medio : medios) {
             UUID destino = cuentaDe(medio, sedeId).orElse(null);
-            BigDecimal nuevo = destino == null ? BigDecimal.ZERO
-                    : SoporteFinanzas.cero(montos.getOrDefault(medio, BigDecimal.ZERO));
             Aporte previo = previos.get(medio);
+            BigDecimal declarado = SoporteFinanzas.cero(montos.getOrDefault(medio, BigDecimal.ZERO));
+            if (destino != null && !sinCambios(previo, destino, declarado)) {
+                if (previo != null && !destino.equals(previo.getCuentaId())) {
+                    libro.bloquear(previo.getCuentaId(), "cuentaId");
+                }
+                destino = cuentaBloqueada(medio, sedeId).map(CuentaDinero::getId).orElse(null);
+            }
+            BigDecimal nuevo = destino == null ? BigDecimal.ZERO : declarado;
             BigDecimal aportado = BigDecimal.ZERO;
             if (previo != null) {
                 aportado = previo.getMonto();
@@ -164,6 +172,12 @@ class CuentasAutomaticasServicio implements MovimientosCuentas {
                 aportes.save(new Aporte(reporteId, medio, destino, nuevo));
             }
         }
+    }
+
+    /** El medio ya aportó ese monto a esa cuenta (o no hay nada que aportar): no hace falta bloquearla. */
+    private static boolean sinCambios(Aporte previo, UUID destino, BigDecimal monto) {
+        return previo == null ? monto.signum() == 0
+                : destino.equals(previo.getCuentaId()) && monto.compareTo(previo.getMonto()) == 0;
     }
 
     private void mover(UUID cuenta, BigDecimal neto, LocalDate fecha, UUID reporteId, String medio) {

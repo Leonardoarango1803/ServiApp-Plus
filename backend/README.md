@@ -430,6 +430,8 @@ Cuando dos personas tocan a la vez el mismo cliente, cargo, caja o reporte del d
 
 **Orden de bloqueos.** Ventas, devoluciones, anulaciones, cobros, consumos y cierres de caja bloquean lo que usan en este orden: cargo del personal, promociones con cupo, cliente, correlativo de la sede, sesión de caja, fondo de guardado, reporte del día, cuentas de dinero y productos. Una operación nueva debe seguirlo; con otro orden, dos operaciones pueden esperarse entre sí y PostgreSQL cancela una. Clientes, cargos, sesiones de caja y reportes del día se leen por primera vez ya bloqueados o se recargan después de bloquearlos.
 
+Las operaciones de gastos fijos y alquileres piden su turno antes que la caja, el fondo y las cuentas de dinero.
+
 Todavía no lo siguen los depósitos y retiros entre la caja y una cuenta de dinero, el pago de varios periodos de planilla, los pedidos web con cupo o cupón y las cuentas de una misma venta entre sí.
 
 ## Caja y fondo de guardado (módulo `CAJA`)
@@ -621,7 +623,7 @@ Lista nueva: `ENTIDAD_FINANCIERA` (BCP, BBVA, Interbank, Scotiabank, Banco de la
 
 - Tipos `BANCO`, `BILLETERA`, `TARJETA` y `OTRA`, todas en soles, con saldo inicial a una fecha. Una cuenta `TARJETA` indica su comisión (%), sus días de abono y la cuenta `BANCO` donde abona. Solo se desactiva con saldo y monto por liquidar en cero (`CUENTA_CON_SALDO`).
 - `PUT /medios` asocia un medio de pago (Yape, Plin, Transferencia, Tarjeta…) a una cuenta para la empresa o para una sede; la de la sede manda. Efectivo, a cuenta y planilla no se asocian. `GET /medios/sin-cuenta?sedeId=` lista los que faltan.
-- Con el módulo activo, cada pago de una venta o de un cobro con un medio asociado entra a su cuenta, y la anulación lo revierte en la misma cuenta. Si la venta tuvo devoluciones reembolsadas en efectivo, cada cuenta revierte solo lo que queda de su medio, con el mismo reparto que la caja (primero el efectivo, luego los demás medios en el orden de los pagos). El ingreso original queda marcado como revertido aunque la reversión sea menor. Las anulaciones anteriores a este comportamiento no se corrigen solas: se ajustan con el ajuste al saldo del extracto. El reporte diario aporta su monto por medio y, al corregirse o recibir un cierre de caja, solo la diferencia.
+- Con el módulo activo, cada pago de una venta o de un cobro con un medio asociado entra a su cuenta, y la anulación lo revierte en la misma cuenta. Si la cuenta se desactiva justo entonces, la venta se registra como si el medio no tuviera cuenta. Si la venta tuvo devoluciones reembolsadas en efectivo, cada cuenta revierte solo lo que queda de su medio, con el mismo reparto que la caja (primero el efectivo, luego los demás medios en el orden de los pagos). El ingreso original queda marcado como revertido aunque la reversión sea menor. Las anulaciones anteriores a este comportamiento no se corrigen solas: se ajustan con el ajuste al saldo del extracto. El reporte diario aporta su monto por medio y, al corregirse o recibir un cierre de caja, solo la diferencia.
 - Un egreso de caja o una salida del fondo con la categoría `DEPOSITO_BANCO` pide `cuentaId` y sube esa cuenta. `POST /retiros` lleva dinero de una cuenta a la sesión abierta como ingreso `RETIRO_BANCO`.
 - `POST /{id}/movimientos` registra ingresos y egresos manuales con una categoría de caja, `POST /traslados` mueve dinero entre cuentas y `POST /{id}/ajustes` cuadra el saldo con el extracto a una fecha (nota obligatoria). Ningún egreso supera el saldo (`SALDO_CUENTA_INSUFICIENTE`).
 - `GET /{id}/movimientos?desde&hasta` devuelve saldo inicial, saldo acumulado por movimiento y resumen por naturaleza. `GET /posicion?sedeId=` suma el efectivo esperado de las cajas abiertas, el fondo, las cuentas y lo que falta liquidar de las tarjetas.
@@ -740,6 +742,49 @@ Naturaleza nueva de caja: `OTRO_INGRESO`, solo de ingreso, que no es venta. En e
 
   En la caja se registra primero lo que entra. Si el resto no alcanza, se rechaza con `EFECTIVO_INSUFICIENTE`. La deuda que la garantía no cubre sigue pendiente.
 - `POST /{id}/anulacion` anula un contrato sin cobros ni garantía (`CONTRATO_CON_MOVIMIENTOS`). `GET /?direccion&estado&contraparte` lista los contratos con su deuda, lo vencido y el próximo vencimiento. `GET /{id}` muestra cuotas, cobros, garantía, servicios, rentas e historial. `GET /vencimientos?dias=7` incluye cobrados y pagados. `GET /{id}/neto?desde&hasta` compara la renta y los cargos del local con los de sus subarriendos, mes a mes.
+
+**Gastos fijos y alquileres a la vez.** Todas sus operaciones, también las consultas, pasan de una en una dentro de cada empresa: se cruzan entre sí, porque un recibo se reparte entre contratos y cobrar un contrato cambia lo repartido. La segunda espera y parte de lo que dejó la primera. Una operación nueva debe pedir el turno (`SoporteFinanzas.tomarTurno`) antes de leer nada; `GastosYAlquileresSimultaneosTest` lo revisa.
+
+Antes de `no-perder-pagos-de-gastos-y-alquileres` un pago podía perderse. Estas consultas solo leen y se ejecutan en la base de cada empresa. La primera lista las obligaciones cuyo pagado no coincide con sus pagos vigentes:
+
+```sql
+SELECT g.nombre, o.periodo_inicio, o.pagado, coalesce(sum(p.monto), 0) AS segun_pagos
+  FROM gasto_obligacion o
+  JOIN gasto_fijo g ON g.id = o.gasto_id
+  LEFT JOIN gasto_pago p ON p.obligacion_id = o.id AND p.estado = 'VIGENTE'
+ GROUP BY g.nombre, o.id HAVING o.pagado <> coalesce(sum(p.monto), 0);
+```
+
+La segunda lista las cuotas y los cargos de alquiler cuyo pagado no coincide con lo que aplicaron sus cobros vigentes:
+
+```sql
+WITH aplicado AS (
+  SELECT a.cuota_id, a.cargo_id, a.concepto, a.monto
+    FROM alquiler_aplicacion a JOIN alquiler_pago p ON p.id = a.pago_id AND p.estado = 'VIGENTE'
+), partes AS (
+  SELECT q.contrato_id, q.mes, 'RENTA' AS parte, q.pagado_renta AS pagado,
+         (SELECT coalesce(sum(monto), 0) FROM aplicado WHERE cuota_id = q.id AND concepto = 'RENTA') AS segun_cobros
+    FROM alquiler_cuota q
+  UNION ALL
+  SELECT q.contrato_id, q.mes, 'MORA', q.pagado_mora,
+         (SELECT coalesce(sum(monto), 0) FROM aplicado WHERE cuota_id = q.id AND concepto = 'MORA')
+    FROM alquiler_cuota q
+  UNION ALL
+  SELECT x.contrato_id, q.mes, x.concepto, x.pagado,
+         (SELECT coalesce(sum(monto), 0) FROM aplicado WHERE cargo_id = x.id)
+    FROM alquiler_cargo x JOIN alquiler_cuota q ON q.id = x.cuota_id
+)
+SELECT c.numero, c.contraparte, t.mes, t.parte, t.pagado, t.segun_cobros
+  FROM partes t JOIN alquiler_contrato c ON c.id = t.contrato_id
+ WHERE t.pagado <> t.segun_cobros ORDER BY c.numero, t.mes;
+```
+
+Lo que aparezca se revisa a mano, en este orden:
+
+1. **No anule el pago que falta**, porque el pagado quedaría en negativo. Si después se cobró o pagó otra vez, anule solo el repetido. Uno hecho con la garantía al finalizar el contrato no se puede anular.
+2. Quien administra la base iguala el pagado a la última columna de la consulta, con un respaldo previo.
+
+Las consultas no encuentran un recibo que se corrigió mientras se cobraba su parte: ahí el cargo quedó con el monto anterior, sin que se perdiera ningún pago.
 
 ## Notificaciones y tributos (módulo `NOTIFICACIONES`)
 

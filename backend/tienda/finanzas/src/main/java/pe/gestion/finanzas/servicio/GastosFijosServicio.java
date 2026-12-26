@@ -175,6 +175,7 @@ public class GastosFijosServicio {
 
     @Transactional
     public GastoVista registrar(GastoDatos d) {
+        SoporteFinanzas.tomarTurno(em);
         SoporteFinanzas.exigirSedeOTodas(sedes, d.sedeId());
         GastoFijo g = new GastoFijo();
         aplicar(g, d);
@@ -190,6 +191,7 @@ public class GastosFijosServicio {
 
     @Transactional
     public GastoVista editar(UUID id, GastoDatos d) {
+        SoporteFinanzas.tomarTurno(em);
         GastoFijo g = bloquear(id);
         SoporteFinanzas.exigirSedeOTodas(sedes, g.getSedeId());
         SoporteFinanzas.exigirSedeOTodas(sedes, d.sedeId());
@@ -232,6 +234,7 @@ public class GastosFijosServicio {
 
     @Transactional
     public GastoVista activar(UUID id, boolean activo) {
+        SoporteFinanzas.tomarTurno(em);
         GastoFijo g = bloquear(id);
         SoporteFinanzas.exigirSedeOTodas(sedes, g.getSedeId());
         if (activo && !g.isActivo()) {
@@ -322,6 +325,7 @@ public class GastosFijosServicio {
 
     @Transactional
     public ObligacionVista registrarRecibo(UUID obligacionId, ReciboDatos d) {
+        SoporteFinanzas.tomarTurno(em);
         GastoObligacion o = bloquearObligacion(obligacionId);
         GastoFijo g = gastos.findById(o.getGastoId()).orElseThrow();
         if (o.isOmitida()) {
@@ -347,6 +351,7 @@ public class GastosFijosServicio {
 
     @Transactional
     public ObligacionVista omitir(UUID obligacionId, String motivo) {
+        SoporteFinanzas.tomarTurno(em);
         GastoObligacion o = bloquearObligacion(obligacionId);
         if (o.getPagado().signum() > 0) {
             throw ErrorNegocio.conflicto("La obligación tiene pagos; no se puede omitir").con("pagado", o.getPagado());
@@ -361,6 +366,7 @@ public class GastosFijosServicio {
 
     @Transactional
     public ObligacionVista reabrir(UUID obligacionId) {
+        SoporteFinanzas.tomarTurno(em);
         GastoObligacion o = bloquearObligacion(obligacionId);
         if (!o.isOmitida()) {
             throw ErrorNegocio.conflicto("La obligación no está omitida");
@@ -374,6 +380,7 @@ public class GastosFijosServicio {
 
     @Transactional
     public ResultadoPago pagar(UUID obligacionId, PagoDatos d, String clave) {
+        SoporteFinanzas.tomarTurno(em);
         String idem = SoporteFinanzas.clave(clave);
         if (idem != null) {
             Optional<GastoPago> previo = pagos.findByIdempotencia(idem);
@@ -436,6 +443,7 @@ public class GastosFijosServicio {
 
     @Transactional
     public PagoVista anularPago(UUID pagoId, String motivo, UUID cajaId) {
+        SoporteFinanzas.tomarTurno(em);
         GastoPago p = pagos.bloquear(pagoId).orElseThrow(() -> ErrorNegocio.noEncontrado("Pago no encontrado"));
         GastoObligacion o = bloquearObligacion(p.getObligacionId());
         SoporteFinanzas.exigirSede(sedes, p.getSedeId());
@@ -457,6 +465,7 @@ public class GastosFijosServicio {
 
     @Transactional
     public List<GastoVista> listar(UUID sedeId) {
+        SoporteFinanzas.tomarTurno(em);
         java.util.function.Predicate<UUID> enSedes = enSedes(sedeId);
         List<GastoVista> r = new ArrayList<>();
         for (GastoFijo g : gastos.findAllByOrderByNombreAsc()) {
@@ -469,12 +478,14 @@ public class GastosFijosServicio {
 
     @Transactional
     public GastoVista consultar(UUID id) {
+        SoporteFinanzas.tomarTurno(em);
         GastoFijo g = visible(id);
         return vista(g, generar(g));
     }
 
     @Transactional
     public List<ObligacionVista> obligacionesDe(UUID gastoId) {
+        SoporteFinanzas.tomarTurno(em);
         GastoFijo g = visible(gastoId);
         return generar(g).stream().map(o -> vista(o, g)).toList();
     }
@@ -482,6 +493,7 @@ public class GastosFijosServicio {
     /** Vencimientos de las sedes que el usuario consulta (y los de toda la empresa). */
     @Transactional
     public List<Vencimiento> vencimientos(Integer dias, UUID sedeId) {
+        SoporteFinanzas.tomarTurno(em);
         java.util.function.Predicate<UUID> enSedes = enSedes(sedeId);
         return vencimientos(dias).stream().filter(v -> enSedes.test(v.sedeId())).toList();
     }
@@ -495,6 +507,7 @@ public class GastosFijosServicio {
     /** Vencimientos de todas las sedes, para los avisos. */
     @Transactional
     public List<Vencimiento> vencimientos(Integer dias) {
+        SoporteFinanzas.tomarTurno(em);
         int n = dias == null ? 7 : dias;
         if (n < 0 || n > 366) {
             throw ErrorNegocio.validacion("dias", "Indique de 0 a 366 días");
@@ -519,6 +532,7 @@ public class GastosFijosServicio {
 
     @Transactional
     public Resumen resumen(YearMonth desde, YearMonth hasta, UUID sedeId) {
+        SoporteFinanzas.tomarTurno(em);
         if (desde == null || hasta == null || hasta.isBefore(desde)) {
             throw ErrorNegocio.validacion("hasta", "Indique un rango de meses válido (desde y hasta)");
         }

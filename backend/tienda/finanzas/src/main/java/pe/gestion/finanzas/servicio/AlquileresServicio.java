@@ -223,6 +223,7 @@ public class AlquileresServicio {
 
     @Transactional
     public ResultadoContrato registrar(ContratoDatos d, String clave) {
+        SoporteFinanzas.tomarTurno(em);
         String idem = SoporteFinanzas.clave(clave);
         if (idem != null) {
             Optional<AlquilerContrato> previo = contratos.findByIdempotencia(idem);
@@ -370,6 +371,7 @@ public class AlquileresServicio {
 
     @Transactional
     public ContratoVista cambiarServicios(UUID id, ServiciosDatos d) {
+        SoporteFinanzas.tomarTurno(em);
         AlquilerContrato c = propio(id);
         exigirVigente(c);
         aplicarServicios(c, d.servicios() == null ? List.of() : d.servicios());
@@ -448,6 +450,7 @@ public class AlquileresServicio {
 
     @Transactional
     public ContratoVista ajustarRenta(UUID id, RentaDatos d) {
+        SoporteFinanzas.tomarTurno(em);
         AlquilerContrato c = propio(id);
         exigirVigente(c);
         if (d.desde() == null) {
@@ -486,6 +489,7 @@ public class AlquileresServicio {
 
     @Transactional
     public ContratoVista agregarCargo(UUID cuotaId, CargoDatos d) {
+        SoporteFinanzas.tomarTurno(em);
         AlquilerCuota q = cuotasRepo.findById(cuotaId).orElseThrow(() -> ErrorNegocio.noEncontrado("Cuota no encontrada"));
         AlquilerContrato c = propio(q.getContratoId());
         if (c.anulado()) {
@@ -511,6 +515,7 @@ public class AlquileresServicio {
 
     @Transactional
     public ContratoVista quitarCargo(UUID cargoId) {
+        SoporteFinanzas.tomarTurno(em);
         AlquilerCargo x = cargos.findById(cargoId).orElseThrow(() -> ErrorNegocio.noEncontrado("Cargo no encontrado"));
         AlquilerContrato c = propio(x.getContratoId());
         if (x.getPagado().signum() > 0) {
@@ -523,6 +528,7 @@ public class AlquileresServicio {
 
     @Transactional
     public ContratoVista condonar(UUID contratoId, CondonacionDatos d) {
+        SoporteFinanzas.tomarTurno(em);
         AlquilerContrato c = propio(contratoId);
         String nota = largo(obligatorio(d.nota(), "nota", "Indique por qué se condona la mora"), 300, "nota");
         List<Estado> lista = refrescar(c, Fechas.hoy());
@@ -582,6 +588,7 @@ public class AlquileresServicio {
 
     @Transactional
     public ContratoVista registrarGarantia(UUID contratoId, GarantiaDatos d) {
+        SoporteFinanzas.tomarTurno(em);
         AlquilerContrato c = propio(contratoId);
         exigirVigente(c);
         if (c.garantiaVigente() || AlquilerContrato.LIQUIDADA.equals(c.getGarantiaEstado())) {
@@ -702,6 +709,7 @@ public class AlquileresServicio {
 
     @Transactional
     public ResultadoPago pagar(UUID contratoId, PagoDatos d, String clave) {
+        SoporteFinanzas.tomarTurno(em);
         String idem = SoporteFinanzas.clave(clave);
         if (idem != null) {
             Optional<AlquilerPago> previo = pagos.findByIdempotencia(idem);
@@ -759,6 +767,7 @@ public class AlquileresServicio {
 
     @Transactional
     public PagoVista anularPago(UUID pagoId, String motivo, UUID cajaId) {
+        SoporteFinanzas.tomarTurno(em);
         AlquilerPago p = pagos.bloquear(pagoId).orElseThrow(() -> ErrorNegocio.noEncontrado("Cobro o pago no encontrado"));
         AlquilerContrato c = propio(p.getContratoId());
         SoporteFinanzas.exigirSede(sedes, p.getSedeId());
@@ -799,6 +808,7 @@ public class AlquileresServicio {
 
     @Transactional
     public ContratoVista finalizar(UUID contratoId, FinalizacionDatos d) {
+        SoporteFinanzas.tomarTurno(em);
         AlquilerContrato c = propio(contratoId);
         exigirVigente(c);
         if (d.fin() == null) {
@@ -895,6 +905,7 @@ public class AlquileresServicio {
 
     @Transactional
     public ContratoVista anular(UUID contratoId, String motivo) {
+        SoporteFinanzas.tomarTurno(em);
         AlquilerContrato c = propio(contratoId);
         if (c.anulado()) {
             throw ErrorNegocio.conflicto("El contrato ya está anulado");
@@ -930,12 +941,14 @@ public class AlquileresServicio {
 
     @Transactional
     public ContratoVista consultar(UUID id) {
+        SoporteFinanzas.tomarTurno(em);
         AlquilerContrato c = visible(id);
         return vista(c, refrescar(c, Fechas.hoy()));
     }
 
     @Transactional
     public ListaContratos listar(String direccion, String estado, String contraparte, UUID sedeId) {
+        SoporteFinanzas.tomarTurno(em);
         java.util.function.Predicate<UUID> enSedes = enSedes(sedeId);
         String texto = texto(contraparte) == null ? null : "%" + contraparte.trim().toLowerCase() + "%";
         List<ResumenContrato> r = new ArrayList<>();
@@ -956,6 +969,7 @@ public class AlquileresServicio {
     /** Cuotas por vencer de los contratos de las sedes que el usuario consulta. */
     @Transactional
     public List<Vencimiento> vencimientos(Integer dias, UUID sedeId) {
+        SoporteFinanzas.tomarTurno(em);
         java.util.function.Predicate<UUID> enSedes = enSedes(sedeId);
         java.util.Set<UUID> contratosVisibles = new java.util.HashSet<>();
         contratos.findAll().forEach(c -> {
@@ -973,6 +987,7 @@ public class AlquileresServicio {
     /** Cuotas por vencer de todas las sedes, para los avisos. */
     @Transactional
     public List<Vencimiento> vencimientos(Integer dias) {
+        SoporteFinanzas.tomarTurno(em);
         int n = dias == null ? 7 : dias;
         if (n < 0 || n > 366) {
             throw ErrorNegocio.validacion("dias", "Indique de 0 a 366 días");
@@ -998,6 +1013,7 @@ public class AlquileresServicio {
 
     @Transactional
     public Neto neto(UUID contratoId, YearMonth desde, YearMonth hasta) {
+        SoporteFinanzas.tomarTurno(em);
         if (desde == null || hasta == null || hasta.isBefore(desde)) {
             throw ErrorNegocio.validacion("hasta", "Indique un rango de meses válido (desde y hasta)");
         }

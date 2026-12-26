@@ -33,7 +33,7 @@ Descartado: corregir solo los casos encontrados. Cada método nuevo podría trae
 
 ### D2. Revisar la cuenta después de esperar
 
-Al registrar una entrada automática, se bloquea la cuenta y se vuelve a mirar si está activa. Si no lo está, el medio se trata como uno sin cuenta. Vale para ventas, cobros y el reporte del día.
+Al registrar una entrada automática, se bloquea la cuenta y se vuelve a mirar si está activa. Si no lo está, el medio se trata como uno sin cuenta. Vale para ventas, cobros y el reporte del día. El reporte solo bloquea las cuentas de los medios cuyo monto cambia, como hasta ahora.
 
 Descartado: rechazar la venta. El cliente ya pagó, y un instante después la misma venta se acepta sin cuenta.
 
@@ -44,6 +44,7 @@ La guía incluirá dos consultas de solo lectura: obligaciones cuyo pagado no co
 ## Risks / Trade-offs
 
 - [Dos personas de la misma empresa esperan aunque trabajen en contratos distintos] → son operaciones cortas y poco frecuentes. Si la caja está ocupada, la espera se alarga hasta que se libere.
+- [Cada empresa tiene 5 conexiones a su base y quien espera ocupa una] → si una operación se queda mucho tiempo con el turno y otras cuatro lo esperan, también esperan las ventas de esa empresa. Se reprodujo con cinco casos: tres ya ocurrían antes (contador de avisos, listas de alquileres y cobros a la misma cuenta) y el turno añade dos (cobros de otros contratos y listas de gastos). Al soltarse la espera, todo termina bien. El dueño aceptó el riesgo; el tiempo máximo de espera se trata en #54.
 - [Un método nuevo olvida pedir el turno] → una prueba revisa que lo pidan todos los métodos públicos con transacción de los dos servicios.
 - [Las pruebas simultáneas pueden pasar por casualidad] → cada una fuerza el cruce con `aLaVez`.
 
