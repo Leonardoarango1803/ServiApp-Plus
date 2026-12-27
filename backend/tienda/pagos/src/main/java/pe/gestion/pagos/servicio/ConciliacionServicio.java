@@ -34,7 +34,8 @@ public class ConciliacionServicio {
             CobrosEnLinea.REEMBOLSADO_PARCIAL);
 
     public record ReembolsoVista(UUID id, BigDecimal monto, String motivo, String tipo, String referencia,
-                                 String resultado, String error, OffsetDateTime registradoEn) {}
+                                 String resultado, String error, OffsetDateTime registradoEn,
+                                 OffsetDateTime resueltoEn, UUID resueltoPor) {}
 
     public record EventoVista(String origen, String estado, String anterior, String detalle,
                               OffsetDateTime recibidoEn) {}
@@ -124,6 +125,6 @@ public class ConciliacionServicio {
 
     private static ReembolsoVista reembolso(Reembolso r) {
         return new ReembolsoVista(r.id, r.monto, r.motivo, r.tipo, r.referencia, r.resultado, r.error,
-                r.registradoEn);
+                r.registradoEn, r.resueltoEn, r.resueltoPor);
     }
 }

@@ -40,7 +40,7 @@ El proceso de cada minuto revisa las pendientes de más de un minuto. «No exist
 
 A los 10 minutos la devolución aparece en los avisos, en la misma fuente que los cobros en revisión.
 
-Riesgo: alguien puede marcar «no se devolvió» por error y pedirla otra vez. Por eso pide el motivo, queda su nombre y, si la pasarela permite preguntar y dice que sí se devolvió, vale lo que dice la pasarela.
+Riesgo: alguien puede marcar «no se devolvió» por error y pedirla otra vez. Por eso pide el motivo, queda su nombre y, si la pasarela permite preguntar y dice que sí se devolvió, vale lo que dice la pasarela. Si permite preguntar pero está caída, no se acepta «no se devolvió» hasta que responda.
 
 ### D5. Pedidos web
 
@@ -52,13 +52,13 @@ Descartado: cancelar solo cuando llegue la respuesta. Obliga a guardar la intenc
 
 ### D6. Orden de bloqueos
 
-Pedido, cobro, devolución. El cierre automático no toca el pedido.
+Pedido, cobro, cuenta de la pasarela, devolución. Cancelar un pedido sin pagar no toca el cobro, porque una notificación los toma al revés. El cierre automático no toca el pedido.
 
 ## Risks / Trade-offs
 
 - [Una pasarela que no permite preguntar] → todo lo que no responda se cierra a mano. La guía para conectar una pasarela pedirá la consulta y la clave.
 - [Una devolución pendiente retiene el pedido] → es preferible a entregarlo con el dinero devuelto. Se puede cerrar a mano a los 10 minutos.
-- [La cuenta de la pasarela se elimina con algo pendiente] → se impide, porque sin credenciales no se puede preguntar.
+- [La cuenta se elimina o cambia de credenciales con algo pendiente] → se impide. Con las de otro comercio, la pasarela diría que la devolución no existe.
 - [Quien use hoy el 503 de una devolución] → no hay pantallas conectadas todavía.
 
 ## Migration Plan

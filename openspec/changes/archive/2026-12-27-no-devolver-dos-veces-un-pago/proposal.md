@@ -17,6 +17,7 @@ Pasa igual al cancelar un pedido pagado, que también devuelve el dinero. Se vio
 - Si la pasarela no permite preguntar, o sigue sin responder, aparece en los avisos. Una persona con permiso para reembolsar la cierra a mano: «sí se devolvió», con el número de operación, o «no se devolvió», con el motivo.
 - Cada devolución lleva una clave propia, para que la pasarela que lo admita no la repita.
 - Un pedido con una devolución pendiente no se entrega ni se cancela hasta que se resuelva.
+- Cancelar un pedido pagado que ya se marcó **listo** también devuelve el dinero. Hoy el pedido se cancela y el dinero no vuelve al cliente. Se agregó durante la programación, con aprobación del dueño.
 
 Fuera de alcance:
 - cerrar un cobro que quedó en revisión por un monto distinto: es otro problema y necesita su propuesta;

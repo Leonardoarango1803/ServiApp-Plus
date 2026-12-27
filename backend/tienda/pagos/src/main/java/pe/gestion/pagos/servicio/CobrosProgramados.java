@@ -23,9 +23,11 @@ class CobrosProgramados {
     private static final Logger LOG = LoggerFactory.getLogger(CobrosProgramados.class);
 
     private final ConsultaCobros consulta;
+    private final ReembolsosServicio reembolsos;
     private final EmpresasActivas empresas;
 
-    CobrosProgramados(ConsultaCobros consulta, EmpresasActivas empresas) {
+    CobrosProgramados(ConsultaCobros consulta, ReembolsosServicio reembolsos, EmpresasActivas empresas) {
+        this.reembolsos = reembolsos;
         this.consulta = consulta;
         this.empresas = empresas;
     }
@@ -34,7 +36,10 @@ class CobrosProgramados {
     void consultar() {
         for (UUID id : empresas.activas()) {
             try {
-                ContextoEmpresa.ejecutarComo(id, () -> consulta.procesar(OffsetDateTime.now()));
+                ContextoEmpresa.ejecutarComo(id, () -> {
+                    consulta.procesar(OffsetDateTime.now());
+                    reembolsos.revisarPendientes(OffsetDateTime.now());
+                });
             } catch (RuntimeException e) {
                 LOG.warn("No se pudieron consultar los cobros en línea de la empresa {}: {}", id, e.getMessage());
             }

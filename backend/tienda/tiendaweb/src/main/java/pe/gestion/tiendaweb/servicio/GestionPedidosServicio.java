@@ -16,14 +16,19 @@ import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.PersistenceContext;
 import jakarta.persistence.criteria.Predicate;
 import pe.gestion.compartido.api.Pagina;
 import pe.gestion.compartido.api.CobrosEnLinea;
 import pe.gestion.compartido.api.PromocionesVenta;
 import pe.gestion.compartido.api.SedeConsulta;
 import pe.gestion.compartido.error.ErrorNegocio;
+import pe.gestion.compartido.persistencia.EsperaBloqueos;
 import pe.gestion.compartido.seguridad.UsuarioActual;
 import pe.gestion.compartido.tiempo.Fechas;
 import pe.gestion.inventario.InventarioApi;
@@ -95,11 +100,17 @@ public class GestionPedidosServicio {
     private final SedeConsulta sedes;
     private final ObjectProvider<PromocionesVenta> promociones;
     private final PagosTienda pagos;
+    private final TransactionTemplate tx;
+
+    @PersistenceContext
+    private EntityManager em;
 
     GestionPedidosServicio(PedidoRepositorio pedidos, LineaRepositorio lineas, EventoRepositorio eventos,
                            TelefonoBloqueadoRepositorio bloqueados, RechazoRepositorio rechazos, Ciclo ciclo,
                            CalculoServicio calculo, InventarioApi inventario, VentasApi ventas, SedeConsulta sedes,
-                           ObjectProvider<PromocionesVenta> promociones, PagosTienda pagos) {
+                           ObjectProvider<PromocionesVenta> promociones, PagosTienda pagos,
+                           PlatformTransactionManager transacciones) {
+        this.tx = new TransactionTemplate(transacciones);
         this.pagos = pagos;
         this.pedidos = pedidos;
         this.lineas = lineas;
@@ -355,6 +366,7 @@ public class GestionPedidosServicio {
             throw new ErrorNegocio(HttpStatus.CONFLICT, "RESERVA_NO_RENOVABLE",
                     "Solo se renueva la reserva de un pedido confirmado de una tienda que reserva, o de uno pagado");
         }
+        sinReembolsoPendiente(p);
         boolean sinStock = p.estado() == Estado.PAGADO_SIN_STOCK;
         p.reservaVenceEn = OffsetDateTime.now().plusHours(calculo.tienda().horasReserva);
         List<Linea> ls = lineas.findByPedidoIdOrderByOrdenAsc(p.id);
@@ -403,6 +415,7 @@ public class GestionPedidosServicio {
             throw new ErrorNegocio(HttpStatus.CONFLICT, "PEDIDO_NO_ENTREGABLE",
                     "Solo se entrega un pedido CONFIRMADO, LISTO o pagado; está " + p.estado);
         }
+        sinReembolsoPendiente(p);
         List<Linea> ls = lineas.findByPedidoIdOrderByOrdenAsc(p.id);
         List<VentasApi.PagoPedido> ps = p.pagoEnLinea ? pagosEnLinea(p, pagos)
                 : pagos == null || pagos.isEmpty() ? List.of(new VentasApi.PagoPedido(p.medioPago, p.total)) : pagos;
@@ -449,36 +462,64 @@ public class GestionPedidosServicio {
         return pagos.cobros();
     }
 
-    @Transactional
-    public PedidoDetalle cancelar(UUID id, String motivo) {
-        return cancelar(id, motivo, null);
-    }
-
     /**
      * Cancela el pedido. Uno pagado en línea exige {@code PAGOS_EN_LINEA:REEMBOLSAR} y reembolsa lo que queda del
      * cobro (por la pasarela o como reembolso manual con la {@code referencia} de la devolución); si el reembolso
-     * falla, el pedido no se cancela.
+     * falla o no se confirma, el pedido no se cancela. La pasarela se llama entre dos transacciones, con el reembolso
+     * ya anotado: mientras siga pendiente, el pedido no se entrega ni se vuelve a cancelar.
      */
-    @Transactional
     public PedidoDetalle cancelar(UUID id, String motivo, String referencia) {
         String m = motivo(motivo, "motivo");
-        PedidoWeb p = delUsuario(ciclo.bloquear(id));
-        if (p.pagoEnLinea && (p.estado() == Estado.PAGADO || p.estado() == Estado.PAGADO_SIN_STOCK)) {
-            if (!UsuarioActual.permisos().contains(REEMBOLSAR)) {
-                throw ErrorNegocio.accesoDenegado("PERMISO_DENEGADO",
-                        "Cancelar un pedido pagado reembolsa su cobro: requiere " + REEMBOLSAR);
-            }
-            CobrosEnLinea c = cobros();
-            CobrosEnLinea.CobroInfo cobro = c.cobro(Ciclo.referencia(p))
-                    .orElseThrow(() -> ErrorNegocio.regla("COBRO_NO_ENCONTRADO", "El pedido no tiene su cobro en línea"));
-            if (cobro.neto().signum() > 0) {
-                CobrosEnLinea.Reembolsado r = c.reembolsar(Ciclo.referencia(p), null, m, referencia);
-                ciclo.evento(p, Ciclo.EV_REEMBOLSO, "Reembolso " + r.tipo() + " de " + r.monto().toPlainString()
-                        + "; el cobro quedó " + r.estadoCobro());
-            }
+        record Inicio(CobrosEnLinea.Reembolsado reembolso, PedidoDetalle detalle) {}
+        Inicio inicio = tx.execute(s -> {
+            PedidoWeb p = delUsuario(ciclo.bloquear(id));
+            CobrosEnLinea.Reembolsado r = iniciarReembolso(p, m, referencia);
+            return r != null && r.pendiente() ? new Inicio(r, null) : new Inicio(r, cancelado(p, m, r));
+        });
+        if (inicio.detalle() != null) {
+            return inicio.detalle();
         }
-        ciclo.cancelar(p, m);
+        UUID reembolsoId = inicio.reembolso().reembolsoId();
+        CobrosEnLinea.RespuestaReembolso respuesta = cobros().pedirReembolso(reembolsoId);
+        return tx.execute(s -> {
+            EsperaBloqueos.sinLimite(em);
+            PedidoWeb p = delUsuario(ciclo.bloquear(id));
+            return cancelado(p, m, cobros().cerrarReembolso(reembolsoId, respuesta));
+        });
+    }
+
+    /** El reembolso de lo que queda del cobro de un pedido pagado; nulo si no hay nada que devolver. */
+    private CobrosEnLinea.Reembolsado iniciarReembolso(PedidoWeb p, String motivo, String referencia) {
+        // Antes de tocar el cobro: el de un pedido sin pagar puede estar cambiando, y quien lo cambia espera el pedido.
+        // Un pedido pagado que ya se marcó LISTO también se devuelve: su dinero sigue cobrado.
+        if (!p.pagoEnLinea || !p.estado().enCurso()) {
+            return null;
+        }
+        sinReembolsoPendiente(p);
+        if (!UsuarioActual.permisos().contains(REEMBOLSAR)) {
+            throw ErrorNegocio.accesoDenegado("PERMISO_DENEGADO",
+                    "Cancelar un pedido pagado reembolsa su cobro: requiere " + REEMBOLSAR);
+        }
+        CobrosEnLinea.CobroInfo cobro = cobros().cobro(Ciclo.referencia(p))
+                .orElseThrow(() -> ErrorNegocio.regla("COBRO_NO_ENCONTRADO", "El pedido no tiene su cobro en línea"));
+        return cobro.neto().signum() > 0
+                ? cobros().iniciarReembolso(Ciclo.referencia(p), null, motivo, referencia) : null;
+    }
+
+    private PedidoDetalle cancelado(PedidoWeb p, String motivo, CobrosEnLinea.Reembolsado r) {
+        if (r != null) {
+            ciclo.evento(p, Ciclo.EV_REEMBOLSO, "Reembolso " + r.tipo() + " de " + r.monto().toPlainString()
+                    + "; el cobro quedó " + r.estadoCobro());
+        }
+        ciclo.cancelar(p, motivo);
         return detalle(p);
+    }
+
+    /** 409 si el cobro del pedido tiene una devolución sin confirmar: el dinero pudo volver al cliente. */
+    private void sinReembolsoPendiente(PedidoWeb p) {
+        if (p.pagoEnLinea) {
+            pagos.opcional().ifPresent(c -> c.exigirSinReembolsoPendiente(Ciclo.referencia(p)));
+        }
     }
 
     private static final String REEMBOLSAR = "PAGOS_EN_LINEA:REEMBOLSAR";

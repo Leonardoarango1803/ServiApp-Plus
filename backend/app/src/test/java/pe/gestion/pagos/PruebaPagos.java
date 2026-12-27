@@ -22,6 +22,7 @@ import pe.gestion.compartido.api.CobrosEnLinea;
 import pe.gestion.compartido.contexto.ContextoEmpresa;
 import pe.gestion.pagos.pasarelas.PasarelaSimulada;
 import pe.gestion.pagos.servicio.ConsultaCobros;
+import pe.gestion.pagos.servicio.ReembolsosServicio;
 import pe.gestion.soporte.CanalesDePrueba;
 import pe.gestion.tiendaweb.PruebaTiendaWeb;
 
@@ -45,11 +46,17 @@ public abstract class PruebaPagos extends PruebaTiendaWeb {
     @Autowired
     protected ConsultaCobros consulta;
 
+    @Autowired
+    protected ReembolsosServicio reembolsos;
+
     @BeforeEach
     void prepararPagos() {
         notificaciones.enviadas.clear();
         simulada.caida(false);
         simulada.rechazarReembolsos(false);
+        simulada.reembolsarSinResponder(false);
+        simulada.consultarReembolsos(true);
+        simulada.alReembolsar(() -> { });
     }
 
     @Autowired
@@ -59,6 +66,9 @@ public abstract class PruebaPagos extends PruebaTiendaWeb {
     void restaurarPasarela() {
         simulada.caida(false);
         simulada.rechazarReembolsos(false);
+        simulada.reembolsarSinResponder(false);
+        simulada.consultarReembolsos(true);
+        simulada.alReembolsar(() -> { });
         catalogo.cambiarEstado("SIMULADA", true);
     }
 
@@ -114,5 +124,17 @@ public abstract class PruebaPagos extends PruebaTiendaWeb {
         assertThat(notificaciones.enviadas).isNotEmpty();
         CanalesDePrueba.NotificacionesDePrueba.Enviada n = notificaciones.enviadas.get(notificaciones.enviadas.size() - 1);
         return entregar(n.url(), n.cabeceras(), n.cuerpo());
+    }
+
+    /** Un pedido de la tienda web (3 unidades de 20 más 8 de envío) ya pagado en línea; devuelve su id. */
+    protected String pedidoPagado(String productoId) {
+        JsonNode registro = registrarOk(pedido("WEB", List.of(lineaPedido(productoId, 3)), delivery(), 68,
+                "medioPago", "PAGO_EN_LINEA"));
+        String url = registro.path("pago").path("urlPago").asText();
+        simulada.resolver(url.substring(url.lastIndexOf('/') + 1), "APROBADO", true);
+        assertThat(entregarUltima()).isEqualTo(200);
+        String id = idPedido(registro.path("numero").asText());
+        assertThat(detalle(id).path("estado").asText()).isEqualTo("PAGADO");
+        return id;
     }
 }

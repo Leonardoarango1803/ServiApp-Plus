@@ -13,6 +13,7 @@ import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 
@@ -155,10 +156,30 @@ public class CobrosServicio implements CobrosEnLinea {
     }
 
     @Override
-    public Reembolsado reembolsar(String referencia, BigDecimal monto, String motivo, String referenciaDevolucion) {
+    @Transactional(propagation = Propagation.MANDATORY)
+    public Reembolsado iniciarReembolso(String referencia, BigDecimal monto, String motivo,
+                                        String referenciaDevolucion) {
         UUID id = cobros.findByPedidoRef(referencia).map(c -> c.id)
                 .orElseThrow(() -> ErrorNegocio.noEncontrado("No hay un cobro en línea para " + referencia));
-        return reembolsos.reembolsar(id, monto, motivo, referenciaDevolucion);
+        return reembolsos.iniciar(id, monto, motivo, referenciaDevolucion);
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.NEVER)
+    public RespuestaReembolso pedirReembolso(UUID reembolsoId) {
+        return reembolsos.pedir(reembolsoId);
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public Reembolsado cerrarReembolso(UUID reembolsoId, RespuestaReembolso respuesta) {
+        return reembolsos.cerrar(reembolsoId, respuesta);
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void exigirSinReembolsoPendiente(String referencia) {
+        cobros.findByPedidoRef(referencia).ifPresent(c -> reembolsos.exigirSinPendienteBloqueando(c.id));
     }
 
     /**

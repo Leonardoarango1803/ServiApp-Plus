@@ -1,3 +1,16 @@
+## MODIFIED Requirements
+
+### Requirement: Cancelación de un pedido pagado
+Cancelar un pedido `PAGADO` o `PAGADO_SIN_STOCK`, o uno `LISTO` que se pagó en línea, SHALL exigir `PAGOS_EN_LINEA:REEMBOLSAR` y reembolsar el cobro: por la pasarela, o como reembolso manual si la pasarela no los admite. Si la pasarela rechaza el reembolso, el pedido MUST NOT cancelarse y el sistema devuelve el error.
+
+#### Scenario: Cancelar con reembolso
+- **WHEN** la tienda cancela un pedido pagado de 69.20 con el motivo "Sin stock"
+- **THEN** se reembolsan 69.20 por la pasarela, el cobro queda `REEMBOLSADO` y el pedido `CANCELADO`
+
+#### Scenario: Cancelar un pedido pagado que ya estaba listo
+- **WHEN** la tienda marca listo un pedido pagado de 68.00 y después lo cancela
+- **THEN** se reembolsan 68.00 y el pedido queda `CANCELADO`
+
 ## ADDED Requirements
 
 ### Requirement: Pedido con una devolución pendiente

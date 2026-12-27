@@ -60,9 +60,29 @@ class EsperaPasarelaTest extends PruebaPagos {
         CobrosEnLinea.CobroCreado c = crearCobro("REF-R", "100.00", 30);
         simulada.resolver(idExterno(c), "APROBADO", true);
         assertThat(entregarUltima()).isEqualTo(200);
-        Respuesta r = conCobroOcupado(c.cobroId(), () -> post_(COBROS + "/" + c.cobroId() + "/reembolsos", e.token(),
-                Map.of("motivo", "Talla faltante")));
-        exigir(r, 201);
+        int antes = simulada.reembolsosPedidos();
+        try (var x = DriverManager.getConnection(urlBase(baseDe(e.id())), "postgres", "");
+             var st = x.createStatement()) {
+            x.setAutoCommit(false);
+            CompletableFuture<Void> ocupado = new CompletableFuture<>();
+            // Otra operación ocupa el cobro justo cuando la pasarela devuelve el dinero.
+            simulada.alReembolsar(() -> {
+                try {
+                    st.execute("SELECT 1 FROM cobro_en_linea WHERE id = '" + c.cobroId() + "' FOR UPDATE");
+                    ocupado.complete(null);
+                } catch (java.sql.SQLException ex) {
+                    ocupado.completeExceptionally(ex);
+                }
+            });
+            CompletableFuture<Respuesta> f = CompletableFuture.supplyAsync(() -> post_(COBROS + "/" + c.cobroId()
+                    + "/reembolsos", e.token(), Map.of("motivo", "Talla faltante")));
+            ocupado.get(20, TimeUnit.SECONDS);
+            Thread.sleep(4000);
+            assertThat(f.isDone()).as("sigue esperando el cobro").isFalse();
+            x.commit();
+            exigir(f.get(20, TimeUnit.SECONDS), 201);
+        }
+        assertThat(simulada.reembolsosPedidos() - antes).isEqualTo(1);
         JsonNode cobro = cobro(c.cobroId());
         assertThat(cobro.path("estado").asText()).isEqualTo("REEMBOLSADO");
         assertThat(cobro.path("reembolsos").size()).isEqualTo(1);
@@ -157,11 +177,13 @@ class EsperaPasarelaTest extends PruebaPagos {
                         // Un enlace de pago que no llegó a nadie
                         "CobrosServicio.crearCobro",
                         // Consultas que se repiten; el pago aprobado por notificación lo cuida CobrosServicio.transicion
+                        // Pregunta por un reembolso ya anotado
+                        "ReembolsosServicio.consultar",
                         "CobrosServicio.aplicar", "TicketsComprobantes.consultar", "ResumenDiarioServicio.consultar",
                         "BajasComprobantesServicio.consultar");
         // Los mensajes y correos guardan su resultado en otra transacción
         assertThat(clases.stream().flatMap(c -> c.getCodeUnits().stream()).filter(EsperaPasarelaTest::quitaElLimite)
-                .map(EsperaPasarelaTest::nombre)).contains("CobrosServicio.transicion", "Envios.enviar",
+                .map(EsperaPasarelaTest::nombre)).contains("CobrosServicio.transicion", "ReembolsosServicio.cerrar", "Envios.enviar",
                         "ResumenesServicio.cerrar", "AvisoPedidosListener.avisar");
     }
 

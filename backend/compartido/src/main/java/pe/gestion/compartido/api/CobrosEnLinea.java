@@ -59,15 +59,34 @@ public interface CobrosEnLinea {
     /** Consulta el cobro a la pasarela y aplica su estado (retorno del cliente). */
     Optional<CobroInfo> actualizar(String referencia);
 
-    record Reembolsado(UUID reembolsoId, String tipo, BigDecimal monto, String estadoCobro) {}
+    /** Un reembolso hecho o, si {@code pendiente}, anotado y todavía sin pedir a la pasarela. */
+    record Reembolsado(UUID reembolsoId, String tipo, BigDecimal monto, String estadoCobro, boolean pendiente) {}
+
+    /** La pasarela devolvió el dinero, con esta referencia. */
+    record RespuestaReembolso(String referencia) {}
 
     /**
-     * Reembolsa el cobro aprobado de la referencia: por la pasarela si admite reembolsos, si no como reembolso
+     * Primer paso de un reembolso, en la transacción de quien llama: lo anota sobre el cobro aprobado. Va por la pasarela si admite reembolsos, si no como reembolso
      * manual con la referencia de la devolución (obligatoria en ese caso). Con {@code monto} nulo reembolsa todo lo que
-     * queda. Lanza 422 {@code REEMBOLSO_EXCEDIDO} si pasa de lo cobrado y 502 {@code REEMBOLSO_RECHAZADO} si la
-     * pasarela lo rechaza.
+     * queda. Lanza 422 {@code REEMBOLSO_EXCEDIDO} si pasa de lo cobrado y 409 {@code REEMBOLSO_PENDIENTE} si hay otro
+     * sin confirmar. Si devuelve {@code pendiente}, hay que confirmar la transacción y seguir con los otros dos pasos.
      */
-    Reembolsado reembolsar(String referencia, BigDecimal monto, String motivo, String referenciaDevolucion);
+    Reembolsado iniciarReembolso(String referencia, BigDecimal monto, String motivo, String referenciaDevolucion);
+
+    /**
+     * Segundo paso, sin ninguna transacción abierta: lo pide a la pasarela. Lanza 502 {@code REEMBOLSO_RECHAZADO} si lo
+     * rechaza y 409 {@code REEMBOLSO_PENDIENTE} si no responde, porque pudo haberlo hecho.
+     */
+    RespuestaReembolso pedirReembolso(UUID reembolsoId);
+
+    /** Tercer paso, en la transacción de quien llama: guarda lo que respondió la pasarela, sin límite de espera. */
+    Reembolsado cerrarReembolso(UUID reembolsoId, RespuestaReembolso respuesta);
+
+    /**
+     * 409 {@code REEMBOLSO_PENDIENTE} si el cobro de la referencia tiene un reembolso sin confirmar. Bloquea el cobro
+     * hasta el fin de la transacción, para que no empiece otro mientras tanto.
+     */
+    void exigirSinReembolsoPendiente(String referencia);
 
     /** Evento: el cobro de la referencia cambió de estado. */
     record CobroCambiado(UUID cobroId, String referencia, String estado, String anterior) {}
