@@ -125,7 +125,9 @@ class CuadernoExtremoAExtremoTest extends PruebaCompras {
         assertThat(kardex.get(kardex.size() - 1).path("motivo").asText()).isEqualTo("COMPRA");
         assertThat(d(exigir(get_("/api/v1/proveedores/" + rosita, e.token()), 200).path("deuda")))
                 .isEqualByComparingTo("292");
-        JsonNode s = sesion(cajera, sesion);
+        // La cajera no ve el esperado de su sesión abierta; quien supervisa sí (cambio proteger-arqueo-y-fondo).
+        assertThat(sesion(cajera, sesion).has("esperado")).isFalse();
+        JsonNode s = sesion(e.token(), sesion);
         assertThat(d(s.path("esperado"))).isEqualByComparingTo("264");
         assertThat(d(s.path("resumen").path("gastoNegocio"))).isEqualByComparingTo("36");
         assertThat(d(fondo().path("saldoGeneral"))).isEqualByComparingTo("800");

@@ -25,6 +25,8 @@ import pe.gestion.compartido.error.ErrorNegocio;
 public class CategoriasCaja implements ValidadorLista, VerificadorUsoLista {
 
     public static final String GUARDADO = "GUARDADO";
+    /** Ingreso en la caja del dinero que viene del fondo de guardado; se escribe aunque la lista lo tenga apagado. */
+    public static final String REPOSICION_FONDO = "REPOSICION_FONDO";
     public static final String PAGO_PLANILLA = "PAGO_PLANILLA";
 
     /** Categoría elegida con su naturaleza resuelta. */

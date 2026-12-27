@@ -22,6 +22,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import pe.gestion.caja.servicio.FondoServicio;
 import pe.gestion.caja.servicio.FondoServicio.ApartadoVista;
 import pe.gestion.caja.servicio.FondoServicio.MovimientoVista;
+import pe.gestion.caja.servicio.SesionesServicio;
 import pe.gestion.compartido.seguridad.Modulos;
 import pe.gestion.compartido.seguridad.RequiereModulo;
 
@@ -35,9 +36,11 @@ class FondoController {
     record ApartadoSolicitud(UUID sedeId, String nombre, BigDecimal meta, LocalDate fechaObjetivo) {}
 
     private final FondoServicio fondo;
+    private final SesionesServicio sesiones;
 
-    FondoController(FondoServicio fondo) {
+    FondoController(FondoServicio fondo, SesionesServicio sesiones) {
         this.fondo = fondo;
+        this.sesiones = sesiones;
     }
 
     @GetMapping
@@ -73,10 +76,19 @@ class FondoController {
 
     @PostMapping("/traspasos")
     @ResponseStatus(HttpStatus.CREATED)
-    @PreAuthorize("hasAuthority('CAJA:OPERAR')")
+    @PreAuthorize("hasAuthority('CAJA:CONFIGURAR')")
     @Operation(summary = "Traspasa saldo entre el saldo general y los apartados (sin apartado = saldo general)")
     public List<MovimientoVista> traspasar(@RequestBody FondoServicio.TraspasoDatos s) {
         return fondo.traspasar(s);
+    }
+
+    @PostMapping("/pases-a-caja")
+    @ResponseStatus(HttpStatus.CREATED)
+    @PreAuthorize("hasAuthority('CAJA:OPERAR') and hasAuthority('CAJA:SUPERVISAR')")
+    @Operation(summary = "Pasa dinero del saldo general o de un apartado a una sesión abierta de la sede, en una sola "
+            + "operación: salida del fondo e ingreso en la caja, los dos TRASLADO")
+    public SesionesServicio.PaseVista pasarACaja(@RequestBody SesionesServicio.PaseDatos s) {
+        return sesiones.pasarDesdeFondo(s);
     }
 
     @PostMapping("/apartados")

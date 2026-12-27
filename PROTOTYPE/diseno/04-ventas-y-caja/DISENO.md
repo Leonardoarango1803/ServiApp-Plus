@@ -97,12 +97,9 @@ Falta en el backend:
 - **Caja de un cobro anulado:** el efectivo sale de la caja de quien anula, aunque haya entrado en otra. Con varias cajas abiertas, una quedaría con faltante y la otra con sobrante.
 - **Permiso para anular cobros:** hoy lo puede hacer cualquiera que cobre. Debe pedir el permiso de anular.
 - **Permiso para el descuento a mano:** no existe. Hoy lo da cualquiera que venda.
-- **Permisos del fondo:** el retiro del dueño, el depósito y el paso a la caja deben pedir el permiso de supervisar cajas. Hoy basta con operar una.
-- **Monto esperado:** el servidor se lo envía al cajero. No debería hacerlo hasta que cuente, y debe guardar el primer conteo.
 - **Plazo y categorías del cambio:** faltan las dos reglas. El plazo se cuenta desde la venta original.
 - **Aviso de deuda con el sueldo:** falta una consulta que diga si pasa del próximo pago, sin entregar el sueldo.
 - **Efectivo fuera de caja:** la venta se guarda sin caja, pero ninguna consulta suma ese efectivo.
-- **Del fondo a la caja:** hoy son dos registros sueltos, una salida del fondo y un ingreso en la caja.
 - **Prenda con falla:** la devolución siempre regresa el stock a un almacén. Falta poder apartarla.
 
 Necesita tu decisión:

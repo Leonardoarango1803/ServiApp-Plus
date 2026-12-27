@@ -53,6 +53,11 @@ public final class RepositoriosCaja {
         List<CajaSesion> findByFechaBetweenOrderByFechaDescAbiertaEnDesc(LocalDate desde, LocalDate hasta);
     }
 
+    /** Conteos del efectivo de una sesión (cambio proteger-arqueo-y-fondo). */
+    public interface ConteoRepositorio extends JpaRepository<CajaConteo, UUID> {
+        List<CajaConteo> findBySesionIdOrderByNumeroAsc(UUID sesionId);
+    }
+
     public interface MovimientoRepositorio extends JpaRepository<CajaMovimiento, UUID> {
         List<CajaMovimiento> findBySesionIdOrderByFechaHoraAsc(UUID sesionId);
 

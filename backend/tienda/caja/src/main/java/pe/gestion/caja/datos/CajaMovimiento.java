@@ -21,6 +21,8 @@ public class CajaMovimiento {
     public static final String MANUAL = "MANUAL";
     public static final String SEPARACION = "SEPARACION";
     public static final String GUARDADO_CIERRE = "GUARDADO_CIERRE";
+    /** Dinero que pasa del fondo de guardado a la sesión (cambio proteger-arqueo-y-fondo). */
+    public static final String PASE_FONDO = "PASE_FONDO";
 
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)

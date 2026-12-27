@@ -206,6 +206,13 @@ public class FondoServicio {
         if (c.naturaleza() == Naturaleza.ADELANTO_PERSONAL) {
             throw ErrorNegocio.validacion("categoria", "Los adelantos al personal se entregan desde la caja");
         }
+        // Con CAJA:OPERAR solo se saca para gastos y mercadería; lo demás es de quien supervisa (D5). Es una lista de
+        // lo permitido: una naturaleza nueva queda reservada.
+        if (c.naturaleza() != Naturaleza.GASTO && c.naturaleza() != Naturaleza.COMPRA_MERCADERIA
+                && !UsuarioActual.permisos().contains(SesionesServicio.SUPERVISAR)) {
+            throw ErrorNegocio.accesoDenegado("ACCESO_DENEGADO", "Sin el permiso CAJA:SUPERVISAR, del fondo solo se "
+                    + "saca para gastos y compras de mercadería");
+        }
         String responsable = obligatorio(s.responsable(), "responsable", "Indique quién retira o lleva el dinero");
         String motivo = obligatorio(s.motivo(), "motivo", "El motivo es obligatorio");
         String banco = s.banco();
@@ -246,6 +253,34 @@ public class FondoServicio {
                     ORIGEN_DEPOSITO, m.getId(), "Depósito desde el fondo: " + motivo);
         }
         return vista(m, Map.of());
+    }
+
+    /**
+     * Salida TRASLADO del saldo general o de un apartado hacia una sesión de caja de la sede (cambio
+     * proteger-arqueo-y-fondo, D7). La sesión ya está bloqueada: el fondo se bloquea después, como al separar.
+     */
+    @Transactional
+    public FondoMovimiento salidaACaja(UUID sede, UUID apartadoId, BigDecimal monto, LocalDate fecha,
+                                       String responsable, String motivo, UUID sesionId) {
+        FondoGuardado fondo = bloquear(sede);
+        UUID apartado = null;
+        if (apartadoId != null) {
+            FondoApartado a = apartadoAbierto(apartadoId, sede, "apartadoId");
+            exigirSaldo(a.getSaldo(), monto);
+            a.sumar(monto.negate());
+            apartado = a.getId();
+        } else {
+            exigirSaldo(fondo.getSaldoGeneral(), monto);
+            fondo.sumar(monto.negate());
+        }
+        return guardar(sede, apartado, FondoMovimiento.SALIDA, FondoMovimiento.PASE_CAJA, CategoriasCaja.GUARDADO,
+                Naturaleza.TRASLADO.name(), monto, fecha,
+                new Detalle(responsable, null, null, null, motivo, sesionId, null));
+    }
+
+    /** Vista de un movimiento del fondo, con el nombre de su apartado. */
+    MovimientoVista vista(FondoMovimiento m) {
+        return vista(m, nombres(m.getSedeId()));
     }
 
     /** Contrato de cuentas si el módulo FINANZAS está activo; nulo si no. */

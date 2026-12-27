@@ -8,16 +8,18 @@ public final class EsquemaAnterior {
     /** Deshace V1_22 a V1_24 (precios y promociones). Va antes de SIN_NOTIFICACIONES. */
     /** Deshace V1_25 (simuladores). Va antes de SIN_PRECIOS. */
     /** Última versión de las migraciones de empresa. */
-    public static final String ULTIMA = "1.67";
+    public static final String ULTIMA = "1.68";
 
     /**
-     * Deshace V1_67 (una reversión por movimiento), V1_66 (teléfono sin verificar del chat web), V1_65 (huella del inicio del chat web), V1_64 (marca de la empresa), V1_59 a V1_63 (columna sede_id en las vistas de reportes: solo se borra su historial; las vistas que no
+     * Deshace V1_68 (conteos de caja), V1_67 (una reversión por movimiento), V1_66 (teléfono sin verificar del chat web), V1_65 (huella del inicio del chat web), V1_64 (marca de la empresa), V1_59 a V1_63 (columna sede_id en las vistas de reportes: solo se borra su historial; las vistas que no
      * caen con las tablas de abajo conservan la columna, y al migrar de nuevo se reemplazan con las mismas columnas),
      * V1_58 (plano de almacenes), V1_55 a V1_57 (facturación electrónica: afectación al IGV, devoluciones y comprobantes), V1_54
      * (auditoría) y V1_49 a V1_53 (gestión multi-sede: acceso, traslados, precio y avisos; y la limpieza de permisos
      * reservados, que solo borra datos). Va antes de SIN_MESA_AYUDA.
      */
     public static final String SIN_MULTI_SEDE = """
+            DROP TABLE caja_conteo;
+            DELETE FROM flyway_schema_history WHERE version = '1.68';
             DROP INDEX ux_movimiento_revierte_a;
             DELETE FROM flyway_schema_history WHERE version = '1.67';
             ALTER TABLE contacto_atencion DROP COLUMN telefono_declarado;

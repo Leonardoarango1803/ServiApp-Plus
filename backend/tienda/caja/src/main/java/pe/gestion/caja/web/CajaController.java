@@ -143,6 +143,15 @@ class CajaController {
         return sesiones.separar(id, s);
     }
 
+    @PostMapping("/sesiones/{id}/conteos")
+    @ResponseStatus(HttpStatus.CREATED)
+    @PreAuthorize("hasAuthority('CAJA:OPERAR')")
+    @Operation(summary = "Registra el efectivo contado sin cerrar; responde lo que debía haber y la diferencia "
+            + "(DETALLADO/AMBOS)")
+    public SesionesServicio.ConteoVista contar(@PathVariable UUID id, @RequestBody SesionesServicio.ConteoDatos s) {
+        return sesiones.contar(id, s);
+    }
+
     @PostMapping("/sesiones/{id}/cierre")
     @PreAuthorize("hasAuthority('CAJA:OPERAR')")
     @Operation(summary = "Cierra con arqueo (DETALLADO/AMBOS) o con cálculo de ventas en efectivo (REPORTE_DIARIO), "

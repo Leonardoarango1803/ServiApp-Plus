@@ -93,6 +93,11 @@ Cada registro apunta al otro: la salida lleva la sesión y el ingreso lleva el i
 
 Se registra en la auditoría como `CAJA.FONDO_A_CAJA`. Para deshacerlo se separa el mismo monto al fondo.
 
+## Correcciones de la revisión de seguridad
+
+- Un conteo hecho por otra persona se muestra a quien no supervisa sin lo que debía haber ni la diferencia, y no le sirve para cerrar: el conteo vigente tiene que ser de quien cierra.
+- Quedan abiertos: el modo de ventas se lee al momento y no se guarda al abrir la sesión, y los intentos rechazados por `EFECTIVO_INSUFICIENTE` no quedan en la auditoría.
+
 ## Risks / Trade-offs
 
 - [El cajero suma sus ventas y calcula el monto] → Se acepta. Contar primero y dejar rastro es la protección principal.

@@ -25,6 +25,8 @@ public class FondoMovimiento {
     public static final String GUARDADO_CIERRE = "GUARDADO_CIERRE";
     public static final String MANUAL = "MANUAL";
     public static final String TRASPASO = "TRASPASO";
+    /** Dinero que sale del fondo hacia una sesión de caja (cambio proteger-arqueo-y-fondo). */
+    public static final String PASE_CAJA = "PASE_CAJA";
 
     /** Datos descriptivos opcionales del movimiento. */
     public record Detalle(String responsable, String banco, String numeroOperacion, String proveedor, String motivo,
