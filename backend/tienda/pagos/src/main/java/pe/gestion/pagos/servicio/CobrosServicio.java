@@ -22,6 +22,7 @@ import jakarta.persistence.PersistenceContext;
 import pe.gestion.compartido.api.AccesoModulo;
 import pe.gestion.compartido.api.CobrosEnLinea;
 import pe.gestion.compartido.error.ErrorNegocio;
+import pe.gestion.compartido.persistencia.EsperaBloqueos;
 import pe.gestion.compartido.seguridad.Modulos;
 import pe.gestion.pagos.datos.Pagos;
 import pe.gestion.pagos.datos.Pagos.Cobro;
@@ -189,6 +190,11 @@ public class CobrosServicio implements CobrosEnLinea {
     }
 
     private CobroInfo transicion(UUID cobroId, EstadoExterno ext, String origen, OffsetDateTime ahora) {
+        // Un pago aprobado después de vencer solo llega por notificación: cortarlo por esperar lo perdería. Lo demás se
+        // vuelve a consultar, y sin límite detendría el proceso que atiende a todas las empresas.
+        if (NOTIFICACION.equals(origen) && ext != null && APROBADO.equals(ext.estado())) {
+            EsperaBloqueos.sinLimite(em);
+        }
         Cobro c = em.find(Cobro.class, cobroId);
         if (c == null) {
             return null;

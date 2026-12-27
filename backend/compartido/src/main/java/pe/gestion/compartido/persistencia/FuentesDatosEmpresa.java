@@ -3,6 +3,7 @@ package pe.gestion.compartido.persistencia;
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.SQLException;
+import java.time.Duration;
 import java.util.Optional;
 import java.util.Properties;
 import java.util.UUID;
@@ -30,6 +31,9 @@ import com.zaxxer.hikari.metrics.MetricsTrackerFactory;
 public class FuentesDatosEmpresa {
 
     private static final Logger log = LoggerFactory.getLogger(FuentesDatosEmpresa.class);
+
+    /** Inicio del nombre de los pools de empresa. */
+    static final String PREFIJO_POOL = "empresa-";
 
     private final PropiedadesBd propiedades;
     private final ObjectProvider<ResolutorBaseDatos> resolutor;
@@ -63,7 +67,7 @@ public class FuentesDatosEmpresa {
 
     public DataSource de(UUID empresaId) {
         return pools.get(empresaId, id -> crearPool(resolutor.getObject().nombreBaseDatos(id),
-                propiedades.maxPoolPorEmpresa(), "empresa-" + id));
+                propiedades.maxPoolPorEmpresa(), PREFIJO_POOL + id, propiedades.esperaBloqueo()));
     }
 
     public void cerrar(UUID empresaId) {
@@ -101,7 +105,12 @@ public class FuentesDatosEmpresa {
         }
     }
 
+    /** Pool sin límite de espera de bloqueos: control, migraciones y restauraciones. */
     public HikariDataSource crearPool(String nombreBd, int maximo, String nombrePool) {
+        return crearPool(nombreBd, maximo, nombrePool, Duration.ZERO);
+    }
+
+    private HikariDataSource crearPool(String nombreBd, int maximo, String nombrePool, Duration esperaBloqueo) {
         AdministradorBasesDatos.validarNombre(nombreBd);
         HikariConfig cfg = new HikariConfig();
         cfg.setJdbcUrl(propiedades.url(nombreBd));
@@ -112,6 +121,9 @@ public class FuentesDatosEmpresa {
         cfg.setIdleTimeout(60_000);
         cfg.setPoolName(nombrePool);
         cfg.setAutoCommit(true);
+        if (esperaBloqueo.isPositive()) {
+            cfg.setConnectionInitSql("SET lock_timeout = " + esperaBloqueo.toMillis());
+        }
         MetricsTrackerFactory fabrica = metricas == null ? null : metricas.getIfAvailable();
         if (fabrica != null) cfg.setMetricsTrackerFactory(fabrica);
         return new HikariDataSource(cfg);

@@ -24,7 +24,7 @@ Descartado: ponerlo servicio por servicio, porque uno nuevo lo olvidaría. Desca
 
 ### D2. Respuesta clara
 
-`ManejadorErrores` traduce:
+`ManejadorErroresGenerales`, que recibe los errores inesperados, reconoce por el código de PostgreSQL:
 
 | Causa | Respuesta |
 |---|---|
@@ -40,16 +40,20 @@ Descartado: reintentar solo desde el servidor, porque alarga la espera y mantien
 El reembolso llama a la pasarela y luego bloquea el cobro. Si se cortara ahí, el dinero estaría devuelto sin registro, y el aviso invitaría a devolverlo otra vez. Una ayuda, `EsperaBloqueos.sinLimite(em)`, ejecuta `SET LOCAL lock_timeout = 0` y vale hasta el fin de la transacción. Se usa:
 
 - en `ReembolsosServicio.reembolsar`, justo antes de llamar a la pasarela;
-- en `CobrosServicio`, al empezar la transacción que aplica lo que respondió la pasarela. Un pago aprobado después de vencer solo llega por notificación, y el proceso de cada minuto no lo vuelve a consultar;
-- en el envío y la consulta de comprobantes, resúmenes y bajas, antes de llamar al proveedor.
+- en `CobrosServicio`, al empezar la transacción que aplica un pago aprobado que llegó por notificación. Un pago aprobado después de vencer solo llega por notificación, y el proceso de cada minuto no lo vuelve a consultar;
+- en el envío de comprobantes, resúmenes y bajas, antes de llamar al proveedor.
 
-Estas operaciones pueden seguir esperando, pero solo a otras que sí tienen límite.
+Las consultas a la pasarela y al proveedor sí llevan el límite: se repiten solas y sin pérdida. Los procesos programados comparten un hilo entre todas las empresas, y una espera sin fin los detendría a todos.
+
+Estas operaciones pueden seguir esperando a otra que quedó detenida: el límite acota a quien espera, no a quien ocupa los datos.
 
 Se revisaron las demás llamadas externas. Crear un cobro no mueve dinero: si se corta, el enlace de pago no llega a nadie. Los mensajes de WhatsApp y los correos guardan su resultado en una transacción corta aparte. Usarán también la ayuda, para no enviar dos veces.
 
 ### D4. Un solo refresco de avisos por empresa
 
 Cada consulta del contador actualiza antes los avisos, y para eso recorre gastos, alquileres y préstamos. Si otra consulta de la misma empresa ya está en eso, se muestran los avisos guardados sin esperar. Si una fuente se corta por el límite, no se consultan las siguientes y sus avisos se conservan.
+
+El resumen diario no se envía con avisos incompletos: si una fuente está ocupada, lo intenta en su próxima vuelta, 15 minutos después.
 
 El control es por instancia del servidor: con varias, cada una puede ocupar una conexión. El resumen diario sigue actualizando siempre.
 
@@ -58,8 +62,10 @@ Descartado: que el contador no actualice nunca. Un vencimiento ya pagado seguir�
 ## Risks / Trade-offs
 
 - [Una operación larga y legítima hace fallar a quien la espera más de 10 s] → recibe el aviso y reintenta. El valor se puede subir sin programar.
-- [Un proceso automático se corta] → ya registran el fallo por empresa y siguen con la siguiente; vuelven a intentarlo en su próxima vuelta.
-- [Una llamada externa nueva olvida la ayuda] → la guía lo explica y una prueba revisa las clases que llaman a pasarelas y proveedores dentro de una transacción.
+- [Un proceso automático se corta] → ya registran el fallo por empresa y siguen con la siguiente; vuelven a intentarlo en su próxima vuelta. Los vencimientos de pedidos y el cierre de conversaciones guardan cada uno por separado, para que uno ocupado no deshaga los demás.
+- [Un envío programado de comprobantes espera sin límite] → sigue como antes. Se acepta, porque cortarlo perdería la respuesta del proveedor.
+- [Una operación hecha en varias transacciones se corta a la mitad] → el resumen de boletas ya creado se envía solo; repetir la solicitud responde que no hay boletas pendientes.
+- [Una llamada externa nueva olvida la ayuda] → la guía lo explica y una prueba revisa los métodos que llaman a pasarelas y proveedores.
 - [El contador puede ir unos segundos atrasado] → solo mientras otra consulta lo está actualizando.
 - [Las pruebas simultáneas mantienen bloqueos a propósito] → las que esperan más de 10 s usarán un valor mayor en su configuración.
 

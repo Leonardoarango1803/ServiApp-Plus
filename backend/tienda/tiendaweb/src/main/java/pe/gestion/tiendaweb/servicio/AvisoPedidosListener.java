@@ -14,8 +14,12 @@ import org.springframework.transaction.event.TransactionPhase;
 import org.springframework.transaction.event.TransactionalEventListener;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.PersistenceContext;
+
 import pe.gestion.compartido.api.AvisoPedidos;
 import pe.gestion.compartido.contexto.ContextoEmpresa;
+import pe.gestion.compartido.persistencia.EsperaBloqueos;
 import pe.gestion.tiendaweb.datos.Pedidos;
 import pe.gestion.tiendaweb.datos.Pedidos.PedidoWeb;
 import pe.gestion.tiendaweb.datos.RepositoriosTienda.PedidoRepositorio;
@@ -37,6 +41,9 @@ class AvisoPedidosListener {
     private final Ciclo ciclo;
     private final TransactionTemplate tx;
     private final Executor ejecutor;
+
+    @PersistenceContext
+    private EntityManager em;
 
     AvisoPedidosListener(ObjectProvider<AvisoPedidos> avisos, PedidoRepositorio pedidos, TiendaRepositorio tiendas,
                          Ciclo ciclo, PlatformTransactionManager transacciones,
@@ -84,6 +91,8 @@ class AvisoPedidosListener {
         String est = estado;
         String err = error;
         tx.executeWithoutResult(s -> pedidos.findById(pedidoId).ifPresent(x -> {
+            // El aviso ya salió: su resultado se guarda aunque haya que esperar.
+            EsperaBloqueos.sinLimite(em);
             x.aviso = est;
             x.avisoError = err;
             pedidos.save(x);

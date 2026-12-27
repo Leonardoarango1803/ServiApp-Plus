@@ -17,6 +17,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Collectors;
 
 import org.slf4j.Logger;
@@ -31,7 +32,9 @@ import jakarta.persistence.PersistenceContext;
 import pe.gestion.compartido.api.AccesoModulo;
 import pe.gestion.compartido.api.FuenteVencimientos;
 import pe.gestion.compartido.api.FuenteVencimientos.Vencimiento;
+import pe.gestion.compartido.contexto.ContextoEmpresa;
 import pe.gestion.compartido.error.ErrorNegocio;
+import pe.gestion.compartido.persistencia.EsperaBloqueos;
 import pe.gestion.compartido.tiempo.Fechas;
 import pe.gestion.notificaciones.datos.Aviso;
 import pe.gestion.notificaciones.datos.AvisoUsuario;
@@ -64,6 +67,8 @@ public class AvisosServicio {
     private final AvisoUsuarioRepositorio estados;
     private final ConfiguracionAvisos configuracion;
     private final TransactionTemplate tx;
+    /** Empresas cuyos avisos está actualizando una consulta en esta instancia. */
+    private final Set<UUID> actualizando = ConcurrentHashMap.newKeySet();
     private ObjectProvider<pe.gestion.compartido.api.SedeConsulta> sedes;
 
     @org.springframework.beans.factory.annotation.Autowired
@@ -90,23 +95,52 @@ public class AvisosServicio {
     /**
      * Consulta las fuentes hasta hoy + 30 días y actualiza los avisos: inserta las huellas nuevas y resuelve las
      * activas que ya no aparecen. Una fuente que falla conserva sus avisos. Las de módulos inactivos se resuelven.
+     * Si una fuente se corta por esperar a otra operación, no se consultan las siguientes: también conservan los suyos.
+     * Devuelve si pudo consultar todas; quien no debe trabajar con avisos incompletos lo intenta más tarde.
      */
-    public void sincronizar() {
+    public boolean sincronizar() {
         LocalDate hoy = Fechas.hoy();
         LocalDate hasta = hoy.plusDays(ConfiguracionAvisos.MAXIMO);
         Map<String, List<Vencimiento>> porFuente = new LinkedHashMap<>();
-        fuentes.orderedStream().forEach(f -> {
+        boolean ocupada = false;
+        for (FuenteVencimientos f : fuentes.orderedStream().toList()) {
             if (!modulos.activo(f.modulo())) {
                 porFuente.put(f.fuente(), List.of());
-                return;
+                continue;
+            }
+            if (ocupada) {
+                continue;
             }
             try {
                 porFuente.put(f.fuente(), f.pendientes(hasta));
             } catch (RuntimeException e) {
                 LOG.warn("No se pudo consultar la fuente de avisos {}: {}", f.fuente(), e.getMessage());
+                ocupada = EsperaBloqueos.reintentable(e);
             }
-        });
+        }
         tx.executeWithoutResult(s -> aplicar(porFuente));
+        return !ocupada;
+    }
+
+    /**
+     * Actualiza los avisos para una consulta. Si otra consulta de la empresa ya lo hace en esta instancia, o los avisos
+     * están ocupados, se muestran los guardados: el contador no debe ocupar las conexiones de la empresa.
+     */
+    private void sincronizarSiSePuede() {
+        UUID empresa = ContextoEmpresa.requerida();
+        if (!actualizando.add(empresa)) {
+            return;
+        }
+        try {
+            sincronizar();
+        } catch (RuntimeException e) {
+            if (!EsperaBloqueos.reintentable(e)) {
+                throw e;
+            }
+            LOG.warn("Avisos ocupados: se muestran los guardados");
+        } finally {
+            actualizando.remove(empresa);
+        }
     }
 
     private void aplicar(Map<String, List<Vencimiento>> porFuente) {
@@ -208,7 +242,7 @@ public class AvisosServicio {
     // ---------- Bandeja ----------
 
     public Bandeja bandeja(UUID usuario, Collection<String> permisos, String fuente) {
-        sincronizar();
+        sincronizarSiSePuede();
         LocalDate hoy = Fechas.hoy();
         List<AvisoVista> todos = tx.execute(s -> visibles(usuario, permisos, hoy));
         Map<String, TotalFuente> totales = new LinkedHashMap<>();

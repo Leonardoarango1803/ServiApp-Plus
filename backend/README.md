@@ -51,6 +51,7 @@ Cada módulo expone su API en el paquete raíz. Los subpaquetes (`datos`, `servi
    | `BD_URL_PLANTILLA` | `jdbc:postgresql://localhost:5432/{bd}` | `{bd}` se reemplaza por la base de control o la de cada empresa |
    | `BD_USUARIO` / `BD_CLAVE` | `postgres` / vacío | Credenciales de PostgreSQL |
    | `BD_CONTROL` | `plataforma_control` | Nombre de la base de control |
+   | `BD_ESPERA_BLOQUEO` | `10s` | Tiempo máximo que una operación de una empresa espera a otra; `0s` lo quita (ver [Tiempo máximo de espera](#tiempo-máximo-de-espera)) |
    | `OPERADOR_CORREO` / `OPERADOR_CLAVE` | vacío | Operador de la plataforma que se crea al arrancar |
    | `JWT_CLAVE_PRIVADA` / `JWT_CLAVE_PUBLICA` | vacío | Claves RSA en PEM. Vacías: se generan al arrancar (solo desarrollo; los tokens no sobreviven reinicios) |
    | `PUERTO` | `8080` | Puerto HTTP |
@@ -433,6 +434,23 @@ Cuando dos personas tocan a la vez el mismo cliente, cargo, caja o reporte del d
 Las operaciones de gastos fijos y alquileres piden su turno antes que la caja, el fondo y las cuentas de dinero.
 
 Todavía no lo siguen los depósitos y retiros entre la caja y una cuenta de dinero, el pago de varios periodos de planilla, los pedidos web con cupo o cupón y las cuentas de una misma venta entre sí.
+
+### Tiempo máximo de espera
+
+Una operación que espera datos ocupados por otra ocupa una de las 5 conexiones de su empresa. Para que una operación detenida no frene a todos, cada espera dura como máximo 10 segundos (`BD_ESPERA_BLOQUEO`). El límite cuenta por espera, no por operación, y solo vale para las bases de empresa: la de control, las migraciones y las restauraciones no lo llevan.
+
+| Respuesta | Cuándo |
+|---|---|
+| 409 `OPERACION_OCUPADA` | Se cumplió la espera, o la base canceló una de dos operaciones que se esperaban entre sí |
+| 503 `EMPRESA_OCUPADA` | Ninguna conexión de la empresa se liberó en 30 segundos |
+
+Las dos traen `Retry-After`. En la primera la transacción se deshace entera y se puede repetir, también con la misma `Idempotency-Key`.
+
+**Servicios externos.** Lo que ya hizo una pasarela, el proveedor de comprobantes o un canal de mensajes se guarda aunque pase el límite: si se cortara, alguien podría devolver el dinero dos veces. Quien llame a un servicio externo debe usar `EsperaBloqueos.sinLimite(em)` antes de la llamada si guarda el resultado en la misma transacción, o al empezar la transacción que lo guarda. `EsperaPasarelaTest` lo revisa en pagos y facturación. No se usa al guardar una consulta que se puede repetir: los procesos programados comparten un hilo entre todas las empresas, y una espera sin fin los detendría.
+
+**Avisos.** En cada instancia, una sola consulta por empresa actualiza los avisos; las demás muestran los guardados. Si una fuente está ocupada, conserva los suyos y el resumen diario espera a su próxima vuelta para salir completo.
+
+**Procesos por lotes.** Cada elemento va en su transacción: uno ocupado queda para la próxima vuelta sin deshacer los demás.
 
 ## Caja y fondo de guardado (módulo `CAJA`)
 

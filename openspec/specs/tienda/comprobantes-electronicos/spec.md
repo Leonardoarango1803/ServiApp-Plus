@@ -204,3 +204,10 @@ Un usuario con `FACTURACION:CONSULTAR` SHALL descargar en CSV los comprobantes d
 #### Scenario: Registro de marzo
 - **WHEN** el contador descarga el registro de ventas de 2027-03
 - **THEN** recibe un CSV con todos los comprobantes emitidos en marzo, con sus importes por afectación y su estado, y los anulados con importes en cero
+
+### Requirement: Respuesta del proveedor siempre guardada
+El tiempo máximo de espera entre operaciones MUST NOT cancelar el registro de la respuesta del proveedor al envío de un comprobante, un resumen o una baja. La consulta de un ticket SHALL poder cortarse y repetirse.
+
+#### Scenario: Rechazo con la venta ocupada
+- **WHEN** el proveedor rechaza un comprobante y los datos de su venta están ocupados más de 10 segundos
+- **THEN** al liberarse, el comprobante queda rechazado y no se vuelve a enviar

@@ -12,12 +12,16 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.PersistenceContext;
+
 import pe.gestion.compartido.api.Parametros;
 import pe.gestion.compartido.api.SedeConsulta;
 import pe.gestion.compartido.auditoria.Accion;
 import pe.gestion.compartido.auditoria.Cambios;
 import pe.gestion.compartido.auditoria.RegistroAuditoria;
 import pe.gestion.compartido.error.ErrorNegocio;
+import pe.gestion.compartido.persistencia.EsperaBloqueos;
 import pe.gestion.compartido.seguridad.Modulos;
 import pe.gestion.compartido.seguridad.UsuarioActual;
 import pe.gestion.compartido.tiempo.Fechas;
@@ -75,6 +79,9 @@ public class BajasComprobantesServicio {
     private final Parametros parametros;
     private final SedeConsulta sedes;
     private final RegistroAuditoria auditoria;
+
+    @PersistenceContext
+    private EntityManager em;
 
     BajasComprobantesServicio(ComunicacionBajaRepositorio bajas, ComprobanteRepositorio comprobantes,
                   ComprobantesResumenRepositorio consultas, ComprobanteEventoRepositorio eventos,
@@ -195,6 +202,8 @@ public class BajasComprobantesServicio {
         b.cuentaId = e.cuenta().id();
         Map<String, String> credenciales = e.cuenta().credenciales();
         Documento documento = envio.documento(c);
+        // La respuesta del proveedor se guarda aunque haya que esperar a otra operación.
+        EsperaBloqueos.sinLimite(em);
         try {
             Resultado r = llamadas.ejecutar(() -> e.proveedor().enviarBaja(credenciales, e.cuenta().modo(),
                     b.identificador, documento.emisor(), documento, b.motivo));

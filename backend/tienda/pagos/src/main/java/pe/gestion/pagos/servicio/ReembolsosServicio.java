@@ -21,6 +21,7 @@ import pe.gestion.compartido.api.CobrosEnLinea;
 import pe.gestion.compartido.api.CobrosEnLinea.CobroCambiado;
 import pe.gestion.compartido.api.CobrosEnLinea.Reembolsado;
 import pe.gestion.compartido.error.ErrorNegocio;
+import pe.gestion.compartido.persistencia.EsperaBloqueos;
 import pe.gestion.compartido.seguridad.UsuarioActual;
 import pe.gestion.pagos.datos.Pagos.Cobro;
 import pe.gestion.pagos.datos.Pagos.CobroEvento;
@@ -99,6 +100,8 @@ public class ReembolsosServicio {
         if (porPasarela) {
             Map<String, String> cred = credenciales.descifrar(cuenta.credenciales);
             ResultadoReembolso res;
+            // Si la pasarela devuelve el dinero, el registro no se corta por esperar: se repetiría la devolución.
+            EsperaBloqueos.sinLimite(em);
             try {
                 res = llamadas.ejecutar(() -> impl.reembolsar(cred, c.idExterno, m));
             } catch (PasarelaNoDisponible e) {
