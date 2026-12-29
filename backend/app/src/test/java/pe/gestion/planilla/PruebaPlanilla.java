@@ -6,7 +6,10 @@ import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.temporal.TemporalAdjusters;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
+
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 
 import com.fasterxml.jackson.databind.JsonNode;
 
@@ -71,6 +74,15 @@ public abstract class PruebaPlanilla extends PruebaCaja {
             Respuesta r = marcar(empleado, desde.plusDays(i), marcas[i]);
             assertThat(r.estado()).as(r.cuerpo().toString()).isEqualTo(200);
         }
+    }
+
+    /** Paga con {@code Idempotency-Key}; sin clave si es nula. */
+    protected Respuesta pagarPlanilla(String clave, List<String> periodos, String origen) {
+        var peticion = MockMvcRequestBuilders.post("/api/v1/planillas/pagos");
+        if (clave != null) peticion.header("Idempotency-Key", clave);
+        Map<String, Object> datos = new HashMap<>(Map.of("periodos", periodos, "origen", origen));
+        if ("EXTERNO".equals(origen)) datos.put("medio", "Yape");
+        return ejecutar(peticion, e.token(), datos);
     }
 
     protected JsonNode cargos(String empleado) {

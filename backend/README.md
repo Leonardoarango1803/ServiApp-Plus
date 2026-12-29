@@ -433,7 +433,7 @@ Cuando dos personas tocan a la vez el mismo cliente, cargo, caja o reporte del d
 
 Las operaciones de gastos fijos y alquileres piden su turno antes que la caja, el fondo y las cuentas de dinero.
 
-Todavía no lo siguen los depósitos y retiros entre la caja y una cuenta de dinero, el pago de varios periodos de planilla, los pedidos web con cupo o cupón y las cuentas de una misma venta entre sí.
+Todavía no lo siguen los depósitos y retiros entre la caja y una cuenta de dinero, los pedidos web con cupo o cupón y las cuentas de una misma venta entre sí.
 
 ### Tiempo máximo de espera
 
@@ -540,7 +540,9 @@ Cargos al personal:
 - El encargado puede reducir el descuento.
 - Los egresos `PAGO_PERSONAL` de la caja cuentan como pagos a cuenta del periodo.
 
-Los pagos salen de la caja, del fondo de guardado o de un medio externo, con idempotencia. Al anular un pago:
+Los pagos salen de la caja, del fondo de guardado o de un medio externo, y aceptan `Idempotency-Key` de hasta 100 caracteres. Repetir la misma clave con el mismo origen y los mismos periodos devuelve el pago ya hecho, aunque después se haya anulado. La misma clave con otros periodos u otro origen responde 409 `CONFLICTO` y no paga nada. Si todos los netos eran 0.00 no se movió dinero ni queda guardada la clave: repetirla responde 409 porque el periodo ya está pagado.
+
+Un pago se anula una sola vez, aunque lo pidan dos personas a la vez: la segunda recibe 409. Al anular un pago:
 - si salió de la caja, se registra un ingreso de reversión en la caja;
 - si salió del fondo, se registra una entrada en el fondo.
 

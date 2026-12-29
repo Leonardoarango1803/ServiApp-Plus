@@ -17,7 +17,8 @@ Al revisar esto aparecieron otros dos casos parecidos. Usar la misma clave para 
 - **BREAKING**: usar una clave ya usada para pagar otros periodos, o con otro origen, responde 409 `CONFLICTO`. Hoy devuelve el pago anterior con 200.
 - **BREAKING**: la clave admite hasta 100 caracteres, como en finanzas. Una más larga responde 400.
 - Si el mismo pago se envía dos veces a la vez con la misma clave, los dos reciben el mismo resultado. Hoy el segundo recibe un 409.
-- Generar la planilla de una sede, proponer su asistencia y pagar varios periodos bloquean los registros siempre en el mismo orden. Una operación espera a la otra y las dos terminan.
+- Pagar varios periodos bloquea los registros siempre en el mismo orden. Un pago espera al otro y los dos terminan.
+- Generar la planilla y proponer la asistencia a la vez no cambia: al programar se comprobó que no chocan, y queda una prueba.
 
 Fuera de alcance:
 - revisar si en datos ya guardados hay algún pago devuelto dos veces;
@@ -37,7 +38,7 @@ Ninguna.
 
 ## Impact
 
-- Módulo `personal`: `PagosPlanillaServicio`, `PlanillaServicio.generarLote`, `AsistenciaServicio.proponer` y `RepositoriosPersonal`.
+- Módulo `personal`: `PagosPlanillaServicio` y `RepositoriosPersonal`.
 - Sin migraciones, rutas, permisos ni dependencias nuevas.
 - Se programa sobre `limitar-personal-por-sede` (#14), que ya está en `main` de GitHub y cambia esas mismas clases. Los tres errores siguen en esa versión. Antes hay que traer esos commits a esta copia y resolver `filtrar-personal-por-sede`, un segundo intento del mismo issue que está aquí sin guardar.
 - Documentación: `backend/README.md`, en la sección de planilla, y `docs/seguridad/REGISTRO-AUDITORIA.md`.

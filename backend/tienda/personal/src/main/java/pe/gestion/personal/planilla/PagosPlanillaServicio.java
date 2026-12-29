@@ -4,9 +4,12 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
@@ -14,11 +17,14 @@ import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.PersistenceContext;
 import pe.gestion.compartido.api.AccesoModulo;
 import pe.gestion.compartido.api.EmpresaActual;
 import pe.gestion.compartido.api.PagosPersonalCaja;
 import pe.gestion.compartido.api.SedeConsulta;
 import pe.gestion.compartido.error.ErrorNegocio;
+import pe.gestion.compartido.persistencia.BloqueoTransaccional;
 import pe.gestion.compartido.seguridad.Modulos;
 import pe.gestion.compartido.tiempo.Fechas;
 import pe.gestion.personal.datos.Empleado;
@@ -66,6 +72,9 @@ public class PagosPlanillaServicio {
     private final AccesoPersonal accesoSede;
     private final EmpresaActual empresa;
 
+    @PersistenceContext
+    private EntityManager em;
+
     PagosPlanillaServicio(PlanillaServicio planilla, PeriodoRepositorio periodos, PagoPlanillaRepositorio pagos,
                           EmpleadoRepositorio empleados, PuestoRepositorio puestos,
                           ObjectProvider<PagosPersonalCaja> caja, AccesoModulo acceso, SedeConsulta sedes,
@@ -103,7 +112,7 @@ public class PagosPlanillaServicio {
     // ---------- Pago ----------
 
     @Transactional
-    public ResultadoPago pagar(Pago d, String clave) {
+    public ResultadoPago pagar(Pago d, String idempotencia) {
         if (d.periodos() == null || d.periodos().isEmpty()) {
             throw ErrorNegocio.validacion("periodos", "Indique los periodos a pagar");
         }
@@ -112,13 +121,14 @@ public class PagosPlanillaServicio {
             throw ErrorNegocio.validacion("origen", "El origen del pago es CAJA, FONDO o EXTERNO");
         }
         List<UUID> ids = new ArrayList<>(new LinkedHashSet<>(d.periodos()));
-        if (clave != null && !clave.isBlank()) {
-            List<PagoPlanilla> previos = pagos.findByIdempotenciaStartingWith(clave + ":");
+        String clave = clave(idempotencia);
+        if (clave != null) {
+            // El mismo envío dos veces a la vez: el segundo espera y encuentra el pago del primero.
+            BloqueoTransaccional.tomar(em, "PAGO_PLANILLA:" + clave);
+            List<PagoPlanilla> previos = pagos.findByIdempotenciaStartingWith(clave + ":").stream()
+                    .filter(g -> g.getIdempotencia().equals(clave + ":" + g.getPeriodoId())).toList();
             if (!previos.isEmpty()) {
-                List<PeriodoPago> pagados = previos.stream().map(PagoPlanilla::getPeriodoId).distinct()
-                        .map(id -> periodos.findById(id).orElseThrow()).toList();
-                pagados.forEach(p -> accesoSede.escribir(p.getSedeId()));
-                return resultado(pagados, previos, true);
+                return repetido(ids, origen, previos);
             }
         }
         if (PagoPlanilla.EXTERNO.equals(origen) && (d.medio() == null || d.medio().isBlank())) {
@@ -132,16 +142,23 @@ public class PagosPlanillaServicio {
         }
         // Bloqueo en orden estable para evitar abrazos mortales entre pagos concurrentes
         List<PeriodoPago> lista = ids.stream().sorted().map(planilla::bloquear).toList();
-        List<PagoPlanilla> registrados = new ArrayList<>();
-        for (UUID id : ids) {
-            PeriodoPago p = lista.stream().filter(x -> x.getId().equals(id)).findFirst().orElseThrow();
+        List<PeriodoPago> pedidos = ids.stream().map(id -> lista.stream().filter(x -> x.getId().equals(id)).findFirst()
+                .orElseThrow()).toList();
+        for (PeriodoPago p : pedidos) {
             if (!PeriodoPago.BORRADOR.equals(p.getEstado()) && !PeriodoPago.CONFIRMADO.equals(p.getEstado())) {
                 throw ErrorNegocio.conflicto("El periodo del " + p.getDesde() + " al " + p.getHasta() + " está "
                         + p.getEstado() + ": no se puede pagar").con("periodoId", p.getId());
             }
-            if (p.borrador()) {
-                planilla.confirmar(p, null, null);
-            }
+        }
+        // Confirmar bloquea los cargos de cada empleado: siempre en el mismo orden y todos antes que la caja o el fondo.
+        pedidos.stream().filter(PeriodoPago::borrador)
+                .sorted(Comparator.comparing((PeriodoPago p) -> p.getEmpleadoId().toString())
+                        .thenComparing(PeriodoPago::getDesde))
+                .forEach(p -> planilla.confirmar(p, null, null));
+        // Cada sede tiene su fondo y su caja: se toman siempre en el mismo orden, sea cual sea el pedido.
+        Map<UUID, PagoPlanilla> registrados = new HashMap<>();
+        for (PeriodoPago p : pedidos.stream()
+                .sorted(Comparator.comparing((PeriodoPago x) -> x.getSedeId().toString())).toList()) {
             if (PeriodoPago.PAGADO.equals(p.getEstado())) {
                 continue; // neto 0.00: queda pagado sin mover dinero
             }
@@ -151,7 +168,7 @@ public class PagosPlanillaServicio {
                     d.numeroOperacion() == null || d.numeroOperacion().isBlank() ? null : d.numeroOperacion().trim(),
                     PagoPlanilla.CAJA.equals(origen) ? d.cajaId() : null,
                     PagoPlanilla.FONDO.equals(origen) ? d.apartadoId() : null,
-                    clave == null || clave.isBlank() ? null : clave + ":" + p.getId());
+                    clave == null ? null : clave + ":" + p.getId());
             if (PagoPlanilla.CAJA.equals(origen)) {
                 PagosPersonalCaja.Salida s = c.pagarDesdeCaja(p.getSedeId(), d.cajaId(), e.getId(), p.getNeto(),
                         pago.getId(), motivo(e, p));
@@ -161,14 +178,44 @@ public class PagosPlanillaServicio {
                         p.getNeto(), fecha, pago.getId(), motivo(e, p));
                 pago.registrado(s.movimientoId(), s.sesionId(), s.apartadoId());
             }
-            registrados.add(pagos.save(pago));
+            registrados.put(p.getId(), pagos.save(pago));
             p.setEstado(PeriodoPago.PAGADO);
         }
         periodos.saveAll(lista);
         pagos.flush();
         periodos.flush();
-        return resultado(ids.stream().map(id -> lista.stream().filter(x -> x.getId().equals(id)).findFirst()
-                .orElseThrow()).toList(), registrados, false);
+        return resultado(pedidos, ids.stream().map(registrados::get).filter(Objects::nonNull).toList(), false);
+    }
+
+    private static String clave(String clave) {
+        if (clave == null || clave.isBlank()) {
+            return null;
+        }
+        String c = clave.trim();
+        if (c.length() > 100) {
+            throw ErrorNegocio.validacion("Idempotency-Key", "La clave de idempotencia admite hasta 100 caracteres");
+        }
+        return c;
+    }
+
+    /**
+     * Lo ya pagado con la clave, si ahora se pide lo mismo: el mismo origen y los periodos que se pagaron con ella. Un
+     * periodo que quedó pagado con neto 0.00 no registró pago, así que también se acepta, aunque luego se anulara.
+     */
+    private ResultadoPago repetido(List<UUID> ids, String origen, List<PagoPlanilla> previos) {
+        List<UUID> pagados = previos.stream().map(PagoPlanilla::getPeriodoId).toList();
+        pagados.forEach(id -> accesoSede.escribir(periodos.findById(id).orElseThrow().getSedeId()));
+        List<PeriodoPago> pedidos = ids.stream().map(periodos::findById).flatMap(Optional::stream).toList();
+        boolean mismo = pedidos.size() == ids.size() && ids.containsAll(pagados)
+                && previos.stream().allMatch(g -> origen.equals(g.getOrigen()))
+                && pedidos.stream().allMatch(p -> pagados.contains(p.getId())
+                        || (PeriodoPago.PAGADO.equals(p.getEstado()) || PeriodoPago.ANULADO.equals(p.getEstado()))
+                                && p.getNeto().signum() == 0);
+        if (!mismo) {
+            throw ErrorNegocio.conflicto("La clave de idempotencia ya se usó en otra operación");
+        }
+        pedidos.forEach(p -> accesoSede.escribir(p.getSedeId()));
+        return resultado(pedidos, previos, true);
     }
 
     private ResultadoPago resultado(List<PeriodoPago> ps, List<PagoPlanilla> gs, boolean repetido) {
@@ -186,9 +233,10 @@ public class PagosPlanillaServicio {
         if (motivo == null || motivo.isBlank()) {
             throw ErrorNegocio.validacion("motivo", "El motivo de anulación es obligatorio");
         }
-        PagoPlanilla pago = pagos.findById(pagoId).orElseThrow(() -> ErrorNegocio.noEncontrado("Pago no encontrado"));
-        PeriodoPago p = planilla.bloquear(pago.getPeriodoId());
-        pago = pagos.findById(pagoId).orElseThrow();
+        // El pago se lee recién con el periodo bloqueado: leído antes, no se vería que otra persona ya lo anuló.
+        PeriodoPago p = planilla.bloquear(pagos.periodoDe(pagoId)
+                .orElseThrow(() -> ErrorNegocio.noEncontrado("Pago no encontrado")));
+        PagoPlanilla pago = pagos.findById(pagoId).orElseThrow();
         if (!pago.vigente()) {
             throw ErrorNegocio.conflicto("El pago ya está anulado");
         }

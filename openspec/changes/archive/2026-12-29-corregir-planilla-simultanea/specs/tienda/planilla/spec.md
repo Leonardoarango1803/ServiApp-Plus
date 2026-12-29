@@ -12,7 +12,7 @@ Un pago de planilla SHALL anularse una sola vez, aunque se pida a la vez desde d
 - **THEN** una recibe 200 y la otra 409, y el saldo del fondo sube 500.00 una sola vez
 
 ### Requirement: Clave de idempotencia exacta en los pagos
-Un pago de planilla SHALL tomarse por repetido solo si su clave de idempotencia es idéntica a la usada y pide lo mismo: el mismo origen y los periodos que se pagaron con ella. La misma clave con otros periodos u otro origen MUST responder 409 sin pagar nada. Una clave de más de 100 caracteres MUST responder 400.
+Un pago de planilla SHALL tomarse por repetido solo si su clave de idempotencia es idéntica a la usada y pide lo mismo: el mismo origen y los periodos que se pagaron con ella. La misma clave con otros periodos u otro origen MUST responder 409 sin pagar nada. Una clave de más de 100 caracteres MUST responder 400. Un pago en el que todos los netos son 0.00 no mueve dinero y no guarda su clave.
 
 #### Scenario: Claves parecidas
 - **WHEN** se pagó un periodo con la clave "abc:def" y luego se paga otro con la clave "abc"
@@ -40,3 +40,7 @@ Generar la planilla de una sede, proponer su asistencia y pagar varios periodos 
 #### Scenario: Dos pagos con los mismos empleados
 - **WHEN** se pagan a la vez dos grupos de periodos distintos de los mismos dos empleados, pedidos en orden contrario
 - **THEN** los dos pagos se registran completos
+
+#### Scenario: Dos pagos de varias sedes desde el fondo
+- **WHEN** se pagan a la vez desde el fondo dos grupos de periodos de las mismas sedes, pedidos en orden contrario
+- **THEN** los dos pagos se registran completos y cada fondo baja lo que le toca

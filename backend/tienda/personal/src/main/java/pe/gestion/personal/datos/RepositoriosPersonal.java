@@ -138,6 +138,10 @@ public final class RepositoriosPersonal {
     }
 
     public interface PagoPlanillaRepositorio extends JpaRepository<PagoPlanilla, UUID> {
+        /** El periodo del pago, sin cargar el pago: se lee después de bloquear el periodo. */
+        @Query("select g.periodoId from PagoPlanilla g where g.id = ?1")
+        Optional<UUID> periodoDe(UUID pagoId);
+
         List<PagoPlanilla> findByIdempotenciaStartingWith(String prefijo);
 
         Optional<PagoPlanilla> findByIdempotencia(String idempotencia);

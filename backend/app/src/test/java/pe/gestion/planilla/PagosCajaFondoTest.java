@@ -86,4 +86,64 @@ class PagosCajaFondoTest extends PruebaPlanilla {
         assertThat(d(despues.path("salidasPorNaturaleza").path("PAGO_PERSONAL"))).isEqualByComparingTo("0");
         assertThat(d(despues.path("entradas"))).isEqualByComparingTo("2000");
     }
+
+    private String estado(String periodo) {
+        return get_(P + "/periodos/" + periodo, e.token()).cuerpo().path("estado").asText();
+    }
+
+    private static JsonNode ok(Respuesta r, int estado) {
+        assertThat(r.estado()).as(r.cuerpo().toString()).isEqualTo(estado);
+        return r.cuerpo();
+    }
+
+    /** Cambio corregir-planilla-simultanea (issue #36): solo la clave idéntica es una repetición. */
+    @Test
+    void clavesParecidasSonPagosDistintos() {
+        String brigida = periodoDeHoy("Brígida", 100);
+        String showy = periodoDeHoy("Showy", 80);
+        ok(pagarPlanilla("abc:def", List.of(brigida), "EXTERNO"), 201);
+        ok(pagarPlanilla("abc", List.of(showy), "EXTERNO"), 201);
+        assertThat(estado(showy)).isEqualTo("PAGADO");
+        assertThat(ok(pagarPlanilla(" abc ", List.of(showy), "EXTERNO"), 200).path("repetido").asBoolean()).isTrue();
+    }
+
+    @Test
+    void laMismaClaveConOtroContenidoNoPaga() {
+        String brigida = periodoDeHoy("Brígida", 100);
+        String showy = periodoDeHoy("Showy", 80);
+        String pago = ok(pagarPlanilla("K-1", List.of(brigida), "EXTERNO"), 201).path("pagos").get(0).path("id").asText();
+        assertThat(pagarPlanilla("K-1", List.of(showy), "EXTERNO").codigo()).isEqualTo("CONFLICTO");
+        assertThat(pagarPlanilla("K-1", List.of(brigida, showy), "EXTERNO").codigo()).isEqualTo("CONFLICTO");
+        assertThat(pagarPlanilla("K-1", List.of(brigida), "CAJA").codigo()).isEqualTo("CONFLICTO");
+        assertThat(estado(showy)).isEqualTo("BORRADOR");
+
+        ok(post_(P + "/pagos/" + pago + "/anulacion", e.token(), Map.of("motivo", "Error")), 200);
+        JsonNode repetido = ok(pagarPlanilla("K-1", List.of(brigida), "EXTERNO"), 200);
+        assertThat(repetido.path("pagos").get(0).path("estado").asText()).isEqualTo("ANULADO");
+        assertThat(estado(brigida)).as("para pagar de nuevo se usa otra clave").isEqualTo("CONFIRMADO");
+        ok(pagarPlanilla("K-2", List.of(brigida), "EXTERNO"), 201);
+
+        assertThat(pagarPlanilla("x".repeat(101), List.of(showy), "EXTERNO").estado()).isEqualTo(400);
+        ok(pagarPlanilla("x".repeat(100), List.of(showy), "EXTERNO"), 201);
+    }
+
+    @Test
+    void repetirUnLoteConUnNetoEnCero() {
+        String sesion = abrirOk(e.token(), caja("CAJA-1"), 500);
+        String sinNeto = periodoDeHoy("Cero", 50);
+        String empleado = get_(P + "/periodos/" + sinNeto, e.token()).cuerpo().path("empleadoId").asText();
+        ok(movimiento(e.token(), sesion, "EGRESO", "ADELANTO_PERSONAL", 50, "Adelanto", empleado), 201);
+        assertThat(d(ok(post_(P + "/periodos/" + sinNeto + "/recalculo", e.token(), Map.of()), 200).path("neto")))
+                .isEqualByComparingTo("0");
+        String angel = periodoDeHoy("Ángel", 230);
+        String pago = ok(pagarPlanilla("LOTE", List.of(sinNeto, angel), "CAJA"), 201).path("pagos").get(0).path("id")
+                .asText();
+        JsonNode r = ok(pagarPlanilla("LOTE", List.of(sinNeto, angel), "CAJA"), 200);
+        assertThat(r.path("pagos")).hasSize(1);
+        assertThat(r.path("pagos").get(0).path("id").asText()).isEqualTo(pago);
+        assertThat(r.path("periodos")).hasSize(2);
+        ok(post_(P + "/periodos/" + sinNeto + "/anulacion", e.token(), Map.of("motivo", "Error")), 200);
+        ok(pagarPlanilla("LOTE", List.of(sinNeto, angel), "CAJA"), 200);
+        assertThat(d(sesion(e.token(), sesion).path("esperado"))).isEqualByComparingTo("220");
+    }
 }
