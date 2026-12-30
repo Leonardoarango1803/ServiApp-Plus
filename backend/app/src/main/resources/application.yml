@@ -95,6 +95,10 @@ app:
       # Vigencia del primer acceso (enlace o clave temporal) y página del frontend que recibe el enlace.
       vigencia: 72h
       url-enlace: ${CONTRASENA_URL_ENLACE:}
+    recuperacion:
+      # Vigencia del enlace de recuperación y máximo de enlaces por cuenta en una hora. Usa la misma página.
+      vigencia: 1h
+      maximo-por-hora: 3
   sesion:
     # La cookie de sesión solo viaja por HTTPS. Apagar únicamente en desarrollo, si se entra por HTTP desde otro equipo.
     cookie-segura: ${SESION_COOKIE_SEGURA:true}

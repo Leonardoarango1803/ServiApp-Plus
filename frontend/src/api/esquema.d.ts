@@ -2381,6 +2381,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/plataforma/operadores/{operadorId}/recuperacion": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Envía a un operador un enlace para crear otra contraseña; pide un motivo */
+        post: operations["recuperarOperador"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/plataforma/operadores/{operadorId}/acceso": {
         parameters: {
             query?: never;
@@ -2759,6 +2776,23 @@ export interface paths {
         put?: never;
         /** Revierte la baja dentro del plazo de retiro */
         post: operations["revertir"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/plataforma/empresas/{empresaId}/administrador/recuperacion": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Envía al administrador un enlace para crear otra contraseña; pide un motivo */
+        post: operations["recuperarAdministrador"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4815,6 +4849,23 @@ export interface paths {
         put?: never;
         /** Cierra la sesión: invalida el token de renovación de la cookie y la borra */
         post: operations["salir_1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/recuperacion": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Pide un enlace para crear una contraseña nueva; responde igual exista o no la cuenta */
+        post: operations["recuperar"];
         delete?: never;
         options?: never;
         head?: never;
@@ -11694,6 +11745,15 @@ export interface components {
             activo?: boolean;
             accesoNuevo?: components["schemas"]["pe.gestion.auth.AccesosApi.Entregado"];
         };
+        "pe.gestion.plataforma.web.BackofficeController.MotivoRecuperacion": {
+            motivo?: string;
+        };
+        "pe.gestion.auth.RecuperacionApi.Enviado": {
+            correo?: string;
+            /** Format: date-time */
+            vence?: string;
+            correoEnviado?: boolean;
+        };
         "pe.gestion.plataforma.web.NuevoAcceso": {
             /** @enum {string} */
             entrega?: "CORREO" | "PANTALLA";
@@ -13334,6 +13394,13 @@ export interface components {
             /** Format: email */
             correo: string;
             clave: string;
+        };
+        "pe.gestion.auth.web.AuthController.Recuperacion": {
+            /** Format: email */
+            correo: string;
+        };
+        "pe.gestion.auth.web.AuthController.PedidoRecibido": {
+            mensaje?: string;
         };
         "pe.gestion.auth.web.AuthController.Aceptacion": {
             token?: string;
@@ -21005,6 +21072,32 @@ export interface operations {
             };
         };
     };
+    recuperarOperador: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                operadorId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["pe.gestion.plataforma.web.BackofficeController.MotivoRecuperacion"];
+            };
+        };
+        responses: {
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["pe.gestion.auth.RecuperacionApi.Enviado"];
+                };
+            };
+        };
+    };
     renovarAcceso: {
         parameters: {
             query?: never;
@@ -21738,6 +21831,32 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["pe.gestion.plataforma.respaldos.BajasServicio.BajaVista"];
+                };
+            };
+        };
+    };
+    recuperarAdministrador: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                empresaId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["pe.gestion.plataforma.web.BackofficeController.MotivoRecuperacion"];
+            };
+        };
+        responses: {
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["pe.gestion.auth.RecuperacionApi.Enviado"];
                 };
             };
         };
@@ -25527,6 +25646,30 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    recuperar: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["pe.gestion.auth.web.AuthController.Recuperacion"];
+            };
+        };
+        responses: {
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["pe.gestion.auth.web.AuthController.PedidoRecibido"];
+                };
             };
         };
     };

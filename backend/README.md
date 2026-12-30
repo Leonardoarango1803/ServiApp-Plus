@@ -134,6 +134,16 @@ El equipo de la plataforma no fija la contraseña de nadie. Cuando registra una 
 - La ficha de la empresa trae `accesoAdministrador` y la lista de operadores, `acceso`: `{estado, entrega, vence}` con `PENDIENTE`, `VENCIDO` o `CREADO`. El historial registra `ACCESO` con la forma de entrega y quién la hizo.
 - Una contraseña tiene de 8 caracteres a 72 bytes. Fuera de eso, 400 en `clave`, también en el registro y en las invitaciones.
 
+## Recuperar la contraseña
+
+Quien olvidó su contraseña pide un enlace, que llega al correo de su cuenta, vence en 1 hora (`app.auth.recuperacion.vigencia`) y sirve una sola vez. Lo recibe la misma página que el primer acceso (`CONTRASENA_URL_ENLACE`) y se usa con `POST /api/v1/auth/contrasena`.
+
+- `POST /api/v1/auth/recuperacion {correo}` (pública, dentro del límite por IP) responde el mismo 202 exista o no la cuenta. Buscarla y enviar el correo ocurre después de responder. Pedir el enlace no cambia la contraseña, no cierra sesiones y no anula un primer acceso pendiente.
+- `POST /api/v1/plataforma/empresas/{empresaId}/administrador/recuperacion {motivo}` y `POST /api/v1/plataforma/operadores/{operadorId}/recuperacion {motivo}` (solo ADMIN) lo envían al administrador inicial de una empresa o a un operador activo. Responden 202 `{correo, vence, correoEnviado}`, nunca el enlace. El historial de cada empresa que administra esa cuenta registra `RECUPERACION` con el motivo; en la base de control, `auth.enlace_contrasena` guarda quién lo pidió y por qué, también para los operadores.
+- **Máximo:** 3 enlaces por cuenta en una hora (`app.auth.recuperacion.maximo-por-hora`), sin importar quién los pida. En la ruta pública, el siguiente responde igual y no envía nada; a un operador le responde 429 `DEMASIADOS_ENVIOS`. Cuentan los que salieron: si el envío falla, ese enlace se descarta y el anterior sigue sirviendo. Cada enlace enviado anula el de recuperación anterior.
+- **Al usarlo** se guarda la contraseña nueva, se quita el bloqueo por intentos, se cierran todas las sesiones y los accesos de soporte del operador, el correo queda verificado, se anulan los demás enlaces de la cuenta y sale un aviso por correo. Si el aviso falla, el cambio se mantiene. Un token de acceso ya entregado sirve hasta que vence, 15 minutos como máximo; en ese rato, el de un operador todavía podría abrir otro acceso de soporte. Ante una sesión robada, conviene desactivar al operador y reactivarlo después de que cambie su contraseña.
+- **Otros errores:** 409 `ACCESO_PENDIENTE` si la persona aún no creó su contraseña (le corresponde otro [primer acceso](#primer-acceso)), 409 `CUENTA_INACTIVA` u `OPERADOR_INACTIVO`, 409 si la empresa está dada de baja o eliminada, y 422 `CORREO_NO_CONFIGURADO` sin correo saliente.
+
 ## Usuarios de la empresa e invitaciones
 
 Quien invita nunca fija la clave de nadie. **Cambio incompatible:** `POST /api/v1/usuarios` ya no usa `claveTemporal`; si llega, se ignora.
@@ -186,7 +196,7 @@ Los operadores se gestionan en `/operadores` (solo ADMIN): `GET`, `POST {correo,
 - `POST /empresas/{empresaId}/suspension {motivo}` y `POST /empresas/{empresaId}/reactivacion {motivo}`. Al reactivar, la empresa queda `VENCIDA` si su período y su gracia ya terminaron.
 - `POST /empresas/{empresaId}/extension-prueba {dias, motivo}`: de 1 a 30 días, hasta 60 en total. Una prueba vencida se reabre desde hoy. Una empresa con plan pagado responde 409 `NO_ESTA_EN_PRUEBA`.
 - `GET|POST /empresas/{empresaId}/notas` y `DELETE /empresas/{empresaId}/notas/{notaId}` (solo el autor o un ADMIN).
-- `GET /empresas/{empresaId}/historial?tipo&pagina&tamano`: registro, activación, estados, planes, pagos (`PAGO` incluye los anulados), extensiones, módulos, notas, implementación, soporte, marca y accesos entregados al administrador, con el operador (nulo en los procesos nocturnos).
+- `GET /empresas/{empresaId}/historial?tipo&pagina&tamano`: registro, activación, estados, planes, pagos (`PAGO` incluye los anulados), extensiones, módulos, notas, implementación, soporte, marca, accesos entregados al administrador y enlaces de recuperación, con el operador (nulo en los procesos nocturnos).
 
 **Marca de la empresa.** El nombre comercial y el logo con que la empresa ve la aplicación. Solo se muestran con un plan pagado; con el plan de prueba se ve la marca de ServiApp Plus.
 

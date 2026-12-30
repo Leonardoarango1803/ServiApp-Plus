@@ -12,6 +12,7 @@ import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -40,7 +41,7 @@ import pe.gestion.compartido.seguridad.UsuarioActual;
 public class AccesosApi {
 
     private static final Logger log = LoggerFactory.getLogger(AccesosApi.class);
-    private static final DateTimeFormatter FECHA = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm 'UTC'");
+    static final DateTimeFormatter FECHA = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm 'UTC'");
 
     public static final String PENDIENTE = "PENDIENTE";
     public static final String VENCIDO = "VENCIDO";
@@ -76,6 +77,9 @@ public class AccesosApi {
     /** Si la persona ya creó su contraseña (PENDIENTE, VENCIDO o CREADO). Nunca lleva la clave ni el enlace. */
     public record Estado(String estado, Entrega entrega, OffsetDateTime vence) {}
 
+    /** Cuenta que acaba de crear su contraseña; {@code recuperada} si el enlace era de recuperación. */
+    record ContrasenaCreada(UUID usuarioId, String correo, String saludo, boolean recuperada) {}
+
     /** Cuenta que administrará una empresa; {@code acceso} es nulo si ya existía. */
     public record Administrador(UUID usuarioId, Emitido acceso) {}
 
@@ -85,10 +89,12 @@ public class AccesosApi {
     private final PasswordEncoder encoder;
     private final PropiedadesSeguridad.Contrasena propiedades;
     private final ObjectProvider<CorreoPlataforma> correo;
+    private final ApplicationEventPublisher eventos;
 
     AccesosApi(UsuarioRepositorio usuarios, EnlaceContrasenaRepositorio enlaces, SesionesPersona sesiones,
                PasswordEncoder encoder, PropiedadesSeguridad.Contrasena propiedades,
-               ObjectProvider<CorreoPlataforma> correo) {
+               ObjectProvider<CorreoPlataforma> correo, ApplicationEventPublisher eventos) {
+        this.eventos = eventos;
         this.usuarios = usuarios;
         this.enlaces = enlaces;
         this.sesiones = sesiones;
@@ -172,10 +178,13 @@ public class AccesosApi {
     // ---------- Entregar ----------
 
     private CorreoPlataforma correoConfigurado() {
+        return correoConfigurado("La plataforma no tiene correo saliente configurado; elija la entrega en pantalla");
+    }
+
+    CorreoPlataforma correoConfigurado(String siFalta) {
         CorreoPlataforma c = correo.getIfAvailable();
         if (c == null || !c.configurado() || propiedades.urlEnlace().isBlank()) {
-            throw ErrorNegocio.regla("CORREO_NO_CONFIGURADO",
-                    "La plataforma no tiene correo saliente configurado; elija la entrega en pantalla");
+            throw ErrorNegocio.regla("CORREO_NO_CONFIGURADO", siFalta);
         }
         return c;
     }
@@ -203,9 +212,14 @@ public class AccesosApi {
         return new Entregado(acceso.entrega(), acceso.vence(), null, enviado);
     }
 
-    private void enviar(CorreoPlataforma c, Emitido acceso) {
+    /** Dirección de la página que recibe el token. */
+    String enlace(String token) {
         String url = propiedades.urlEnlace();
-        String enlace = url + (url.contains("?") ? "&" : "?") + "token=" + acceso.secreto();
+        return url + (url.contains("?") ? "&" : "?") + "token=" + token;
+    }
+
+    private void enviar(CorreoPlataforma c, Emitido acceso) {
+        String enlace = enlace(acceso.secreto());
         String vence = FECHA.format(acceso.vence());
         String texto = "Hola " + acceso.nombre() + ",\n\n"
                 + "Ya tienes una cuenta con este correo. Para crear tu contraseña, abre este enlace antes del " + vence
@@ -225,11 +239,11 @@ public class AccesosApi {
     }
 
     /**
-     * Guarda la contraseña que elige quien abrió el enlace, cierra las sesiones de la cuenta y deja el correo
-     * verificado. No abre una sesión.
+     * Guarda la contraseña que elige quien abrió el enlace, anula los demás enlaces, cierra las sesiones de la cuenta y
+     * deja el correo verificado. No abre una sesión.
      */
     @TransaccionControl
-    public void crearContrasena(String token, String clave) {
+    ContrasenaCreada crearContrasena(String token, String clave) {
         if (token == null || token.isBlank()) {
             throw enlaceNoVigente();
         }
@@ -242,8 +256,24 @@ public class AccesosApi {
                 .orElseThrow(AccesosApi::enlaceNoVigente);
         CuentasApi.validarClave(clave);
         enlace.usar(ahora);
+        enlaces.abiertos(u.getId()).stream().filter(e -> !e.getId().equals(enlace.getId()))
+                .forEach(e -> e.anular(ahora));
+        String saludo = saludo(u);
         u.establecerClaveVerificada(encoder.encode(clave));
         sesiones.cerrarTodas(u.getId());
+        if (u.getRolOperador() != null) {
+            // Los accesos de soporte duran horas y no dependen de la sesión.
+            eventos.publishEvent(new OperadorRevocado(u.getId(), OperadorRevocado.CONTRASENA_RECUPERADA));
+        }
+        return new ContrasenaCreada(u.getId(), u.getCorreo(), saludo, !enlace.esDePrimerAcceso());
+    }
+
+    /**
+     * Cómo empieza un correo a esa cuenta. El nombre de una cuenta del registro público sin verificar lo pudo escribir
+     * cualquiera: no va en un correo de la plataforma.
+     */
+    static String saludo(Usuario u) {
+        return u.isCorreoVerificado() || u.isCreadaPorPlataforma() ? "Hola " + u.getNombre() + "," : "Hola,";
     }
 
     // ---------- Consultar ----------

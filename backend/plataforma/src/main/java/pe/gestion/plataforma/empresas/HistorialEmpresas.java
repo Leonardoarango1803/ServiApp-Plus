@@ -38,9 +38,12 @@ public class HistorialEmpresas {
     /** Primer acceso entregado al administrador, con su forma de entrega: quién vio una clave. */
     public static final String ACCESO = "ACCESO";
 
+    /** Enlace de recuperación enviado al administrador por pedido de un operador, con su motivo. */
+    public static final String RECUPERACION = "RECUPERACION";
+
     private static final java.util.Set<String> TIPOS = java.util.Set.of(REGISTRO, ACTIVACION, ESTADO, PLAN, PAGO,
             PAGO_ANULADO, PRUEBA_EXTENDIDA, MODULO, NOTA, IMPLEMENTACION, SOPORTE, RESPALDO, RESTAURACION, BAJA,
-            RUC_VERIFICADO, MARCA, ACCESO);
+            RUC_VERIFICADO, MARCA, ACCESO, RECUPERACION);
 
     public record EventoVista(UUID id, String tipo, Map<String, Object> detalle, UUID operadorId,
                               OffsetDateTime fecha) {

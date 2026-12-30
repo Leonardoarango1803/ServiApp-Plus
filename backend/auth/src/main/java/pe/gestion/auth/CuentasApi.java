@@ -534,10 +534,16 @@ public class CuentasApi {
     /** Emite otro acceso para un operador activo que no haya creado su contraseña. */
     @TransaccionControl
     public AccesosApi.Emitido renovarAccesoOperador(UUID id, AccesosApi.Entrega entrega) {
+        exigirOperadorActivo(id);
+        return accesos.renovar(id, entrega);
+    }
+
+    /** Falla si no es un operador activo; toma su turno. */
+    @TransaccionControl
+    public void exigirOperadorActivo(UUID id) {
         if (!operador(id).isOperador()) {
             throw new ErrorNegocio(HttpStatus.CONFLICT, "OPERADOR_INACTIVO", "El operador no está activo");
         }
-        return accesos.renovar(id, entrega);
     }
 
     @TransaccionControl

@@ -22,6 +22,7 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.bind.annotation.PatchMapping;
 
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Email;
@@ -29,6 +30,7 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import pe.gestion.auth.AccesosApi;
 import pe.gestion.auth.CuentasApi;
+import pe.gestion.auth.RecuperacionApi;
 import pe.gestion.compartido.api.Pagina;
 import pe.gestion.plataforma.empresas.AdministracionEmpresas;
 import pe.gestion.plataforma.empresas.CicloVidaEmpresas;
@@ -63,6 +65,8 @@ class BackofficeController {
     /** El operador y su acceso, nulo si la cuenta ya existía. */
     record OperadorRegistrado(UUID id, String correo, String nombre, String rol, boolean activo,
                               AccesosApi.Entregado accesoNuevo) {}
+
+    record MotivoRecuperacion(@Schema(maxLength = 300) String motivo) {}
 
     record CambioRol(@NotBlank String rol) {}
 
@@ -246,6 +250,24 @@ class BackofficeController {
                                                               @RequestBody(required = false) NuevoAcceso s) {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(
                 registro.renovarAccesoOperador(operadorId, NuevoAcceso.entrega(s)));
+    }
+
+    @PostMapping("/empresas/{empresaId}/administrador/recuperacion")
+    @ResponseStatus(HttpStatus.ACCEPTED)
+    @PreAuthorize(RolesOperador.ADMIN)
+    @Operation(summary = "Envía al administrador un enlace para crear otra contraseña; pide un motivo")
+    public RecuperacionApi.Enviado recuperarAdministrador(@PathVariable("empresaId") UUID id,
+                                                              @RequestBody MotivoRecuperacion s) {
+        return registro.recuperarAdministrador(id, s.motivo());
+    }
+
+    @PostMapping("/operadores/{operadorId}/recuperacion")
+    @ResponseStatus(HttpStatus.ACCEPTED)
+    @PreAuthorize(RolesOperador.ADMIN)
+    @Operation(summary = "Envía a un operador un enlace para crear otra contraseña; pide un motivo")
+    public RecuperacionApi.Enviado recuperarOperador(@PathVariable("operadorId") UUID id,
+                                                         @RequestBody MotivoRecuperacion s) {
+        return registro.recuperarOperador(id, s.motivo());
     }
 
     @PutMapping("/operadores/{id}/rol")

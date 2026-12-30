@@ -65,6 +65,25 @@ class SoporteOperadorRevocadoTest extends PruebaBackoffice {
     }
 
     @Test
+    void operadorQueRecuperaSuContrasenaPierdeSusAccesos() {
+        OperadorPrueba op = operador("SOPORTE");
+        EmpresaPrueba e = nuevaEmpresa();
+        String token = abrir(op, e);
+        assertThat(get_("/api/v1/almacenes", token).estado()).isEqualTo(200);
+        String correo = filas(CONTROL, "SELECT correo FROM auth.usuario WHERE id = '" + op.id() + "'").get(0)
+                .get("correo").toString();
+
+        assertThat(post_("/api/v1/plataforma/operadores/" + op.id() + "/recuperacion", tokenOperador(),
+                Map.of("motivo", "Perdió su equipo")).estado()).isEqualTo(202);
+        assertThat(get_("/api/v1/almacenes", token).estado()).as("pedirlo no cierra nada").isEqualTo(200);
+        assertThat(post_("/api/v1/auth/contrasena", null, Map.of("token", correoPlataforma.ultimoToken(correo),
+                "clave", "MiClaveNueva9")).estado()).isEqualTo(204);
+
+        assertThat(get_("/api/v1/almacenes", token).estado()).isEqualTo(401);
+        assertThat(accesoEnEmpresa(e).path("motivoCierre").asText()).isEqualTo("OPERADOR_CONTRASENA_RECUPERADA");
+    }
+
+    @Test
     void tokenDeUnOperadorInactivoSinAccesoCerrado() {
         OperadorPrueba op = operador("SOPORTE");
         EmpresaPrueba e = nuevaEmpresa();

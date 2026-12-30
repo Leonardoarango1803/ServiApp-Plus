@@ -27,6 +27,10 @@ public final class PropiedadesSeguridad {
     @ConfigurationProperties("app.auth.contrasena")
     public record Contrasena(@DefaultValue("72h") Duration vigencia, @DefaultValue("") String urlEnlace) {}
 
+    /** Vigencia de los enlaces de recuperación y cuántos se envían como máximo a una cuenta en una hora. */
+    @ConfigurationProperties("app.auth.recuperacion")
+    public record Recuperacion(@DefaultValue("1h") Duration vigencia, @DefaultValue("3") int maximoPorHora) {}
+
     /** La cookie de sesión solo viaja por HTTPS; se apaga únicamente en desarrollo. */
     @ConfigurationProperties("app.sesion")
     public record Sesion(@DefaultValue("true") boolean cookieSegura) {}

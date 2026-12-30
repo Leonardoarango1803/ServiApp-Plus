@@ -20,10 +20,12 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 import pe.gestion.auth.AccesosApi;
 import pe.gestion.auth.CuentasApi;
+import pe.gestion.auth.RecuperacionApi;
 import pe.gestion.compartido.api.Parametros;
 import pe.gestion.compartido.error.ErrorNegocio;
 import pe.gestion.compartido.persistencia.ConfiguracionPersistencia;
 import pe.gestion.compartido.persistencia.TransaccionControl;
+import pe.gestion.compartido.seguridad.UsuarioActual;
 import pe.gestion.compartido.red.DireccionIp;
 import pe.gestion.compartido.tiempo.Fechas;
 import pe.gestion.plataforma.control.Empresa;
@@ -75,14 +77,17 @@ public class RegistroEmpresas {
     private final TrabajoRepositorio trabajos;
     private final CuentasApi cuentas;
     private final AccesosApi accesos;
+    private final RecuperacionApi recuperacion;
     private final HistorialEmpresas historial;
     private final TransactionTemplate tx;
     private final Parametros parametros;
 
     RegistroEmpresas(EmpresaRepositorio empresas, PlanRepositorio planes, RubroRepositorio rubros,
                      EmpresaModuloRepositorio contrataciones, TrabajoRepositorio trabajos, CuentasApi cuentas,
-                     AccesosApi accesos, HistorialEmpresas historial, Parametros parametros,
+                     AccesosApi accesos, RecuperacionApi recuperacion, HistorialEmpresas historial,
+                     Parametros parametros,
                      @Qualifier(ConfiguracionPersistencia.TX_CONTROL) PlatformTransactionManager txControl) {
+        this.recuperacion = recuperacion;
         this.historial = historial;
         this.parametros = parametros;
         this.tx = new TransactionTemplate(txControl);
@@ -133,19 +138,49 @@ public class RegistroEmpresas {
     /** Emite otro acceso para el administrador inicial y lo entrega; el anterior deja de servir. */
     public AccesosApi.Entregado renovarAcceso(UUID empresaId, AccesosApi.Entrega entrega) {
         AccesosApi.Emitido acceso = tx.execute(estado -> {
-            Empresa e = empresas.findById(empresaId)
-                    .orElseThrow(() -> ErrorNegocio.noEncontrado("Empresa no encontrada"));
-            if (e.getEstado() == Empresa.Estado.DADA_DE_BAJA || e.getEstado() == Empresa.Estado.ELIMINADA) {
-                throw ErrorNegocio.conflicto("La empresa está dada de baja o eliminada");
-            }
-            UUID administrador = trabajos.findFirstByEmpresaIdOrderByCreadoEnDesc(empresaId)
-                    .map(TrabajoAprovisionamiento::getAdministrador)
-                    .orElseThrow(() -> ErrorNegocio.noEncontrado("La empresa no tiene un administrador inicial"));
-            AccesosApi.Emitido nuevo = accesos.renovar(administrador, entrega);
+            AccesosApi.Emitido nuevo = accesos.renovar(administradorInicial(empresaId), entrega);
             anotarAcceso(nuevo);
             return nuevo;
         });
         return accesos.entregar(acceso);
+    }
+
+    private UUID administradorInicial(UUID empresaId) {
+        Empresa e = empresas.findById(empresaId)
+                .orElseThrow(() -> ErrorNegocio.noEncontrado("Empresa no encontrada"));
+        if (e.getEstado() == Empresa.Estado.DADA_DE_BAJA || e.getEstado() == Empresa.Estado.ELIMINADA) {
+            throw ErrorNegocio.conflicto("La empresa está dada de baja o eliminada");
+        }
+        return trabajos.findFirstByEmpresaIdOrderByCreadoEnDesc(empresaId)
+                .map(TrabajoAprovisionamiento::getAdministrador)
+                .orElseThrow(() -> ErrorNegocio.noEncontrado("La empresa no tiene un administrador inicial"));
+    }
+
+    /** Envía al administrador inicial un enlace para crear otra contraseña, con el motivo de quien lo pide. */
+    public RecuperacionApi.Enviado recuperarAdministrador(UUID empresaId, String motivo) {
+        return recuperar(() -> administradorInicial(empresaId), motivo);
+    }
+
+    /** Envía a un operador activo un enlace para crear otra contraseña, con el motivo de quien lo pide. */
+    public RecuperacionApi.Enviado recuperarOperador(UUID operadorId, String motivo) {
+        return recuperar(() -> {
+            cuentas.exigirOperadorActivo(operadorId);
+            return operadorId;
+        }, motivo);
+    }
+
+    private RecuperacionApi.Enviado recuperar(Supplier<UUID> cuenta, String motivo) {
+        RecuperacionApi.Emitido enlace = tx.execute(estado -> {
+            UUID usuarioId = cuenta.get();
+            RecuperacionApi.Emitido nuevo = recuperacion.emitirPorOperador(usuarioId, UsuarioActual.requerido(),
+                    motivo);
+            for (UUID empresa : trabajos.empresasDe(usuarioId)) {
+                historial.registrar(empresa, HistorialEmpresas.RECUPERACION,
+                        HistorialEmpresas.detalle("motivo", motivo.strip()));
+            }
+            return nuevo;
+        });
+        return recuperacion.entregar(enlace);
     }
 
     /** Emite otro acceso para un operador y lo entrega; si además administra empresas, queda en su historial. */

@@ -26,7 +26,7 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
-import pe.gestion.auth.AccesosApi;
+import pe.gestion.auth.RecuperacionApi;
 import pe.gestion.auth.CuentasApi;
 import pe.gestion.auth.EmpresaDirectorio.EmpresaResumen;
 import pe.gestion.auth.servicio.AutenticacionServicio;
@@ -53,12 +53,12 @@ class AuthController {
 
     private final AutenticacionServicio servicio;
     private final InvitacionesServicio invitaciones;
-    private final AccesosApi accesos;
+    private final RecuperacionApi recuperacion;
     private final CookieRenovacion cookie;
 
-    AuthController(AutenticacionServicio servicio, InvitacionesServicio invitaciones, AccesosApi accesos,
+    AuthController(AutenticacionServicio servicio, InvitacionesServicio invitaciones, RecuperacionApi recuperacion,
                    CookieRenovacion cookie) {
-        this.accesos = accesos;
+        this.recuperacion = recuperacion;
         this.servicio = servicio;
         this.invitaciones = invitaciones;
         this.cookie = cookie;
@@ -105,7 +105,19 @@ class AuthController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     @Operation(summary = "Crea la contraseña con el token del enlace enviado al correo; no abre una sesión")
     public void crearContrasena(@RequestBody Contrasena solicitud) {
-        accesos.crearContrasena(solicitud.token(), solicitud.clave());
+        recuperacion.crearContrasena(solicitud.token(), solicitud.clave());
+    }
+
+    record Recuperacion(@NotBlank @Email String correo) {}
+
+    record PedidoRecibido(String mensaje) {}
+
+    @PostMapping("/recuperacion")
+    @ResponseStatus(HttpStatus.ACCEPTED)
+    @Operation(summary = "Pide un enlace para crear una contraseña nueva; responde igual exista o no la cuenta")
+    public PedidoRecibido recuperar(@Valid @RequestBody Recuperacion solicitud) {
+        recuperacion.pedir(solicitud.correo());
+        return new PedidoRecibido("Si ese correo tiene una cuenta, recibirá un enlace para crear una contraseña nueva");
     }
 
     private ResponseEntity<SesionVista> entregarNueva(Sesion nueva, String anterior) {

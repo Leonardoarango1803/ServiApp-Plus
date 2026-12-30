@@ -155,7 +155,8 @@ class ClaveTemporalTest extends PruebaIntegracion {
     void limitePorIp() throws Exception {
         LimitadorSolicitudesIp limite = new LimitadorSolicitudesIp(
                 new PropiedadesSeguridad.Auth(5, Duration.ofMinutes(15), 2), new ObjectMapper());
-        for (String ruta : List.of("/api/v1/auth/clave-inicial", "/api/v1/auth/contrasena")) {
+        for (String ruta : List.of("/api/v1/auth/clave-inicial", "/api/v1/auth/contrasena",
+                "/api/v1/auth/recuperacion")) {
             int ultimo = 0;
             for (int i = 0; i < 3; i++) {
                 MockHttpServletRequest req = new MockHttpServletRequest("POST", ruta);
