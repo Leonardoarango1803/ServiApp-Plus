@@ -44,8 +44,7 @@ class InvitacionesTest extends PruebaBackoffice {
     private int seleccionar(String correo, String clave, UUID empresa) {
         Respuesta l = login(correo, clave);
         if (l.estado() != 200) return l.estado();
-        return put_("/api/v1/auth/sesiones/actual/empresa", l.texto("tokenAcceso"), Map.of("empresaId", empresa))
-                .estado();
+        return elegirEmpresa(l, empresa).estado();
     }
 
     @Test
@@ -194,8 +193,7 @@ class InvitacionesTest extends PruebaBackoffice {
 
         assertThat(aceptar(token, "ClaveDeLaDuena1").estado()).isEqualTo(200);
         assertThat(login(victima, CLAVE).estado()).isEqualTo(401);
-        assertThat(post_("/api/v1/auth/sesiones/renovacion", null,
-                Map.of("tokenRenovacion", sesionAjena.texto("tokenRenovacion"))).estado()).isEqualTo(401);
+        assertThat(renovar(sesionAjena.renovacion()).estado()).isEqualTo(401);
         assertThat(seleccionar(victima, "ClaveDeLaDuena1", b.id())).isEqualTo(200);
     }
 

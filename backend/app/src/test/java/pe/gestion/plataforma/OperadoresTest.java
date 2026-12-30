@@ -74,11 +74,11 @@ class OperadoresTest extends PruebaBackoffice {
     @Test
     void operadorDesactivado() {
         OperadorPrueba op = operador("VENTAS");
-        String renovacion = login(op.correo(), CLAVE).texto("tokenRenovacion");
+        String renovacion = login(op.correo(), CLAVE).renovacion();
         Respuesta r = patch_("/api/v1/plataforma/operadores/" + op.id() + "/estado", tokenOperador(), Map.of("activo", false));
         assertThat(r.estado()).isEqualTo(200);
         assertThat(r.cuerpo().path("activo").asBoolean()).isFalse();
-        assertThat(post_("/api/v1/auth/sesiones/renovacion", null, Map.of("tokenRenovacion", renovacion)).estado()).isEqualTo(401);
+        assertThat(renovar(renovacion).estado()).isEqualTo(401);
         String nuevo = login(op.correo(), CLAVE).texto("tokenAcceso");
         assertThat(get_("/api/v1/plataforma/empresas", nuevo).estado()).isEqualTo(403);
         // Se reactiva y recupera el acceso

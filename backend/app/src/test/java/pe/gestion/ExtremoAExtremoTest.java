@@ -39,7 +39,7 @@ class ExtremoAExtremoTest extends PruebaIntegracion {
         Respuesta login = login(e.correo(), CLAVE);
         assertThat(login.estado()).isEqualTo(200);
         assertThat(login.cuerpo().path("empresas").findValuesAsText("id")).containsExactly(e.id().toString());
-        Respuesta sel = put_("/api/v1/auth/sesiones/actual/empresa", login.texto("tokenAcceso"), Map.of("empresaId", e.id()));
+        Respuesta sel = elegirEmpresa(login, e.id());
         assertThat(sel.estado()).isEqualTo(200);
         return new Empresa(e.id(), e.correo(), e.tokenEstado(), sel.texto("tokenAcceso"));
     }
@@ -101,5 +101,21 @@ class ExtremoAExtremoTest extends PruebaIntegracion {
                 .forEach(expuestas::add));
         assertThat(expuestas).isNotEmpty();
         assertThat(documentadas).containsAll(expuestas);
+    }
+
+    /** Hay muchas clases con el mismo nombre corto (Anulacion, Linea, CompraDatos): cada ruta documenta la suya. */
+    @Test
+    void elContratoNoConfundeClasesConElMismoNombre() {
+        JsonNode contrato = get_("/v3/api-docs", null).cuerpo();
+        assertThat(campos(contrato, "/api/v1/compras")).contains("proveedorId", "lineas").doesNotContain("compraId");
+        assertThat(campos(contrato, "/api/v1/prestamos/{id}/compras")).containsExactlyInAnyOrder("compraId", "monto");
+    }
+
+    private static Set<String> campos(JsonNode contrato, String ruta) {
+        String ref = contrato.path("paths").path(ruta).path("post").path("requestBody").path("content")
+                .path("application/json").path("schema").path("$ref").asText();
+        Set<String> campos = new HashSet<>();
+        contrato.at(ref.substring(1)).path("properties").fieldNames().forEachRemaining(campos::add);
+        return campos;
     }
 }

@@ -85,6 +85,9 @@ app:
       # Vigencia del enlace de invitación y página del frontend que lo recibe (se le añade ?token=...).
       vigencia: 72h
       url-aceptacion: ${INVITACIONES_URL_ACEPTACION:}
+  sesion:
+    # La cookie de sesión solo viaja por HTTPS. Apagar únicamente en desarrollo, si se entra por HTTP desde otro equipo.
+    cookie-segura: ${SESION_COOKIE_SEGURA:true}
   plataforma:
     operador:
       correo: ${OPERADOR_CORREO:}
@@ -153,6 +156,8 @@ app:
     hilos: 1
 
 springdoc:
+  # Con el nombre corto, clases distintas que se llaman igual se pisan en el contrato.
+  use-fqn: true
   api-docs:
     path: /v3/api-docs
   swagger-ui:

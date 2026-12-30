@@ -96,16 +96,14 @@ class AuditoriaTest extends PruebaTiendaWeb {
         assertThat(inv.estado()).isEqualTo(201);
         String usuarioId = inv.texto("id");
 
-        String acceso = login(correo, CLAVE).texto("tokenAcceso");
-        Respuesta sel = put_("/api/v1/auth/sesiones/actual/empresa", acceso, Map.of("empresaId", e.id()));
+        Respuesta sel = elegirEmpresa(login(correo, CLAVE), e.id());
         assertThat(sel.estado()).isEqualTo(200);
         String condicion = "accion = 'SESION.INICIADA' AND usuario_id = '" + usuarioId + "'";
         List<Map<String, Object>> r = registros(condicion);
         assertThat(r).hasSize(1);
         assertThat(r.get(0).get("ip")).isNotNull();
 
-        Respuesta renovada = post_("/api/v1/auth/sesiones/renovacion", null,
-                Map.of("tokenRenovacion", sel.texto("tokenRenovacion")));
+        Respuesta renovada = renovar(sel.renovacion());
         assertThat(renovada.estado()).as(renovada.cuerpo().toString()).isEqualTo(200);
         assertThat(registros(condicion)).hasSize(1);
     }

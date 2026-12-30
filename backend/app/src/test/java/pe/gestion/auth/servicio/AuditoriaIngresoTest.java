@@ -9,6 +9,7 @@ import static org.mockito.Mockito.when;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -27,6 +28,7 @@ import pe.gestion.auth.EmpresaDirectorio.EmpresaResumen;
 import pe.gestion.auth.RolesApi;
 import pe.gestion.auth.control.Membresia;
 import pe.gestion.auth.control.MembresiaRepositorio;
+import pe.gestion.auth.control.TokenRenovacion;
 import pe.gestion.auth.control.TokenRenovacionRepositorio;
 import pe.gestion.auth.control.Usuario;
 import pe.gestion.auth.control.UsuarioRepositorio;
@@ -66,11 +68,17 @@ class AuditoriaIngresoTest {
         StaticListableBeanFactory fabrica = new StaticListableBeanFactory();
         fabrica.addBean("auditoria", new Auditoria());
 
-        new AutenticacionServicio(usuarios, membresias, mock(TokenRenovacionRepositorio.class), directorio, roles,
+        TokenRenovacion token = new TokenRenovacion(usuarioId, null, EmisorTokens.hash("cookie"), UUID.randomUUID(),
+                OffsetDateTime.now().plusDays(1));
+        TokenRenovacionRepositorio tokens = mock(TokenRenovacionRepositorio.class);
+        when(tokens.familiaDe(EmisorTokens.hash("cookie"))).thenReturn(Optional.of(token.getFamilia()));
+        when(tokens.findByHash(EmisorTokens.hash("cookie"))).thenReturn(Optional.of(token));
+
+        new AutenticacionServicio(usuarios, membresias, tokens, directorio, roles,
                 emisor, mock(PasswordEncoder.class),
                 new PropiedadesSeguridad.Auth(5, Duration.ofMinutes(15), 30), mock(RegistroIntentos.class),
                 fabrica.getBeanProvider(RegistroAuditoria.class), new Control())
-                .seleccionarEmpresa(usuarioId, empresaId);
+                .seleccionarEmpresa(usuarioId, empresaId, "cookie");
 
         assertThat(pasos).containsExactly("toma", "suelta", "toma", "suelta", "auditoria");
     }

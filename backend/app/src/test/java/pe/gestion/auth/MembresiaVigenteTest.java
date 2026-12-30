@@ -46,10 +46,9 @@ class MembresiaVigenteTest extends PruebaIntegracion {
     }
 
     private Sesion sesion(Usuario u, UUID empresa) {
-        String acceso = login(u.correo(), CLAVE).texto("tokenAcceso");
-        Respuesta r = put_("/api/v1/auth/sesiones/actual/empresa", acceso, Map.of("empresaId", empresa));
+        Respuesta r = elegirEmpresa(login(u.correo(), CLAVE), empresa);
         assertThat(r.estado()).as(r.cuerpo().toString()).isEqualTo(200);
-        return new Sesion(r.texto("tokenAcceso"), r.texto("tokenRenovacion"));
+        return new Sesion(r.texto("tokenAcceso"), r.renovacion());
     }
 
     private String rol(EmpresaPrueba e, String nombre, Set<String> permisos) {
@@ -132,7 +131,7 @@ class MembresiaVigenteTest extends PruebaIntegracion {
         assertThat(ajuste.estado()).isEqualTo(401);
         assertThat(get_("/api/v1/almacenes", s.acceso()).estado()).isEqualTo(401);
 
-        Respuesta renovada = post_("/api/v1/auth/sesiones/renovacion", null, Map.of("tokenRenovacion", s.renovacion()));
+        Respuesta renovada = renovar(s.renovacion());
         assertThat(renovada.estado()).as(renovada.cuerpo().toString()).isEqualTo(200);
         String nuevo = renovada.texto("tokenAcceso");
         assertThat(((Number) decoder.decode(nuevo).getClaims().get(UsuarioActual.CLAIM_VERSION_MEMBRESIA)).intValue())
@@ -213,10 +212,8 @@ class MembresiaVigenteTest extends PruebaIntegracion {
 
         assertThat(patch_("/api/v1/usuarios/" + id + "/estado", a.token(), Map.of("activo", false)).estado())
                 .isEqualTo(204);
-        assertThat(post_("/api/v1/auth/sesiones/renovacion", null, Map.of("tokenRenovacion", enA.renovacion()))
-                .estado()).isEqualTo(401);
-        Respuesta renovadaB = post_("/api/v1/auth/sesiones/renovacion", null,
-                Map.of("tokenRenovacion", enB.renovacion()));
+        assertThat(renovar(enA.renovacion()).estado()).isEqualTo(401);
+        Respuesta renovadaB = renovar(enB.renovacion());
         assertThat(renovadaB.estado()).as(renovadaB.cuerpo().toString()).isEqualTo(200);
         assertThat(get_("/api/v1/auth/sesiones/actual", enB.acceso()).estado()).isEqualTo(200);
     }

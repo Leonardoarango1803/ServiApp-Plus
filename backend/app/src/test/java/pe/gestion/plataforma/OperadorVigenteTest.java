@@ -54,13 +54,13 @@ class OperadorVigenteTest extends PruebaBackoffice {
         String correo = "verificada" + e.ruc() + "@empresa.test";
         invitarYAceptar(e.token(), Map.of("correo", correo, "nombre", "Usuaria verificada",
                 "roles", rolMinimo(e.token())));
-        String renovacion = login(correo, CLAVE).texto("tokenRenovacion");
+        String renovacion = login(correo, CLAVE).renovacion();
 
         Respuesta r = post_("/api/v1/plataforma/operadores", tokenOperador(), Map.of("correo", correo,
                 "nombre", "Soporte", "rol", "SOPORTE", "clave", "OtraClave123"));
         assertThat(r.estado()).as(r.cuerpo().toString()).isEqualTo(201);
         // Su sesión anterior se cerró.
-        assertThat(post_("/api/v1/auth/sesiones/renovacion", null, Map.of("tokenRenovacion", renovacion)).estado())
+        assertThat(renovar(renovacion).estado())
                 .isEqualTo(401);
         // Entra con su propia clave, no con la clave inicial enviada.
         assertThat(login(correo, "OtraClave123").estado()).isEqualTo(401);
@@ -85,12 +85,12 @@ class OperadorVigenteTest extends PruebaBackoffice {
     @Test
     void operadorInicialConUnaCuentaSinVerificar() {
         EmpresaPrueba e = nuevaEmpresa();
-        String renovacion = login(e.adminCorreo(), CLAVE).texto("tokenRenovacion");
+        String renovacion = login(e.adminCorreo(), CLAVE).renovacion();
 
         cuentas.asegurarOperador(e.adminCorreo(), "ClaveConfigurada1");
 
         assertThat(login(e.adminCorreo(), CLAVE).estado()).isEqualTo(401);
-        assertThat(post_("/api/v1/auth/sesiones/renovacion", null, Map.of("tokenRenovacion", renovacion)).estado())
+        assertThat(renovar(renovacion).estado())
                 .isEqualTo(401);
         String token = login(e.adminCorreo(), "ClaveConfigurada1").texto("tokenAcceso");
         assertThat(get_("/api/v1/plataforma/operadores", token).estado()).isEqualTo(200);

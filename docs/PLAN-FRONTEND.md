@@ -1,6 +1,6 @@
 # Plan de integración del frontend
 
-> Borrador, 2026-12-27. En pausa por decisión del dueño: primero sigue el backend. La tecnología y el orden todavía no están aprobados.
+> Borrador, 2026-12-27. El dueño aprobó el 2026-12-29 la tecnología y el primer cambio, `entrar-a-la-aplicacion`. El orden del resto todavía es una propuesta.
 
 ## De dónde partimos
 
@@ -59,7 +59,7 @@ Al cerrar cada cambio se anota una fila. Al terminar la etapa 1 se recalculan la
 
 | Cambio | Etapa | Estimado | Trabajo real | Espera de aprobación | Fallos encontrados |
 |---|---|---|---|---|---|
-| | | | | | |
+| `entrar-a-la-aplicacion` | 1. Entrar | 2,5 a 5 h de pantallas | Unos 45 min hasta lanzar la suite completa; falta la revisión de seguridad | Mismo día | 1 del contrato (83 nombres de datos se pisaban), corregido |
 
 ## Cuándo se da por terminada una pantalla
 

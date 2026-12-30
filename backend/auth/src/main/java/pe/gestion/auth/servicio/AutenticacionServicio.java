@@ -5,6 +5,7 @@ import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Supplier;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -104,17 +105,20 @@ public class AutenticacionServicio {
      * Los permisos se leen entre las dos transacciones de control y no dentro de una: la gestión de usuarios retiene
      * una conexión de la empresa mientras pide una de control, y hacerlo aquí al revés las dejaría esperándose. Por lo
      * mismo la auditoría se guarda con la transacción ya cerrada: tras el commit la conexión de control sigue tomada.
+     * <p>
+     * Exige también el token de renovación de la persona, lo gasta y sigue en la misma familia: con el de acceso solo
+     * no se abre otra sesión, y cerrar esta la cierra entera.
      */
-    public Sesion seleccionarEmpresa(UUID usuarioId, UUID empresaId) {
+    public Sesion seleccionarEmpresa(UUID usuarioId, UUID empresaId, String tokenRenovacion) {
         // La versión se lee antes que los permisos: si cambian en medio, el token sale con la versión vieja y se
         // rechaza, nunca con permisos viejos y la versión nueva.
         int version = txControl.execute(tx -> membresiaSeleccionable(usuarioId, empresaId).getVersion());
         Set<String> permisos = permisosEn(usuarioId, empresaId);
-        Sesion sesion = txControl.execute(tx -> {
+        Sesion sesion = confirmando(() -> {
             // Pudo perder el acceso mientras se leían los permisos.
             membresiaSeleccionable(usuarioId, empresaId);
-            return emitir(usuarios.findById(usuarioId).orElseThrow(), empresaId, permisos, version,
-                    UUID.randomUUID());
+            UUID familia = gastar(tokenRenovacion, usuarioId).getFamilia();
+            return emitir(usuarios.findById(usuarioId).orElseThrow(), empresaId, permisos, version, familia);
         });
         // La sesión confirmada queda en la auditoría de la empresa (las renovaciones no se registran).
         auditoria.ifAvailable(a -> a.sesionIniciada(empresaId, usuarioId));
@@ -141,23 +145,27 @@ public class AutenticacionServicio {
     /** Lo que llevará el token renovado: la versión de la membresía, leída antes que los permisos. */
     private record Acceso(int version, Set<String> permisos) {}
 
-    private record Renovacion(Sesion sesion, ErrorNegocio error) {}
+    private record Resultado(Sesion sesion, ErrorNegocio error) {}
 
-    /** Los permisos se leen fuera de la transacción de control (ver seleccionarEmpresa). */
-    public Sesion renovar(String tokenRenovacion) {
-        Acceso acceso = accesoVigente(tokenRenovacion);
-        // Un rechazo también se confirma: puede haber revocado las sesiones de la familia.
-        Renovacion r = txControl.execute(tx -> {
+    /** Un rechazo también se confirma: puede haber revocado las sesiones de la familia. */
+    private Sesion confirmando(Supplier<Sesion> emision) {
+        Resultado r = txControl.execute(tx -> {
             try {
-                return new Renovacion(renovar(tokenRenovacion, acceso), null);
+                return new Resultado(emision.get(), null);
             } catch (ErrorNegocio e) {
-                return new Renovacion(null, e);
+                return new Resultado(null, e);
             }
         });
         if (r.error() != null) {
             throw r.error();
         }
         return r.sesion();
+    }
+
+    /** Los permisos se leen fuera de la transacción de control (ver seleccionarEmpresa). */
+    public Sesion renovar(String tokenRenovacion) {
+        Acceso acceso = accesoVigente(tokenRenovacion);
+        return confirmando(() -> renovar(tokenRenovacion, acceso));
     }
 
     /** Versión y permisos en la empresa del token; sin permisos si el token no sirve, que se rechaza después. */
@@ -171,9 +179,17 @@ public class AutenticacionServicio {
                 : new Acceso(m.getVersion(), permisosEn(m.getUsuarioId(), m.getEmpresaId()));
     }
 
-    private Sesion renovar(String tokenRenovacion, Acceso acceso) {
-        TokenRenovacion actual = tokens.findByHash(EmisorTokens.hash(tokenRenovacion))
-                .orElseThrow(() -> ErrorNegocio.noAutorizado("Token de renovación inválido"));
+    /** Usa el token una sola vez, dentro de la transacción. Con {@code usuarioId}, solo si es de esa persona. */
+    private TokenRenovacion gastar(String tokenRenovacion, UUID usuarioId) {
+        String hash = EmisorTokens.hash(tokenRenovacion);
+        // Dos renovaciones con el mismo token, o una y un cierre, van una después de la otra: el token se lee ya con
+        // la familia bloqueada, y así la segunda ve lo que hizo la primera.
+        bloquearFamilia(tokens.familiaDe(hash)
+                .orElseThrow(() -> ErrorNegocio.noAutorizado("Token de renovación inválido")));
+        TokenRenovacion actual = tokens.findByHash(hash).orElseThrow();
+        if (usuarioId != null && !usuarioId.equals(actual.getUsuarioId())) {
+            throw ErrorNegocio.noAutorizado("La sesión ya no es válida");
+        }
         if (actual.isUsado() || actual.isRevocado()) {
             tokens.revocarFamilia(actual.getFamilia());
             throw new ErrorNegocio(HttpStatus.UNAUTHORIZED, "TOKEN_REUTILIZADO",
@@ -183,6 +199,11 @@ public class AutenticacionServicio {
             throw ErrorNegocio.noAutorizado("Token de renovación vencido");
         }
         actual.marcarUsado();
+        return actual;
+    }
+
+    private Sesion renovar(String tokenRenovacion, Acceso acceso) {
+        TokenRenovacion actual = gastar(tokenRenovacion, null);
         Usuario usuario = usuarios.findById(actual.getUsuarioId()).filter(Usuario::isActivo).orElse(null);
         UUID empresaId = actual.getEmpresaId();
         Membresia membresia = empresaId == null ? null
@@ -197,7 +218,15 @@ public class AutenticacionServicio {
 
     @Transactional(transactionManager = ConfiguracionPersistencia.TX_CONTROL)
     public void cerrarSesion(String tokenRenovacion) {
-        tokens.findByHash(EmisorTokens.hash(tokenRenovacion)).ifPresent(t -> tokens.revocarFamilia(t.getFamilia()));
+        tokens.familiaDe(EmisorTokens.hash(tokenRenovacion)).ifPresent(familia -> {
+            // Espera a una renovación en curso, para revocar también el token que entregue.
+            bloquearFamilia(familia);
+            tokens.revocarFamilia(familia);
+        });
+    }
+
+    private void bloquearFamilia(UUID familia) {
+        tokens.bloquearFamilia(familia.toString());
     }
 
     private Set<String> permisosEn(UUID usuarioId, UUID empresaId) {

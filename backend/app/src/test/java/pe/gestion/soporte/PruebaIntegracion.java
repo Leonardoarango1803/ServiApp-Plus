@@ -27,6 +27,8 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
+import jakarta.servlet.http.Cookie;
+
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
@@ -138,7 +140,9 @@ public abstract class PruebaIntegracion {
 
     // ---------- HTTP ----------
 
-    public record Respuesta(int estado, JsonNode cuerpo) {
+    /** {@code renovacion} es el token de la cookie de sesión que entregó la respuesta; vacío si la borró. */
+    public record Respuesta(int estado, JsonNode cuerpo, String renovacion) {
+        public Respuesta(int estado, JsonNode cuerpo) { this(estado, cuerpo, null); }
         public String texto(String campo) { return cuerpo.path(campo).asText(); }
         public UUID id() { return UUID.fromString(cuerpo.path("id").asText()); }
         public String codigo() { return cuerpo.path("codigo").asText(); }
@@ -159,7 +163,8 @@ public abstract class PruebaIntegracion {
             JsonNode json = texto.isBlank() ? mapper.createObjectNode()
                     : tipo != null && !tipo.contains("json") ? mapper.getNodeFactory().textNode(texto)
                     : mapper.readTree(texto);
-            return new Respuesta(r.getResponse().getStatus(), json);
+            Cookie sesion = r.getResponse().getCookie(COOKIE_SESION);
+            return new Respuesta(r.getResponse().getStatus(), json, sesion == null ? null : sesion.getValue());
         } catch (Exception e) {
             throw new IllegalStateException(e);
         }
@@ -175,6 +180,24 @@ public abstract class PruebaIntegracion {
 
     protected Respuesta login(String correo, String clave) {
         return post_("/api/v1/auth/sesiones", null, Map.of("correo", correo, "clave", clave));
+    }
+
+    /** Elige la empresa con el token de acceso y la cookie de esa sesión, que queda gastada si se acepta. */
+    protected Respuesta elegirEmpresa(Respuesta sesion, UUID empresaId) {
+        return ejecutar(put("/api/v1/auth/sesiones/actual/empresa")
+                .cookie(new Cookie(COOKIE_SESION, sesion.renovacion())), sesion.texto("tokenAcceso"),
+                Map.of("empresaId", empresaId));
+    }
+
+    protected static final String COOKIE_SESION = "serviapp_renovacion";
+
+    protected Respuesta renovar(String renovacion) {
+        return ejecutar(post("/api/v1/auth/sesiones/renovacion").cookie(new Cookie(COOKIE_SESION, renovacion)), null,
+                null);
+    }
+
+    protected Respuesta cerrarSesion(String renovacion) {
+        return ejecutar(post("/api/v1/auth/sesiones/cierre").cookie(new Cookie(COOKIE_SESION, renovacion)), null, null);
     }
 
     /** Acepta la última invitación enviada a ese correo, con la clave indicada (puede ser null). */
@@ -217,8 +240,7 @@ public abstract class PruebaIntegracion {
     }
 
     protected String tokenEmpresa(String correo, String clave, UUID empresaId) {
-        String acceso = login(correo, clave).texto("tokenAcceso");
-        Respuesta r = put_("/api/v1/auth/sesiones/actual/empresa", acceso, Map.of("empresaId", empresaId));
+        Respuesta r = elegirEmpresa(login(correo, clave), empresaId);
         if (r.estado() != 200) {
             throw new IllegalStateException("No se pudo seleccionar la empresa: " + r.cuerpo());
         }

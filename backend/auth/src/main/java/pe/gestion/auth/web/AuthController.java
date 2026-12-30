@@ -1,26 +1,36 @@
 package pe.gestion.auth.web;
 
+import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.CookieValue;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import pe.gestion.auth.CuentasApi;
+import pe.gestion.auth.EmpresaDirectorio.EmpresaResumen;
 import pe.gestion.auth.servicio.AutenticacionServicio;
 import pe.gestion.auth.servicio.AutenticacionServicio.Sesion;
 import pe.gestion.auth.servicio.InvitacionesServicio;
+import pe.gestion.compartido.error.ErrorNegocio;
 import pe.gestion.compartido.seguridad.UsuarioActual;
 
 @RestController
@@ -30,15 +40,35 @@ class AuthController {
 
     record Login(@NotBlank @Email String correo, @NotBlank String clave) {}
     record Seleccion(@NotNull UUID empresaId) {}
-    record Renovacion(@NotBlank String tokenRenovacion) {}
+    record SesionVista(String tokenAcceso, long expiraEnSegundos, UUID empresaId, Set<String> permisos,
+                       List<EmpresaResumen> empresas) {}
     record Aceptacion(String token, String clave) {}
+
+    /** La pone el navegador, y una página no la puede cambiar. */
+    private static final String ORIGEN = "Sec-Fetch-Site";
 
     private final AutenticacionServicio servicio;
     private final InvitacionesServicio invitaciones;
+    private final CookieRenovacion cookie;
 
-    AuthController(AutenticacionServicio servicio, InvitacionesServicio invitaciones) {
+    AuthController(AutenticacionServicio servicio, InvitacionesServicio invitaciones, CookieRenovacion cookie) {
         this.servicio = servicio;
         this.invitaciones = invitaciones;
+        this.cookie = cookie;
+    }
+
+    /** SameSite no distingue subdominios: otra página del mismo sitio podría cerrar o gastar la sesión. */
+    private static void exigirMismoOrigen(String origen) {
+        if (origen != null && !origen.equals("same-origin")) {
+            throw ErrorNegocio.accesoDenegado("ORIGEN_NO_PERMITIDO", "Esta operación solo se pide desde la aplicación");
+        }
+    }
+
+    /** El token de renovación va solo en la cookie: no aparece en la respuesta. */
+    private ResponseEntity<SesionVista> entregar(Sesion s) {
+        return ResponseEntity.ok().header(HttpHeaders.SET_COOKIE, cookie.con(s.tokenRenovacion()))
+                .body(new SesionVista(s.tokenAcceso(), s.expiraEnSegundos(), s.empresaId(), s.permisos(),
+                        s.empresas()));
     }
 
     @PostMapping("/invitaciones/aceptacion")
@@ -49,28 +79,59 @@ class AuthController {
     }
 
     @PostMapping("/sesiones")
-    @Operation(summary = "Inicia sesión y devuelve tokens y las empresas del usuario")
-    public Sesion login(@Valid @RequestBody Login solicitud) {
-        return servicio.iniciarSesion(solicitud.correo(), solicitud.clave());
+    @Operation(summary = "Inicia sesión: devuelve el token de acceso y las empresas del usuario, y entrega el de "
+            + "renovación en una cookie")
+    public ResponseEntity<SesionVista> login(@Valid @RequestBody Login solicitud,
+            @Parameter(hidden = true) @CookieValue(name = CookieRenovacion.NOMBRE, required = false) String anterior) {
+        Sesion nueva = servicio.iniciarSesion(solicitud.correo(), solicitud.clave());
+        // La cookie nueva reemplaza a la anterior: esa sesión ya no la podría cerrar nadie.
+        if (anterior != null && !anterior.isBlank()) {
+            servicio.cerrarSesion(anterior);
+        }
+        return entregar(nueva);
     }
 
     @PutMapping("/sesiones/actual/empresa")
-    @Operation(summary = "Emite un token asociado a una empresa del usuario")
-    public Sesion seleccionar(@Valid @RequestBody Seleccion solicitud) {
-        return servicio.seleccionarEmpresa(UsuarioActual.requerido(), solicitud.empresaId());
+    @Operation(summary = "Emite un token asociado a una empresa del usuario. Pide también la cookie de renovación, que "
+            + "se usa una sola vez")
+    public ResponseEntity<SesionVista> seleccionar(@Valid @RequestBody Seleccion solicitud,
+            @Parameter(hidden = true) @CookieValue(name = CookieRenovacion.NOMBRE, required = false) String token) {
+        if (token == null || token.isBlank()) {
+            throw ErrorNegocio.noAutorizado("La sesión ya no es válida");
+        }
+        return entregar(servicio.seleccionarEmpresa(UsuarioActual.requerido(), solicitud.empresaId(), token));
     }
 
     @PostMapping("/sesiones/renovacion")
-    @Operation(summary = "Renueva el token de acceso (el token de renovación se usa una sola vez)")
-    public Sesion renovar(@Valid @RequestBody Renovacion solicitud) {
-        return servicio.renovar(solicitud.tokenRenovacion());
+    @Operation(summary = "Renueva el token de acceso con la cookie de renovación, que se usa una sola vez")
+    public ResponseEntity<SesionVista> renovar(
+            @Parameter(hidden = true) @CookieValue(name = CookieRenovacion.NOMBRE, required = false) String token,
+            @Parameter(hidden = true) @RequestHeader(name = ORIGEN, required = false) String origen,
+            HttpServletResponse respuesta) {
+        exigirMismoOrigen(origen);
+        try {
+            if (token == null || token.isBlank()) {
+                throw ErrorNegocio.noAutorizado("No hay una sesión que renovar");
+            }
+            return entregar(servicio.renovar(token));
+        } catch (ErrorNegocio e) {
+            if (e.estado() == HttpStatus.UNAUTHORIZED) {
+                respuesta.addHeader(HttpHeaders.SET_COOKIE, cookie.borrada());
+            }
+            throw e;
+        }
     }
 
     @PostMapping("/sesiones/cierre")
-    @Operation(summary = "Cierra la sesión invalidando el token de renovación")
-    public ResponseEntity<Void> salir(@Valid @RequestBody Renovacion solicitud) {
-        servicio.cerrarSesion(solicitud.tokenRenovacion());
-        return ResponseEntity.noContent().build();
+    @Operation(summary = "Cierra la sesión: invalida el token de renovación de la cookie y la borra")
+    public ResponseEntity<Void> salir(
+            @Parameter(hidden = true) @CookieValue(name = CookieRenovacion.NOMBRE, required = false) String token,
+            @Parameter(hidden = true) @RequestHeader(name = ORIGEN, required = false) String origen) {
+        exigirMismoOrigen(origen);
+        if (token != null && !token.isBlank()) {
+            servicio.cerrarSesion(token);
+        }
+        return ResponseEntity.noContent().header(HttpHeaders.SET_COOKIE, cookie.borrada()).build();
     }
 
     @GetMapping("/sesiones/actual")

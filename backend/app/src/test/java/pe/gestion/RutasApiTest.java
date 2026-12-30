@@ -70,19 +70,15 @@ class RutasApiTest extends PruebaPrecios {
     void sesionConRutasNuevas() {
         Respuesta sesion = login(e.adminCorreo(), CLAVE);
         assertThat(sesion.estado()).isEqualTo(200);
-        String acceso = sesion.texto("tokenAcceso");
-        Respuesta conEmpresa = put_("/api/v1/auth/sesiones/actual/empresa", acceso, Map.of("empresaId", e.id()));
+        Respuesta conEmpresa = elegirEmpresa(sesion, e.id());
         assertThat(conEmpresa.estado()).isEqualTo(200);
         JsonNode actual = get_("/api/v1/auth/sesiones/actual", conEmpresa.texto("tokenAcceso")).cuerpo();
         assertThat(actual.path("empresaId").asText()).isEqualTo(e.id().toString());
 
-        Respuesta renovada = post_("/api/v1/auth/sesiones/renovacion", null,
-                Map.of("tokenRenovacion", conEmpresa.texto("tokenRenovacion")));
+        Respuesta renovada = renovar(conEmpresa.renovacion());
         assertThat(renovada.estado()).isEqualTo(200);
-        assertThat(post_("/api/v1/auth/sesiones/cierre", null,
-                Map.of("tokenRenovacion", renovada.texto("tokenRenovacion"))).estado()).isEqualTo(204);
-        assertThat(post_("/api/v1/auth/sesiones/renovacion", null,
-                Map.of("tokenRenovacion", renovada.texto("tokenRenovacion"))).estado()).isEqualTo(401);
+        assertThat(cerrarSesion(renovada.renovacion()).estado()).isEqualTo(204);
+        assertThat(renovar(renovada.renovacion()).estado()).isEqualTo(401);
     }
 
     @Test

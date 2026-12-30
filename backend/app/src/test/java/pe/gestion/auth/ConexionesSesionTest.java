@@ -32,11 +32,11 @@ class ConexionesSesionTest extends PruebaIntegracion {
                 "permisos", Set.of("VENTAS:VER"))).texto("id");
         String persona = invitarYAceptar(e.token(), Map.of("correo", "persona" + UUID.randomUUID().toString()
                 .substring(0, 8) + "@empresa.test", "nombre", "Persona", "roles", Set.of(cajero))).texto("id");
-        String acceso = login(e.adminCorreo(), CLAVE).texto("tokenAcceso");
+        List<Respuesta> entradas = new ArrayList<>();
         List<String> renovaciones = new ArrayList<>();
         for (int i = 0; i < 10; i++) {
-            renovaciones.add(put_("/api/v1/auth/sesiones/actual/empresa", acceso, Map.of("empresaId", e.id()))
-                    .texto("tokenRenovacion"));
+            entradas.add(login(e.adminCorreo(), CLAVE));
+            renovaciones.add(elegirEmpresa(login(e.adminCorreo(), CLAVE), e.id()).renovacion());
         }
 
         ExecutorService hilos = Executors.newCachedThreadPool();
@@ -52,11 +52,11 @@ class ConexionesSesionTest extends PruebaIntegracion {
                         Map.of("activo", false))));
             }
             TimeUnit.SECONDS.sleep(2);
+            for (Respuesta entrada : entradas) {
+                futuros.add(hilos.submit(() -> elegirEmpresa(entrada, e.id())));
+            }
             for (String renovacion : renovaciones) {
-                futuros.add(hilos.submit(() -> put_("/api/v1/auth/sesiones/actual/empresa", acceso,
-                        Map.of("empresaId", e.id()))));
-                futuros.add(hilos.submit(() -> post_("/api/v1/auth/sesiones/renovacion", null,
-                        Map.of("tokenRenovacion", renovacion))));
+                futuros.add(hilos.submit(() -> renovar(renovacion)));
             }
             TimeUnit.SECONDS.sleep(2);
             assertThat(futuros).as("todas esperan").noneMatch(Future::isDone);

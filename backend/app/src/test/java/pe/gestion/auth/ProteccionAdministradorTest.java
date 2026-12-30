@@ -53,10 +53,10 @@ class ProteccionAdministradorTest extends PruebaIntegracion {
 
     @Test
     void noSeDesactivaALaUnicaAdministradora() {
-        String renovacion = login(e.adminCorreo(), CLAVE).texto("tokenRenovacion");
+        String renovacion = login(e.adminCorreo(), CLAVE).renovacion();
         rechazada(desactivar(e.token(), duena), 409, "ULTIMO_ADMINISTRADOR");
         assertThat(estadoDe(duena)).isEqualTo("ACTIVO");
-        assertThat(post_("/api/v1/auth/sesiones/renovacion", null, Map.of("tokenRenovacion", renovacion)).estado())
+        assertThat(renovar(renovacion).estado())
                 .isEqualTo(200);
         assertThat(get_(USUARIOS, e.token()).estado()).as("conserva su sesión").isEqualTo(200);
     }

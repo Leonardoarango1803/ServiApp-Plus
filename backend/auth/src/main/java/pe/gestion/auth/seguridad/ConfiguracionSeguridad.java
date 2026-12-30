@@ -50,7 +50,7 @@ import pe.gestion.compartido.seguridad.UsuarioActual;
 @Configuration(proxyBeanMethods = false)
 @EnableMethodSecurity
 @EnableConfigurationProperties({PropiedadesSeguridad.Jwt.class, PropiedadesSeguridad.Auth.class,
-        PropiedadesSeguridad.Operador.class})
+        PropiedadesSeguridad.Operador.class, PropiedadesSeguridad.Sesion.class})
 class ConfiguracionSeguridad {
 
     @Bean
