@@ -341,6 +341,44 @@ public abstract class PruebaIntegracion {
 
     protected static final String CONTROL = "plataforma_control";
 
+    /**
+     * Lanza las operaciones, en orden, mientras otra conexión retiene una fila de la base de control: cada una empieza
+     * cuando la anterior ya está esperando, y así se cruzan siempre igual. Devuelve sus respuestas.
+     */
+    @SafeVarargs
+    protected static java.util.List<Respuesta> conLaFilaRetenida(String tablaYFila,
+            java.util.function.Supplier<Respuesta>... operaciones) {
+        try (var hilos = java.util.concurrent.Executors.newCachedThreadPool();
+             Connection c = DriverManager.getConnection(urlBase(CONTROL), "postgres", "");
+             Statement st = c.createStatement()) {
+            c.setAutoCommit(false);
+            st.execute("SELECT 1 FROM " + tablaYFila + " FOR UPDATE");
+            java.util.List<java.util.concurrent.CompletableFuture<Respuesta>> enCurso = new java.util.ArrayList<>();
+            for (var operacion : operaciones) {
+                enCurso.add(java.util.concurrent.CompletableFuture.supplyAsync(operacion, hilos));
+                int esperan = 0;
+                for (int i = 0; i < 100 && esperan < enCurso.size(); i++) {
+                    Thread.sleep(100);
+                    st.execute("SELECT pg_stat_clear_snapshot()");
+                    try (var rs = st.executeQuery("SELECT count(*) FROM pg_stat_activity WHERE datname = "
+                            + "current_database() AND wait_event_type = 'Lock'")) {
+                        rs.next();
+                        esperan = rs.getInt(1);
+                    }
+                }
+                if (esperan != enCurso.size()) {
+                    throw new AssertionError("La operación " + enCurso.size() + " no espera (" + esperan + ")");
+                }
+            }
+            c.commit();
+            java.util.List<Respuesta> r = new java.util.ArrayList<>();
+            for (var x : enCurso) r.add(x.get(30, java.util.concurrent.TimeUnit.SECONDS));
+            return r;
+        } catch (Exception e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
     /** URL JDBC de una base del PostgreSQL embebido de las pruebas. */
     protected static String urlBase(String baseDatos) {
         return "jdbc:postgresql://localhost:" + POSTGRES.getPort() + "/" + baseDatos;

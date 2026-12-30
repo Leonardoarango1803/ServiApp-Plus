@@ -71,13 +71,14 @@ class AuditoriaIngresoTest {
         TokenRenovacion token = new TokenRenovacion(usuarioId, null, EmisorTokens.hash("cookie"), UUID.randomUUID(),
                 OffsetDateTime.now().plusDays(1));
         TokenRenovacionRepositorio tokens = mock(TokenRenovacionRepositorio.class);
+        when(tokens.usuarioDe(EmisorTokens.hash("cookie"))).thenReturn(Optional.of(usuarioId));
         when(tokens.familiaDe(EmisorTokens.hash("cookie"))).thenReturn(Optional.of(token.getFamilia()));
         when(tokens.findByHash(EmisorTokens.hash("cookie"))).thenReturn(Optional.of(token));
 
         new AutenticacionServicio(usuarios, membresias, tokens, directorio, roles,
                 emisor, mock(PasswordEncoder.class),
                 new PropiedadesSeguridad.Auth(5, Duration.ofMinutes(15), 30), mock(RegistroIntentos.class),
-                fabrica.getBeanProvider(RegistroAuditoria.class), new Control())
+                fabrica.getBeanProvider(RegistroAuditoria.class), mock(SesionesPersona.class), new Control())
                 .seleccionarEmpresa(usuarioId, empresaId, "cookie");
 
         assertThat(pasos).containsExactly("toma", "suelta", "toma", "suelta", "auditoria");

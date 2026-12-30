@@ -11,6 +11,10 @@ public interface TokenRenovacionRepositorio extends JpaRepository<TokenRenovacio
 
     Optional<TokenRenovacion> findByHash(String hash);
 
+    /** Persona dueña del token, para tomar su turno antes de leerlo. */
+    @Query("select t.usuarioId from TokenRenovacion t where t.hash = ?1")
+    Optional<UUID> usuarioDe(String hash);
+
     /** Familia del token, sin cargarlo: se lee recién con la familia bloqueada. */
     @Query("select t.familia from TokenRenovacion t where t.hash = ?1")
     Optional<UUID> familiaDe(String hash);

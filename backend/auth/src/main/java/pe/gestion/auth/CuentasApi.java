@@ -26,6 +26,7 @@ import pe.gestion.auth.seguridad.EstadoMembresias;
 import pe.gestion.auth.seguridad.EstadoOperadores;
 import pe.gestion.auth.servicio.EmisorTokens;
 import pe.gestion.auth.servicio.RegistroIntentos;
+import pe.gestion.auth.servicio.SesionesPersona;
 import pe.gestion.compartido.error.ErrorNegocio;
 import pe.gestion.compartido.seguridad.UsuarioActual;
 import pe.gestion.compartido.persistencia.TransaccionControl;
@@ -56,11 +57,14 @@ public class CuentasApi {
     private final ApplicationEventPublisher eventos;
     private final EstadoOperadores estadoOperadores;
     private final EstadoMembresias estadoMembresias;
+    private final SesionesPersona sesiones;
 
     public CuentasApi(UsuarioRepositorio usuarios, MembresiaRepositorio membresias, PasswordEncoder encoder,
                       TokenRenovacionRepositorio tokens, EmisorTokens emisor, RegistroIntentos intentos,
                       InvitacionRepositorio invitaciones, ApplicationEventPublisher eventos,
-                      EstadoOperadores estadoOperadores, EstadoMembresias estadoMembresias) {
+                      EstadoOperadores estadoOperadores, EstadoMembresias estadoMembresias,
+                      SesionesPersona sesiones) {
+        this.sesiones = sesiones;
         this.usuarios = usuarios;
         this.membresias = membresias;
         this.encoder = encoder;
@@ -114,10 +118,13 @@ public class CuentasApi {
             intentos.registrarFallo(u.getId());
             throw ErrorNegocio.conflicto("El correo ya tiene una cuenta; use la clave de esa cuenta");
         }
-        if (!u.isActivo()) {
-            throw ErrorNegocio.conflicto("El correo ya tiene una cuenta; use la clave de esa cuenta");
-        }
-        intentos.registrarExito(u);
+        // Como al entrar: se compara sin el turno y ya con él se mira si algo cambió mientras tanto.
+        String comprobado = u.getHashClave();
+        Usuario vigente = sesiones.tomarTurno(u.getId())
+                .filter(x -> comprobado.equals(x.getHashClave()) && x.isActivo())
+                .orElseThrow(() -> ErrorNegocio.conflicto("El correo ya tiene una cuenta; use la clave de esa cuenta"));
+        intentos.exigirNoBloqueada(vigente);
+        intentos.registrarExito(vigente.getId());
     }
 
     /**
@@ -257,14 +264,14 @@ public class CuentasApi {
                 .filter(i -> i.vigente(ahora)).orElseThrow(CuentasApi::invitacionNoVigente);
         Membresia m = membresias.findById(new Membresia.Clave(inv.getUsuarioId(), inv.getEmpresaId()))
                 .filter(Membresia::isPendiente).orElseThrow(CuentasApi::invitacionNoVigente);
-        Usuario u = usuarios.findById(inv.getUsuarioId()).orElseThrow(CuentasApi::invitacionNoVigente);
+        Usuario u = sesiones.tomarTurno(inv.getUsuarioId()).orElseThrow(CuentasApi::invitacionNoVigente);
         if (!u.isCorreoVerificado()) {
             if (claveNueva == null || claveNueva.isBlank()) {
                 throw ErrorNegocio.validacion("clave", "Elija una clave nueva para su cuenta");
             }
             validarClave(claveNueva);
             u.establecerClaveVerificada(encoder.encode(claveNueva));
-            tokens.revocarDeUsuario(u.getId());
+            sesiones.cerrarTodas(u.getId());
         }
         m.aceptar();
         inv.usar(ahora);
@@ -309,9 +316,11 @@ public class CuentasApi {
      */
     @TransaccionControl
     public void desactivarMembresia(UUID usuarioId, UUID empresaId) {
+        // El turno va primero: una renovación en curso termina antes, y su token también se revoca.
+        sesiones.tomarTurno(usuarioId);
         membresias.findById(new Membresia.Clave(usuarioId, empresaId)).ifPresent(m -> m.setActivo(false));
         membresias.subirVersion(List.of(usuarioId), empresaId);
-        tokens.revocarDeUsuarioEnEmpresa(usuarioId, empresaId);
+        sesiones.cerrarEnEmpresa(usuarioId, empresaId);
         estadoMembresias.invalidarTrasCommit(usuarioId, empresaId);
     }
 
@@ -405,12 +414,12 @@ public class CuentasApi {
     /** Crea (o promueve) la cuenta de operador de la plataforma. */
     @TransaccionControl
     public void asegurarOperador(String correo, String clave) {
-        Usuario u = usuarios.buscarPorCorreo(correo)
+        Usuario u = usuarios.buscarPorCorreo(correo).flatMap(x -> sesiones.tomarTurno(x.getId()))
                 .orElseGet(() -> usuarios.save(new Usuario(correo, "Operador de plataforma", encoder.encode(clave))));
         if (!u.isOperador() && !u.isCorreoVerificado()) {
             // Quien creó la cuenta pudo elegir su clave: el operador inicial entra solo con la clave configurada.
             u.establecerClaveVerificada(encoder.encode(clave));
-            tokens.revocarDeUsuario(u.getId());
+            sesiones.cerrarTodas(u.getId());
         }
         u.setOperador(true);
         u.setRolOperador(UsuarioActual.ROL_ADMIN);
@@ -426,17 +435,21 @@ public class CuentasApi {
         return rol;
     }
 
+    /** La cuenta del operador, con su turno tomado para cambiarla. */
     private Usuario operador(UUID id) {
-        return usuarios.findById(id).filter(u -> u.getRolOperador() != null)
+        return sesiones.tomarTurno(id).filter(u -> u.getRolOperador() != null)
                 .orElseThrow(() -> ErrorNegocio.noEncontrado("Operador no encontrado"));
     }
 
-    /** Falla si el usuario es el único administrador activo y deja de serlo. */
-    private void exigirOtroAdministrador(Usuario u) {
+    /**
+     * Falla si el usuario es el único administrador activo y deja de serlo. Los administradores se bloquean antes que el
+     * turno del usuario (ver administradoresActivos).
+     */
+    private void exigirOtroAdministrador(Usuario u, List<Usuario> administradores) {
         if (!u.isOperador() || !UsuarioActual.ROL_ADMIN.equals(u.getRolOperador())) {
             return;
         }
-        boolean hayOtro = usuarios.administradoresActivos().stream().anyMatch(a -> !a.getId().equals(u.getId()));
+        boolean hayOtro = administradores.stream().anyMatch(a -> !a.getId().equals(u.getId()));
         if (!hayOtro) {
             throw new ErrorNegocio(HttpStatus.CONFLICT, "ULTIMO_ADMINISTRADOR",
                     "Debe quedar al menos un operador administrador activo");
@@ -457,7 +470,7 @@ public class CuentasApi {
     @TransaccionControl
     public Operador crearOperador(String correo, String nombre, String rol, String clave) {
         rolValido(rol);
-        Optional<Usuario> existente = usuarios.buscarPorCorreo(correo);
+        Optional<Usuario> existente = usuarios.buscarPorCorreo(correo).flatMap(x -> sesiones.tomarTurno(x.getId()));
         Usuario u;
         if (existente.isPresent()) {
             u = existente.get();
@@ -470,7 +483,7 @@ public class CuentasApi {
                         "La cuenta de ese correo no tiene el correo verificado: no puede promoverse a operador");
             }
             // Conserva su clave; sus sesiones anteriores no llevan el rol de operador y se cierran.
-            tokens.revocarDeUsuario(u.getId());
+            sesiones.cerrarTodas(u.getId());
         } else {
             validarClave(clave);
             u = usuarios.save(new Usuario(correo, nombre, encoder.encode(clave)));
@@ -484,11 +497,12 @@ public class CuentasApi {
     @TransaccionControl
     public Operador cambiarRol(UUID id, String rol) {
         rolValido(rol);
+        List<Usuario> administradores = usuarios.administradoresActivos();
         Usuario u = operador(id);
         if (!rol.equals(u.getRolOperador())) {
-            exigirOtroAdministrador(u);
+            exigirOtroAdministrador(u, administradores);
             u.setRolOperador(rol);
-            tokens.revocarDeUsuario(id);
+            sesiones.cerrarTodas(id);
             estadoOperadores.invalidarTrasCommit(id);
             eventos.publishEvent(new OperadorRevocado(id, OperadorRevocado.CAMBIO_DE_ROL));
         }
@@ -497,10 +511,11 @@ public class CuentasApi {
 
     @TransaccionControl
     public Operador desactivarOperador(UUID id) {
+        List<Usuario> administradores = usuarios.administradoresActivos();
         Usuario u = operador(id);
-        exigirOtroAdministrador(u);
+        exigirOtroAdministrador(u, administradores);
         u.setOperador(false);
-        tokens.revocarDeUsuario(id);
+        sesiones.cerrarTodas(id);
         estadoOperadores.invalidarTrasCommit(id);
         eventos.publishEvent(new OperadorRevocado(id, OperadorRevocado.DESACTIVADO));
         return Operador.de(u);

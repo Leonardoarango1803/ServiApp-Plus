@@ -54,14 +54,16 @@ public class AutenticacionServicio {
     private final RegistroIntentos intentos;
     private final ObjectProvider<RegistroAuditoria> auditoria;
     private final TransactionTemplate txControl;
+    private final SesionesPersona sesiones;
 
     AutenticacionServicio(UsuarioRepositorio usuarios, MembresiaRepositorio membresias, TokenRenovacionRepositorio tokens,
                           EmpresaDirectorio directorio, RolesApi roles, EmisorTokens emisor, PasswordEncoder encoder,
                           PropiedadesSeguridad.Auth propiedades, RegistroIntentos intentos,
-                          ObjectProvider<RegistroAuditoria> auditoria,
+                          ObjectProvider<RegistroAuditoria> auditoria, SesionesPersona sesiones,
                           @Qualifier(ConfiguracionPersistencia.TX_CONTROL) PlatformTransactionManager controlTx) {
         this.txControl = new TransactionTemplate(controlTx);
         this.auditoria = auditoria;
+        this.sesiones = sesiones;
         this.usuarios = usuarios;
         this.membresias = membresias;
         this.tokens = tokens;
@@ -97,8 +99,13 @@ public class AutenticacionServicio {
         if (!usuario.isActivo()) {
             throw credencialesInvalidas();
         }
-        intentos.registrarExito(usuario);
-        return emitir(usuario, null, Set.of(), 0, UUID.randomUUID());
+        // La clave se compara sin el turno, porque tarda a propósito. Ya con él se mira si algo cambió mientras tanto.
+        String comprobado = usuario.getHashClave();
+        Usuario vigente = sesiones.tomarTurno(usuario.getId())
+                .filter(u -> comprobado.equals(u.getHashClave()) && u.isActivo() && !intentos.bloqueada(u))
+                .orElseThrow(AutenticacionServicio::credencialesInvalidas);
+        intentos.registrarExito(vigente.getId());
+        return emitir(vigente, null, Set.of(), 0, UUID.randomUUID());
     }
 
     /**
@@ -115,6 +122,7 @@ public class AutenticacionServicio {
         int version = txControl.execute(tx -> membresiaSeleccionable(usuarioId, empresaId).getVersion());
         Set<String> permisos = permisosEn(usuarioId, empresaId);
         Sesion sesion = confirmando(() -> {
+            sesiones.tomarTurno(usuarioId);
             // Pudo perder el acceso mientras se leían los permisos.
             membresiaSeleccionable(usuarioId, empresaId);
             UUID familia = gastar(tokenRenovacion, usuarioId).getFamilia();
@@ -179,17 +187,16 @@ public class AutenticacionServicio {
                 : new Acceso(m.getVersion(), permisosEn(m.getUsuarioId(), m.getEmpresaId()));
     }
 
-    /** Usa el token una sola vez, dentro de la transacción. Con {@code usuarioId}, solo si es de esa persona. */
+    /** Usa el token una sola vez, con el turno de su dueña ya tomado. */
     private TokenRenovacion gastar(String tokenRenovacion, UUID usuarioId) {
         String hash = EmisorTokens.hash(tokenRenovacion);
-        // Dos renovaciones con el mismo token, o una y un cierre, van una después de la otra: el token se lee ya con
-        // la familia bloqueada, y así la segunda ve lo que hizo la primera.
-        bloquearFamilia(tokens.familiaDe(hash)
-                .orElseThrow(() -> ErrorNegocio.noAutorizado("Token de renovación inválido")));
-        TokenRenovacion actual = tokens.findByHash(hash).orElseThrow();
-        if (usuarioId != null && !usuarioId.equals(actual.getUsuarioId())) {
+        if (!tokens.usuarioDe(hash).filter(usuarioId::equals).isPresent()) {
             throw ErrorNegocio.noAutorizado("La sesión ya no es válida");
         }
+        // Una renovación y un cierre con el mismo token van uno después del otro: el token se lee ya con la familia
+        // bloqueada, y así el segundo ve lo que hizo el primero.
+        bloquearFamilia(tokens.familiaDe(hash).orElseThrow());
+        TokenRenovacion actual = tokens.findByHash(hash).orElseThrow();
         if (actual.isUsado() || actual.isRevocado()) {
             tokens.revocarFamilia(actual.getFamilia());
             throw new ErrorNegocio(HttpStatus.UNAUTHORIZED, "TOKEN_REUTILIZADO",
@@ -203,8 +210,10 @@ public class AutenticacionServicio {
     }
 
     private Sesion renovar(String tokenRenovacion, Acceso acceso) {
-        TokenRenovacion actual = gastar(tokenRenovacion, null);
-        Usuario usuario = usuarios.findById(actual.getUsuarioId()).filter(Usuario::isActivo).orElse(null);
+        UUID usuarioId = tokens.usuarioDe(EmisorTokens.hash(tokenRenovacion))
+                .orElseThrow(() -> ErrorNegocio.noAutorizado("Token de renovación inválido"));
+        Usuario usuario = sesiones.tomarTurno(usuarioId).filter(Usuario::isActivo).orElse(null);
+        TokenRenovacion actual = gastar(tokenRenovacion, usuarioId);
         UUID empresaId = actual.getEmpresaId();
         Membresia membresia = empresaId == null ? null
                 : membresias.findById(new Membresia.Clave(actual.getUsuarioId(), empresaId))

@@ -3,13 +3,17 @@ package pe.gestion.auth.control;
 import java.time.OffsetDateTime;
 import java.util.UUID;
 
+import org.hibernate.annotations.DynamicUpdate;
+
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 
+/** Guarda solo las columnas que cambian: así una lectura vieja no restaura las demás. */
 @Entity
+@DynamicUpdate
 @Table(name = "usuario", schema = "auth")
 public class Usuario {
 

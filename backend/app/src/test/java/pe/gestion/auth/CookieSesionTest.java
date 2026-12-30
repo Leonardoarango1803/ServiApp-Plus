@@ -4,13 +4,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 
-import java.sql.Connection;
-import java.sql.DriverManager;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.TimeUnit;
 import java.util.function.Supplier;
 
 import org.junit.jupiter.api.Test;
@@ -179,32 +174,8 @@ class CookieSesionTest extends PruebaIntegracion {
         assertThat(renovar(r.get(0).renovacion()).estado()).isEqualTo(401);
     }
 
-    /** Lanza las operaciones mientras otra conexión retiene la fila del token: cada una empieza con la otra esperando. */
     @SafeVarargs
-    private List<Respuesta> conElTokenRetenido(String token, Supplier<Respuesta>... operaciones) throws Exception {
-        try (Connection c = DriverManager.getConnection(urlBase(CONTROL), "postgres", "");
-             var st = c.createStatement()) {
-            c.setAutoCommit(false);
-            st.execute("SELECT 1 FROM auth.token_renovacion WHERE hash = '" + EmisorTokens.hash(token) + "' FOR UPDATE");
-            List<CompletableFuture<Respuesta>> enCurso = new ArrayList<>();
-            for (Supplier<Respuesta> operacion : operaciones) {
-                enCurso.add(CompletableFuture.supplyAsync(operacion));
-                int esperan = 0;
-                for (int i = 0; i < 100 && esperan < enCurso.size(); i++) {
-                    TimeUnit.MILLISECONDS.sleep(100);
-                    st.execute("SELECT pg_stat_clear_snapshot()");
-                    try (var rs = st.executeQuery("SELECT count(*) FROM pg_stat_activity WHERE datname = "
-                            + "current_database() AND wait_event_type = 'Lock'")) {
-                        rs.next();
-                        esperan = rs.getInt(1);
-                    }
-                }
-                assertThat(esperan).as("la operación " + enCurso.size() + " espera").isEqualTo(enCurso.size());
-            }
-            c.commit();
-            List<Respuesta> r = new ArrayList<>();
-            for (var x : enCurso) r.add(x.get(30, TimeUnit.SECONDS));
-            return r;
-        }
+    private List<Respuesta> conElTokenRetenido(String token, Supplier<Respuesta>... operaciones) {
+        return conLaFilaRetenida("auth.token_renovacion WHERE hash = '" + EmisorTokens.hash(token) + "'", operaciones);
     }
 }
