@@ -457,6 +457,13 @@ Las dos traen `Retry-After`. En la primera la transacción se deshace entera y s
 
 **Procesos por lotes.** Cada elemento va en su transacción: uno ocupado queda para la próxima vuelta sin deshacer los demás.
 
+### Índices de las consultas diarias
+
+PostgreSQL no crea índices para las claves foráneas. Estas consultas crecerían con la tienda y tienen el suyo: líneas y pagos de una venta, líneas de una devolución, ventas de un cliente, kárdex de un movimiento, códigos de barras de un producto, compras de una recepción y sesiones vigentes de una persona.
+
+- **Cuándo agregar otro:** si una consulta de todos los días busca por una columna sin índice en una tabla que crece con las ventas. No hace falta en tablas de decenas de filas, y cada índice encarece registrar. `IndicesConsultasTest` comprueba con el plan de PostgreSQL que cada consulta use el suyo; ahí se agrega la nueva.
+- **Al actualizar:** crear un índice detiene las escrituras de esa tabla mientras dura. Con 100 000 ventas tardó menos de medio segundo por empresa. Conviene actualizar fuera del horario de venta.
+
 ## Caja y fondo de guardado (módulo `CAJA`)
 
 El módulo `CAJA` depende de `VENTAS` y está en los planes PRUEBA y PRO. Sus permisos son:
