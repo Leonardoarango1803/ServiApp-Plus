@@ -9,7 +9,9 @@ import java.util.UUID;
 
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -26,13 +28,14 @@ import org.springframework.web.bind.annotation.PatchMapping;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import pe.gestion.auth.AccesosApi;
 import pe.gestion.compartido.api.Pagina;
 import pe.gestion.compartido.api.SaldosClientes;
 import pe.gestion.compartido.contexto.ContextoEmpresa;
 import pe.gestion.compartido.error.ErrorNegocio;
-import pe.gestion.plataforma.control.Empresa;
 import pe.gestion.plataforma.control.InconsistenciaModulo;
 import pe.gestion.plataforma.control.Repositorios.InconsistenciaRepositorio;
 import pe.gestion.plataforma.empresas.AdministracionEmpresas;
@@ -64,8 +67,24 @@ class PlataformaController {
     record PlanEdicion(@NotBlank String nombre, @NotNull BigDecimal precio, BigDecimal precioAnual,
                        @NotNull Set<String> modulos, Map<String, Integer> limites) {}
 
-    record EmpresaSolicitud(@NotNull @Valid RegistroController.Registro empresa, @NotBlank String plan,
-                            boolean prioritaria) {}
+    record AdministradorNuevo(@NotBlank @Email String correo, @NotBlank String nombre) {}
+
+    record EmpresaNueva(@NotBlank String ruc, @NotBlank String razonSocial, @NotBlank String rubro,
+                        @NotBlank @Email String correoContacto, String telefono,
+                        @NotNull @Valid AdministradorNuevo administrador) {
+        /** Sin clave: la persona crea la suya con el acceso que recibe. */
+        RegistroEmpresas.Solicitud aSolicitud() {
+            return new RegistroEmpresas.Solicitud(ruc, razonSocial, rubro, correoContacto, telefono,
+                    administrador.correo(), administrador.nombre(), null);
+        }
+    }
+
+    record EmpresaSolicitud(@NotNull @Valid EmpresaNueva empresa, @NotBlank String plan, boolean prioritaria,
+                            AccesosApi.Entrega entrega) {}
+
+    /** La empresa registrada y el acceso de su administrador, nulo si ya tenía cuenta. */
+    record EmpresaRegistrada(UUID id, String ruc, String razonSocial, String tipoContribuyente, String rubro,
+                             String estado, String plan, LocalDate venceEn, AccesosApi.Entregado accesoNuevo) {}
 
     record ContratoSolicitud(@NotBlank String modulo, LocalDate inicio, LocalDate fin) {}
 
@@ -174,9 +193,24 @@ class PlataformaController {
     @PostMapping("/empresas")
     @ResponseStatus(HttpStatus.ACCEPTED)
     @PreAuthorize(RolesOperador.VENTAS)
-    public EmpresaVista registrarEmpresa(@Valid @RequestBody EmpresaSolicitud s) {
-        Empresa e = registro.registrar(RegistroController.solicitud(s.empresa()), s.plan(), s.prioritaria());
-        return cicloVida.consultar(e.getId());
+    @Operation(summary = "Registra una empresa y entrega el primer acceso de su administrador: un enlace por CORREO "
+            + "(por defecto) o una clave temporal en PANTALLA, que solo aparece en esta respuesta")
+    public ResponseEntity<EmpresaRegistrada> registrarEmpresa(@Valid @RequestBody EmpresaSolicitud s) {
+        RegistroEmpresas.Registrada r = registro.registrar(s.empresa().aSolicitud(), s.plan(), s.prioritaria(),
+                AccesosApi.Entrega.oPorDefecto(s.entrega()));
+        EmpresaVista e = cicloVida.consultar(r.empresaId());
+        return ResponseEntity.accepted().cacheControl(CacheControl.noStore()).body(new EmpresaRegistrada(e.id(),
+                e.ruc(), e.razonSocial(), e.tipoContribuyente(), e.rubro(), e.estado(), e.plan(), e.venceEn(),
+                r.acceso()));
+    }
+
+    @PostMapping("/empresas/{empresaId}/administrador/acceso")
+    @PreAuthorize(RolesOperador.ADMIN)
+    @Operation(summary = "Genera otro acceso para el administrador que aún no creó su contraseña; anula el anterior")
+    public ResponseEntity<AccesosApi.Entregado> renovarAcceso(@PathVariable("empresaId") UUID id,
+                                                              @RequestBody(required = false) NuevoAcceso s) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(registro.renovarAcceso(id,
+                NuevoAcceso.entrega(s)));
     }
 
     @GetMapping("/empresas/{empresaId}")

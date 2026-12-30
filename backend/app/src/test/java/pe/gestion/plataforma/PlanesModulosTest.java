@@ -24,8 +24,7 @@ class PlanesModulosTest extends PruebaIntegracion {
     private EmpresaPrueba empresaConPlan(String plan) {
         String ruc = nuevoRuc();
         String correo = "admin" + ruc + "@empresa.test";
-        Respuesta r = post_("/api/v1/plataforma/empresas", tokenOperador(), Map.of(
-                "empresa", solicitudRegistro(ruc, "GENERAL", correo), "plan", plan, "prioritaria", false));
+        Respuesta r = registrarPorPlataforma(tokenOperador(), ruc, "GENERAL", correo, plan, false);
         assertThat(r.estado()).isEqualTo(202);
         UUID id = r.id();
         aprovisionador.procesarPendientes();

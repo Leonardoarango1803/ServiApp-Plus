@@ -54,7 +54,7 @@ El acceso de soporte solo se muestra con el rol Soporte.
 
 ## Por definir
 
-- **Accesos en el backend:** todavía no existen. Las propuestas están en `openspec/changes/clave-temporal/` y `openspec/changes/recuperar-contrasena/`, aprobadas y sin programar.
+- **Accesos en el backend:** el primer acceso ya existe (`openspec/changes/archive/2026-12-30-clave-temporal/`). La recuperación está aprobada y sin programar (`openspec/changes/recuperar-contrasena/`).
 - La pantalla "Olvidé mi contraseña" está en [Inicio de sesión](../03-inicio-de-sesion/DISENO.md).
 - Las rutas de marca dependen del cambio `marca-de-empresa` de OpenSpec.
 

@@ -84,9 +84,11 @@ export default async function preparar() {
       const ruc = `20${String(Date.now() + ++n).slice(-9)}`
       const e = await llamar('POST', '/plataforma/empresas', operador, {
         empresa: { ruc, razonSocial, rubro: 'GENERAL', correoContacto: admin,
-          administrador: { correo: admin, nombre: 'Ana', clave: CLAVE } },
-        plan: 'PRO', prioritaria: false,
+          administrador: { correo: admin, nombre: 'Ana' } },
+        plan: 'PRO', prioritaria: false, entrega: 'PANTALLA',
       })
+      await llamar('POST', '/auth/clave-inicial', null,
+        { correo: admin, claveTemporal: e.accesoNuevo.claveTemporal, clave: CLAVE })
       return (e.id ?? e.empresaId) as string
     }
     const lista = (admin: string, id: string) => hasta('empresa lista', async () => {

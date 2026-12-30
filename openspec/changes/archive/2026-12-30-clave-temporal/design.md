@@ -57,6 +57,8 @@ Solo aparece en la respuesta que la crea, con `Cache-Control: no-store`. No se e
 | Activa, del registro público y sin verificar | 409 `CORREO_NO_VERIFICADO` |
 | Desactivada | 409 `CUENTA_INACTIVA` |
 
+Una cuenta que solo nació de una invitación sin aceptar cuenta como sin verificar.
+
 El segundo caso evita que alguien cree una cuenta con el correo de otra persona, espere a que el equipo registre su empresa y entre con su propia clave. Es la misma regla que ya protege a los operadores. Esa persona puede registrar su segunda empresa desde el formulario público, con su contraseña.
 
 ### D6. Generar otro acceso
@@ -80,13 +82,15 @@ El registro de la empresa y las rutas de D6 devuelven la entrega, el vencimiento
 
 El historial de la empresa registra el tipo `ACCESO` cuando un operador entrega o genera un acceso, con la forma de entrega. Así se sabe quién vio una clave. El momento en que la persona crea su contraseña no va al historial: se ve en el estado de la ficha.
 
+En las respuestas que crean la empresa o el operador, el acceso viene en `accesoNuevo`, que falta si la cuenta ya existía. La forma de entrega que se ve en la ficha y en la lista se deduce de si hay un enlace abierto.
+
 ### D9. Por correo va un enlace, no la clave
 
 El correo lleva un enlace de un solo uso y `POST /api/v1/auth/contrasena` recibe el token y la contraseña nueva. Es mejor que escribir la clave en el correo:
 - no queda una clave en el buzón ni hay que copiarla;
 - abrir el enlace demuestra que el correo es de esa persona, así que queda verificado.
 
-La ruta guarda la contraseña y cierra las sesiones anteriores, pero no abre una nueva: la persona inicia sesión después. Un enlace vencido, usado, anulado o desconocido responde siempre 410 `ENLACE_NO_VIGENTE`.
+El turno es el de `ordenar-sesiones-por-persona`: primero la cuenta y después su enlace. La ruta guarda la contraseña y cierra las sesiones anteriores, pero no abre una nueva: la persona inicia sesión después. Un enlace vencido, usado, anulado o desconocido responde siempre 410 `ENLACE_NO_VIGENTE`.
 
 ### D10. Orden y fallos del envío
 
@@ -98,14 +102,21 @@ La entrega por defecto es `CORREO`: ver la clave tiene que ser una decisión.
 
 ## Risks / Trade-offs
 
-- **[Correo mal escrito]** → El enlace llegaría a otra persona, que podría entrar a una empresa vacía. La pantalla muestra el correo antes de enviar, y generar otro acceso anula el enlace. Corregir el correo de una cuenta queda fuera.
+- **[Correo mal escrito]** → El enlace llegaría a otra persona, que podría entrar a una empresa vacía o, si es un operador, a la plataforma con su rol. La pantalla muestra el correo antes de enviar, y generar otro acceso anula el enlace. Corregir el correo de una cuenta queda fuera.
 - **[El equipo ve la clave temporal]** → Solo pasa con la entrega en pantalla. Quien la tenga podría crear la contraseña antes que el cliente. El cliente no podría entrar y avisaría. El vencimiento acorta ese tiempo, y el historial dice quién generó cada clave.
+- **[Quien vio la clave conserva el acceso a las empresas siguientes]** → Si alguien del equipo creó la contraseña con la clave que vio en pantalla, la misma cuenta sirve para otra empresa que se registre después con ese correo, aunque se pida la entrega por correo. No es peor que antes, cuando el equipo fijaba la clave. Lo encontró la revisión de seguridad; cerrarlo cambia la regla de D5 y queda por decidir.
 - **[Un cliente con cuenta anterior sin verificar]** → El equipo no puede registrarle otra empresa. Tiene la salida del formulario público.
 - **[Cambio de contrato]** → No hay interfaz publicada que use estas rutas. Si llega una clave en la solicitud, se ignora.
 
+## Ajustes de la revisión
+
+- El acceso generado queda en el historial de todas las empresas que administra la cuenta, también si se generó desde la lista de operadores. El log anota quién lo generó, para qué cuenta y con qué entrega.
+- El correo de un operador nuevo debe tener forma de correo.
+- El envío por SMTP espera como máximo 10 segundos en cada paso.
+
 ## Migration Plan
 
-- `V1_29__clave_temporal.sql` agrega las dos columnas y la tabla de enlaces. Las cuentas existentes quedan con contraseña propia y `creada_por_plataforma` en falso.
+- `V1_30__clave_temporal.sql` agrega las dos columnas y la tabla de enlaces. Las cuentas existentes quedan con contraseña propia y `creada_por_plataforma` en falso.
 - Si se vuelve al código anterior, una clave temporal pendiente funcionaría como una contraseña común. Antes de volver, conviene revisar las cuentas con `acceso_pendiente_hasta`.
 
 ## Open Questions

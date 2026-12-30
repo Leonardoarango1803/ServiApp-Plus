@@ -2373,7 +2373,25 @@ export interface paths {
         };
         get: operations["operadores"];
         put?: never;
+        /** Crea un operador y entrega su primer acceso: un enlace por CORREO (por defecto) o una clave temporal en PANTALLA, que solo aparece en esta respuesta */
         post: operations["crearOperador"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/plataforma/operadores/{operadorId}/acceso": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Genera otro acceso para un operador que aún no creó su contraseña; anula el anterior */
+        post: operations["renovarAcceso"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2456,6 +2474,7 @@ export interface paths {
         /** Lista y busca empresas (texto sin distinguir mayúsculas ni tildes) */
         get: operations["empresas"];
         put?: never;
+        /** Registra una empresa y entrega el primer acceso de su administrador: un enlace por CORREO (por defecto) o una clave temporal en PANTALLA, que solo aparece en esta respuesta */
         post: operations["registrarEmpresa"];
         delete?: never;
         options?: never;
@@ -2740,6 +2759,23 @@ export interface paths {
         put?: never;
         /** Revierte la baja dentro del plazo de retiro */
         post: operations["revertir"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/plataforma/empresas/{empresaId}/administrador/acceso": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Genera otro acceso para el administrador que aún no creó su contraseña; anula el anterior */
+        post: operations["renovarAcceso_1"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4796,6 +4832,40 @@ export interface paths {
         put?: never;
         /** Acepta una invitación con el token del enlace enviado al correo; si el correo no estaba verificado, exige elegir una clave nueva */
         post: operations["aceptarInvitacion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/contrasena": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Crea la contraseña con el token del enlace enviado al correo; no abre una sesión */
+        post: operations["crearContrasena"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/clave-inicial": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Primer ingreso: cambia la clave temporal por la contraseña propia e inicia la sesión */
+        post: operations["claveInicial"];
         delete?: never;
         options?: never;
         head?: never;
@@ -8826,6 +8896,13 @@ export interface components {
         "pe.gestion.plataforma.web.BackofficeController.CambioRol": {
             rol: string;
         };
+        "pe.gestion.auth.AccesosApi.Estado": {
+            estado?: string;
+            /** @enum {string} */
+            entrega?: "CORREO" | "PANTALLA";
+            /** Format: date-time */
+            vence?: string;
+        };
         "pe.gestion.auth.CuentasApi.Operador": {
             /** Format: uuid */
             id?: string;
@@ -8833,6 +8910,7 @@ export interface components {
             nombre?: string;
             rol?: string;
             activo?: boolean;
+            acceso?: components["schemas"]["pe.gestion.auth.AccesosApi.Estado"];
         };
         "pe.gestion.plataforma.web.PlataformaController.VigenciaSolicitud": {
             /** Format: date */
@@ -11592,10 +11670,33 @@ export interface components {
             };
         };
         "pe.gestion.plataforma.web.BackofficeController.OperadorSolicitud": {
+            /** Format: email */
             correo: string;
             nombre: string;
             rol: string;
-            clave: string;
+            /** @enum {string} */
+            entrega?: "CORREO" | "PANTALLA";
+        };
+        "pe.gestion.auth.AccesosApi.Entregado": {
+            /** @enum {string} */
+            entrega?: "CORREO" | "PANTALLA";
+            /** Format: date-time */
+            vence?: string;
+            claveTemporal?: string;
+            correoEnviado?: boolean;
+        };
+        "pe.gestion.plataforma.web.BackofficeController.OperadorRegistrado": {
+            /** Format: uuid */
+            id?: string;
+            correo?: string;
+            nombre?: string;
+            rol?: string;
+            activo?: boolean;
+            accesoNuevo?: components["schemas"]["pe.gestion.auth.AccesosApi.Entregado"];
+        };
+        "pe.gestion.plataforma.web.NuevoAcceso": {
+            /** @enum {string} */
+            entrega?: "CORREO" | "PANTALLA";
         };
         "pe.gestion.notificaciones.envios.ResumenesServicio.Procesamiento": {
             /** Format: int32 */
@@ -11628,12 +11729,28 @@ export interface components {
             exito?: boolean;
             detalle?: string;
         };
+        "pe.gestion.plataforma.web.PlataformaController.AdministradorNuevo": {
+            /** Format: email */
+            correo: string;
+            nombre: string;
+        };
+        "pe.gestion.plataforma.web.PlataformaController.EmpresaNueva": {
+            ruc: string;
+            razonSocial: string;
+            rubro: string;
+            /** Format: email */
+            correoContacto: string;
+            telefono?: string;
+            administrador: components["schemas"]["pe.gestion.plataforma.web.PlataformaController.AdministradorNuevo"];
+        };
         "pe.gestion.plataforma.web.PlataformaController.EmpresaSolicitud": {
-            empresa: components["schemas"]["pe.gestion.plataforma.web.RegistroController.Registro"];
+            empresa: components["schemas"]["pe.gestion.plataforma.web.PlataformaController.EmpresaNueva"];
             plan: string;
             prioritaria?: boolean;
+            /** @enum {string} */
+            entrega?: "CORREO" | "PANTALLA";
         };
-        "pe.gestion.plataforma.empresas.CicloVidaEmpresas.EmpresaVista": {
+        "pe.gestion.plataforma.web.PlataformaController.EmpresaRegistrada": {
             /** Format: uuid */
             id?: string;
             ruc?: string;
@@ -11644,7 +11761,7 @@ export interface components {
             plan?: string;
             /** Format: date */
             venceEn?: string;
-            error?: string;
+            accesoNuevo?: components["schemas"]["pe.gestion.auth.AccesosApi.Entregado"];
         };
         "pe.gestion.plataforma.empresas.RucEmpresas.EmpresaRuc": {
             /** Format: uuid */
@@ -11658,6 +11775,19 @@ export interface components {
         };
         "pe.gestion.plataforma.web.PlataformaController.Motivo": {
             motivo?: string;
+        };
+        "pe.gestion.plataforma.empresas.CicloVidaEmpresas.EmpresaVista": {
+            /** Format: uuid */
+            id?: string;
+            ruc?: string;
+            razonSocial?: string;
+            tipoContribuyente?: string;
+            rubro?: string;
+            estado?: string;
+            plan?: string;
+            /** Format: date */
+            venceEn?: string;
+            error?: string;
         };
         "pe.gestion.plataforma.web.BackofficeController.AperturaSoporte": {
             motivo?: string;
@@ -13215,6 +13345,16 @@ export interface components {
             /** Format: uuid */
             empresaId?: string;
         };
+        "pe.gestion.auth.web.AuthController.Contrasena": {
+            token?: string;
+            clave?: string;
+        };
+        "pe.gestion.auth.web.AuthController.ClaveInicial": {
+            /** Format: email */
+            correo: string;
+            claveTemporal: string;
+            clave?: string;
+        };
         "pe.gestion.catalogo.web.ModelosController.AtributoSolicitud": {
             codigo: string;
             nombre: string;
@@ -14178,6 +14318,7 @@ export interface components {
             ultimaNota?: components["schemas"]["pe.gestion.plataforma.empresas.AdministracionEmpresas.NotaVista"];
             ultimoRespaldo?: components["schemas"]["pe.gestion.plataforma.empresas.AdministracionEmpresas.UltimoRespaldo"];
             baja?: components["schemas"]["pe.gestion.plataforma.empresas.AdministracionEmpresas.BajaResumen"];
+            accesoAdministrador?: components["schemas"]["pe.gestion.auth.AccesosApi.Estado"];
         };
         "pe.gestion.plataforma.empresas.AdministracionEmpresas.Recurso": {
             /** Format: int64 */
@@ -20859,7 +21000,33 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["pe.gestion.auth.CuentasApi.Operador"];
+                    "*/*": components["schemas"]["pe.gestion.plataforma.web.BackofficeController.OperadorRegistrado"];
+                };
+            };
+        };
+    };
+    renovarAcceso: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                operadorId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["pe.gestion.plataforma.web.NuevoAcceso"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["pe.gestion.auth.AccesosApi.Entregado"];
                 };
             };
         };
@@ -21025,7 +21192,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["pe.gestion.plataforma.empresas.CicloVidaEmpresas.EmpresaVista"];
+                    "*/*": components["schemas"]["pe.gestion.plataforma.web.PlataformaController.EmpresaRegistrada"];
                 };
             };
         };
@@ -21571,6 +21738,32 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["pe.gestion.plataforma.respaldos.BajasServicio.BajaVista"];
+                };
+            };
+        };
+    };
+    renovarAcceso_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                empresaId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["pe.gestion.plataforma.web.NuevoAcceso"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["pe.gestion.auth.AccesosApi.Entregado"];
                 };
             };
         };
@@ -25357,6 +25550,52 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["pe.gestion.auth.CuentasApi.InvitacionAceptada"];
+                };
+            };
+        };
+    };
+    crearContrasena: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["pe.gestion.auth.web.AuthController.Contrasena"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    claveInicial: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["pe.gestion.auth.web.AuthController.ClaveInicial"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["pe.gestion.auth.web.AuthController.SesionVista"];
                 };
             };
         };

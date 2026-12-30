@@ -96,5 +96,7 @@ class OperadorVigenteTest extends PruebaBackoffice {
         assertThat(get_("/api/v1/plataforma/operadores", token).estado()).isEqualTo(200);
         assertThat(filas(CONTROL, "SELECT 1 FROM auth.usuario WHERE correo = '" + e.adminCorreo()
                 + "' AND correo_verificado")).hasSize(1);
+        // Quedaría como otro ADMIN activo para las pruebas del último administrador.
+        sql(CONTROL, "UPDATE auth.usuario SET operador = false WHERE correo = '" + e.adminCorreo() + "'");
     }
 }

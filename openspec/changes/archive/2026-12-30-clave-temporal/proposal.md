@@ -26,7 +26,7 @@ Fuera de alcance:
 - recuperar una contraseña olvidada, que va en el cambio `recuperar-contrasena`, y cambiarla desde el perfil;
 - el registro público, donde cada persona ya elige su clave, y las invitaciones, que usan un enlace;
 - el operador inicial, que se configura con variables de entorno;
-- cambiar la regla de 8 caracteres.
+- cambiar el mínimo de 8 caracteres. Sí se corrige que una contraseña de más de 72 bytes, el máximo que admite el cifrado, daba un error interno: ahora responde 400.
 
 ## Capabilities
 
@@ -42,7 +42,7 @@ Ninguna.
 
 ## Impact
 
-- Módulo `auth`: cuentas, inicio de sesión, dos rutas públicas nuevas y la migración de control `V1_29__clave_temporal.sql`.
+- Módulo `auth`: cuentas, inicio de sesión, dos rutas públicas nuevas y la migración de control `V1_30__clave_temporal.sql`.
 - Módulo `plataforma`: registro de empresas, ficha, historial y dos rutas nuevas.
 - Las cuentas que ya existen no cambian: siguen con su contraseña.
 - Las pruebas que registran empresas desde la plataforma deben crear la contraseña antes de entrar. Se resuelve en el ayudante común `PruebaIntegracion`.

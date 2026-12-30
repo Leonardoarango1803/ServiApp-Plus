@@ -52,12 +52,13 @@ Cada módulo expone su API en el paquete raíz. Los subpaquetes (`datos`, `servi
    | `BD_USUARIO` / `BD_CLAVE` | `postgres` / vacío | Credenciales de PostgreSQL |
    | `BD_CONTROL` | `plataforma_control` | Nombre de la base de control |
    | `BD_ESPERA_BLOQUEO` | `10s` | Tiempo máximo que una operación de una empresa espera a otra; `0s` lo quita (ver [Tiempo máximo de espera](#tiempo-máximo-de-espera)) |
-   | `OPERADOR_CORREO` / `OPERADOR_CLAVE` | vacío | Operador de la plataforma que se crea al arrancar |
+   | `OPERADOR_CORREO` / `OPERADOR_CLAVE` | vacío | Operador de la plataforma que se crea al arrancar. Con una clave de más de 72 bytes, la aplicación no arranca |
    | `JWT_CLAVE_PRIVADA` / `JWT_CLAVE_PUBLICA` | vacío | Claves RSA en PEM. Vacías: se generan al arrancar (solo desarrollo; los tokens no sobreviven reinicios) |
    | `PUERTO` | `8080` | Puerto HTTP |
    | `PUERTO_GESTION` / `GESTION_DIRECCION` | `8081` / `127.0.0.1` | Puerto de sondas y métricas, y su dirección (ver [Observabilidad](#observabilidad)) |
    | `LOG_FORMATO` | vacío | Formato de los logs: texto, o `ecs`, `logstash` o `gelf` para JSON |
    | `INVITACIONES_URL_ACEPTACION` | vacío | Página del frontend que recibe el enlace de invitación (se le añade `?token=...`). Vacía, o sin correo saliente (`spring.mail.*` y `app.notificaciones.correo.remitente`), invitar usuarios responde 422 `CORREO_NO_CONFIGURADO` |
+   | `CONTRASENA_URL_ENLACE` | vacío | Página del frontend que recibe el enlace para crear la contraseña (se le añade `?token=...`). Déjela vacía hasta que esa página exista. Vacía, o sin correo saliente, el primer acceso solo se puede entregar en pantalla (ver [Primer acceso](#primer-acceso)) |
    | `PROXIES_CONFIABLES` | vacío | Redes de los proxies o balanceadores delante de la aplicación, separadas por comas (`10.0.0.0/8,2001:db8::/48`). **Obligatoria detrás de un proxy** |
    | `TURNSTILE_SITE_KEY` / `TURNSTILE_SECRET` | vacío | Captcha de Cloudflare Turnstile para el registro público, la tienda web y el chat web |
    | `FACTURACION_CLAVE_CIFRADO` | vacío | Clave AES-256 en Base64 (32 bytes) de las credenciales del proveedor de facturación electrónica. Vacía: no se pueden conectar cuentas ni emitir (ver [Facturación electrónica](#facturación-electrónica-módulo-facturacion)); respaldarla como secreto |
@@ -115,6 +116,24 @@ Algunos campos tienen un máximo menor en su servicio: posición y medidas de al
 
 El operador gestiona módulos, planes, contrataciones, suspensiones, reintentos, migraciones y parámetros globales en `/api/v1/plataforma/**`. El backoffice completo (empresas, cobros, implementación y soporte) se describe en [Backoffice de la plataforma](#backoffice-de-la-plataforma).
 
+## Primer acceso
+
+El equipo de la plataforma no fija la contraseña de nadie. Cuando registra una empresa o crea un operador con un correo sin cuenta, la persona recibe un acceso que solo sirve para crear la suya y vence a las 72 horas (`app.auth.contrasena.vigencia`). **Cambio incompatible:** `POST /api/v1/plataforma/empresas` y `POST /api/v1/plataforma/operadores` ya no usan una clave; si llega, se ignora.
+
+| `entrega` | Qué recibe la persona | Qué ve el equipo (`accesoNuevo`) |
+|---|---|---|
+| `CORREO` (por defecto) | Un enlace de un solo uso | `{entrega, vence, correoEnviado}` |
+| `PANTALLA` | La clave temporal que le dicte el equipo | `{entrega, vence, claveTemporal}`, solo en esa respuesta |
+
+- `POST /api/v1/auth/contrasena {token, clave}` (pública) crea la contraseña desde el enlace. Verifica el correo, cierra las sesiones y responde 204, sin abrir una sesión. Un enlace vencido, usado, reemplazado o desconocido responde 410 `ENLACE_NO_VIGENTE`.
+- `POST /api/v1/auth/clave-inicial {correo, claveTemporal, clave}` (pública) cambia la clave temporal por la contraseña y devuelve la misma sesión que `POST /auth/sesiones`. Con cualquier otra clave responde el 401 genérico y cuenta el fallo en el mismo bloqueo.
+- Con una clave temporal, `POST /auth/sesiones` no entrega tokens: 403 `CLAVE_POR_CAMBIAR`, o 403 `CLAVE_TEMPORAL_VENCIDA`. En el registro público responde 409 `CLAVE_POR_CAMBIAR`.
+- `POST /api/v1/plataforma/empresas/{empresaId}/administrador/acceso {entrega}` y `POST /api/v1/plataforma/operadores/{operadorId}/acceso {entrega}` (solo ADMIN) generan otro acceso y anulan el anterior. Si la persona ya creó su contraseña, 409 `CLAVE_YA_CREADA`; un operador desactivado, 409 `OPERADOR_INACTIVO`; una empresa dada de baja o eliminada, 409.
+- Sin correo saliente o sin `CONTRASENA_URL_ENLACE`, la entrega `CORREO` responde 422 `CORREO_NO_CONFIGURADO` y no crea nada. Si el envío falla, la cuenta queda creada con `correoEnviado: false` y un ADMIN genera otro acceso.
+- Si el correo del administrador ya tiene cuenta, no recibe otro acceso y `accesoNuevo` no viene. Una cuenta del registro público sin verificar responde 409 `CORREO_NO_VERIFICADO`, y una desactivada, 409 `CUENTA_INACTIVA`.
+- La ficha de la empresa trae `accesoAdministrador` y la lista de operadores, `acceso`: `{estado, entrega, vence}` con `PENDIENTE`, `VENCIDO` o `CREADO`. El historial registra `ACCESO` con la forma de entrega y quién la hizo.
+- Una contraseña tiene de 8 caracteres a 72 bytes. Fuera de eso, 400 en `clave`, también en el registro y en las invitaciones.
+
 ## Usuarios de la empresa e invitaciones
 
 Quien invita nunca fija la clave de nadie. **Cambio incompatible:** `POST /api/v1/usuarios` ya no usa `claveTemporal`; si llega, se ignora.
@@ -152,9 +171,9 @@ API de los operadores de la plataforma en `/api/v1/plataforma/**`. El portal gr�
 | `VENTAS` | Ver empresas, registrarlas, asignar plan, registrar pagos, ver lo cobrado, extender pruebas, suspender y reactivar, notas, implementación y su responsable, marca de la empresa |
 | `SOPORTE` | Ver empresas e historial, notas, implementación, accesos de soporte, reintentar aprovisionamientos, inconsistencias de módulos, recálculo de saldos, ver respaldos y restauraciones, pedir respaldos manuales |
 
-Los operadores se gestionan en `/operadores` (solo ADMIN): `GET`, `POST {correo, nombre, rol, clave}`, `PUT /{id}/rol` y `PATCH /{operadorId}/estado {activo}`. Desactivar o cambiar el rol revoca sus sesiones. Siempre debe quedar un ADMIN activo (409 `ULTIMO_ADMINISTRADOR`).
+Los operadores se gestionan en `/operadores` (solo ADMIN): `GET`, `POST {correo, nombre, rol, entrega}`, `POST /{operadorId}/acceso {entrega}` (ver [Primer acceso](#primer-acceso)), `PUT /{id}/rol` y `PATCH /{operadorId}/estado {activo}`. Desactivar o cambiar el rol revoca sus sesiones. Siempre debe quedar un ADMIN activo (409 `ULTIMO_ADMINISTRADOR`).
 
-- Una cuenta que ya es usuaria de una empresa puede ser también operador solo si su correo está verificado: conserva su clave (la `clave` enviada se ignora) y se cierran todas sus sesiones. Con el correo sin verificar responde 409 `CORREO_NO_VERIFICADO`; la persona debe verificarlo antes (aceptando una invitación, por ejemplo).
+- Una cuenta que ya es usuaria de una empresa puede ser también operador solo si su correo está verificado: conserva su clave y se cierran todas sus sesiones. Con el correo sin verificar responde 409 `CORREO_NO_VERIFICADO`; la persona debe verificarlo antes (aceptando una invitación, por ejemplo).
 - Si la cuenta de `OPERADOR_CORREO` ya existía sin verificar, al arrancar se le pone `OPERADOR_CLAVE` y se cierran sus sesiones.
 - Cada solicitud con un token de operador comprueba que la cuenta siga activa, siga siendo operador y tenga el mismo rol; si no, responde 401. El estado se guarda 10 segundos por nodo y se limpia al cambiarlo en ese nodo: con varios nodos, un operador desactivado o degradado pierde su autoridad en todos en 10 segundos como máximo.
 
@@ -167,7 +186,7 @@ Los operadores se gestionan en `/operadores` (solo ADMIN): `GET`, `POST {correo,
 - `POST /empresas/{empresaId}/suspension {motivo}` y `POST /empresas/{empresaId}/reactivacion {motivo}`. Al reactivar, la empresa queda `VENCIDA` si su período y su gracia ya terminaron.
 - `POST /empresas/{empresaId}/extension-prueba {dias, motivo}`: de 1 a 30 días, hasta 60 en total. Una prueba vencida se reabre desde hoy. Una empresa con plan pagado responde 409 `NO_ESTA_EN_PRUEBA`.
 - `GET|POST /empresas/{empresaId}/notas` y `DELETE /empresas/{empresaId}/notas/{notaId}` (solo el autor o un ADMIN).
-- `GET /empresas/{empresaId}/historial?tipo&pagina&tamano`: registro, activación, estados, planes, pagos (`PAGO` incluye los anulados), extensiones, módulos, notas, implementación, soporte y marca, con el operador (nulo en los procesos nocturnos).
+- `GET /empresas/{empresaId}/historial?tipo&pagina&tamano`: registro, activación, estados, planes, pagos (`PAGO` incluye los anulados), extensiones, módulos, notas, implementación, soporte, marca y accesos entregados al administrador, con el operador (nulo en los procesos nocturnos).
 
 **Marca de la empresa.** El nombre comercial y el logo con que la empresa ve la aplicación. Solo se muestran con un plan pagado; con el plan de prueba se ve la marca de ServiApp Plus.
 

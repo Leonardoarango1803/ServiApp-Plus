@@ -91,6 +91,7 @@ public abstract class PruebaIntegracion {
         r.add("app.aprovisionamiento.migrar-al-arrancar", () -> "false");
         r.add("app.auth.solicitudes-por-minuto-ip", () -> "1000000");
         r.add("app.auth.invitaciones.url-aceptacion", () -> "https://app.plataforma.test/invitacion");
+        r.add("app.auth.contrasena.url-enlace", () -> "https://app.plataforma.test/contrasena");
         r.add("app.plataforma.operador.correo", () -> OPERADOR);
         r.add("app.plataforma.operador.clave", () -> CLAVE);
     }
@@ -235,6 +236,30 @@ public abstract class PruebaIntegracion {
                 "permisos", java.util.Set.of())).texto("id"));
     }
 
+    protected Respuesta crearClaveInicial(String correo, String claveTemporal, String clave) {
+        return post_("/api/v1/auth/clave-inicial", null,
+                Map.of("correo", correo, "claveTemporal", claveTemporal, "clave", clave));
+    }
+
+    /** Crea la contraseña {@link #CLAVE} con la clave temporal de un acceso entregado en pantalla. */
+    protected void crearContrasena(String correo, Respuesta creada) {
+        Respuesta r = crearClaveInicial(correo, creada.cuerpo().path("accesoNuevo").path("claveTemporal").asText(), CLAVE);
+        if (r.estado() != 200) {
+            throw new IllegalStateException("No se creó la contraseña: " + r.cuerpo() + " tras " + creada.cuerpo());
+        }
+    }
+
+    /** Un operador creado por la plataforma que ya creó su contraseña, {@link #CLAVE}. */
+    protected Respuesta crearOperador(String correo, String rol) {
+        Respuesta r = post_("/api/v1/plataforma/operadores", tokenOperador(), Map.of("correo", correo,
+                "nombre", "Operador " + rol, "rol", rol, "entrega", "PANTALLA"));
+        if (r.estado() != 201) {
+            throw new IllegalStateException("No se creó el operador: " + r.cuerpo());
+        }
+        crearContrasena(correo, r);
+        return r;
+    }
+
     protected String tokenOperador() {
         return login(OPERADOR, CLAVE).texto("tokenAcceso");
     }
@@ -296,6 +321,18 @@ public abstract class PruebaIntegracion {
         UUID id = UUID.fromString(r.texto("empresaId"));
         aprovisionador.procesarPendientes();
         return new EmpresaPrueba(id, ruc, correo, tokenEmpresa(correo, CLAVE, id));
+    }
+
+    /** Registra una empresa por la plataforma; su administrador ya creó su contraseña, {@link #CLAVE}. */
+    protected Respuesta registrarPorPlataforma(String token, String ruc, String rubro, String correo, String plan,
+                                               boolean prioritaria) {
+        Respuesta r = post_("/api/v1/plataforma/empresas", token, Map.of(
+                "empresa", solicitudRegistro(ruc, rubro, correo), "plan", plan, "prioritaria", prioritaria,
+                "entrega", "PANTALLA"));
+        if (r.estado() == 202) {
+            crearContrasena(correo, r);
+        }
+        return r;
     }
 
     protected EmpresaPrueba nuevaEmpresa() {

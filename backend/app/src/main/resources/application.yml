@@ -7,6 +7,12 @@ spring:
   jackson:
     time-zone: America/Lima
     default-property-inclusion: non_null
+  mail:
+    properties:
+      # Sin límite, un servidor de correo que no contesta dejaría esperando a quien registra o invita.
+      mail.smtp.connectiontimeout: 10000
+      mail.smtp.timeout: 10000
+      mail.smtp.writetimeout: 10000
   mvc:
     problemdetails:
       enabled: true
@@ -85,6 +91,10 @@ app:
       # Vigencia del enlace de invitación y página del frontend que lo recibe (se le añade ?token=...).
       vigencia: 72h
       url-aceptacion: ${INVITACIONES_URL_ACEPTACION:}
+    contrasena:
+      # Vigencia del primer acceso (enlace o clave temporal) y página del frontend que recibe el enlace.
+      vigencia: 72h
+      url-enlace: ${CONTRASENA_URL_ENLACE:}
   sesion:
     # La cookie de sesión solo viaja por HTTPS. Apagar únicamente en desarrollo, si se entra por HTTP desde otro equipo.
     cookie-segura: ${SESION_COOKIE_SEGURA:true}

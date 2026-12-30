@@ -105,9 +105,7 @@ class SesionesPorPersonaTest extends PruebaIntegracion {
 
     private Operadora operadora() {
         String correo = "op" + UUID.randomUUID().toString().substring(0, 8) + "@plataforma.test";
-        Respuesta r = post_(OPERADORES, tokenOperador(), Map.of("correo", correo, "nombre", "Operadora",
-                "rol", "SOPORTE", "clave", CLAVE));
-        assertThat(r.estado()).as(r.cuerpo().toString()).isEqualTo(201);
+        Respuesta r = crearOperador(correo, "SOPORTE");
         return new Operadora(r.texto("id"), correo, login(correo, CLAVE).renovacion());
     }
 

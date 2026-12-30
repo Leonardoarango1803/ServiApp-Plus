@@ -16,6 +16,7 @@ import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Service;
 
+import pe.gestion.auth.AccesosApi;
 import pe.gestion.compartido.api.Pagina;
 import pe.gestion.compartido.contexto.ContextoEmpresa;
 import pe.gestion.compartido.error.ErrorNegocio;
@@ -28,6 +29,7 @@ import pe.gestion.plataforma.control.RepositoriosRespaldos.RespaldoRepositorio;
 import pe.gestion.plataforma.control.EmpresaNota;
 import pe.gestion.plataforma.control.Repositorios.EmpresaRepositorio;
 import pe.gestion.plataforma.control.Repositorios.PlanRepositorio;
+import pe.gestion.plataforma.control.Repositorios.TrabajoRepositorio;
 import pe.gestion.plataforma.control.RepositoriosBackoffice.NotaRepositorio;
 import pe.gestion.plataforma.implementacion.ImplementacionEmpresas;
 import pe.gestion.plataforma.modulos.Contrataciones;
@@ -63,7 +65,8 @@ public class AdministracionEmpresas {
                         LocalDate venceEn, String error, OffsetDateTime registradaEn, OffsetDateTime activadaEn,
                         Suscripciones.SuscripcionVista suscripcion, List<?> modulos, Uso uso,
                         List<Suscripciones.PagoVista> pagos, ImplementacionEmpresas.Checklist implementacion,
-                        NotaVista ultimaNota, UltimoRespaldo ultimoRespaldo, BajaResumen baja) {}
+                        NotaVista ultimaNota, UltimoRespaldo ultimoRespaldo, BajaResumen baja,
+                        AccesosApi.Estado accesoAdministrador) {}
 
     /** El último respaldo COMPLETADO de la empresa. */
     public record UltimoRespaldo(UUID id, String tipo, OffsetDateTime fecha, Long tamano, String versionEsquema) {}
@@ -86,12 +89,17 @@ public class AdministracionEmpresas {
     private final HistorialEmpresas historial;
     private final RespaldoRepositorio respaldos;
     private final BajaRepositorio bajas;
+    private final TrabajoRepositorio trabajos;
+    private final AccesosApi accesos;
 
     AdministracionEmpresas(NamedParameterJdbcTemplate jdbc, EmpresaRepositorio empresas, PlanRepositorio planes,
                            NotaRepositorio notas, Suscripciones suscripciones, Contrataciones contrataciones,
                            ModulosEmpresa modulosEmpresa, RecursosEmpresa recursos,
                            ImplementacionEmpresas implementacion, HistorialEmpresas historial,
-                           RespaldoRepositorio respaldos, BajaRepositorio bajas) {
+                           RespaldoRepositorio respaldos, BajaRepositorio bajas, TrabajoRepositorio trabajos,
+                           AccesosApi accesos) {
+        this.trabajos = trabajos;
+        this.accesos = accesos;
         this.respaldos = respaldos;
         this.bajas = bajas;
         this.jdbc = jdbc;
@@ -226,10 +234,12 @@ public class AdministracionEmpresas {
                 .map(b -> new BajaResumen(b.getEstado(), b.getOrigen(), b.getMotivo(), b.getFecha(),
                         b.getEliminarDesde(), b.getEliminadaEn(), b.getError()))
                 .orElse(null);
+        AccesosApi.Estado acceso = trabajos.findFirstByEmpresaIdOrderByCreadoEnDesc(id)
+                .flatMap(t -> accesos.estado(t.getAdministrador())).orElse(null);
         return new Ficha(e.getId(), e.getRuc(), e.getRazonSocial(), e.getTipoContribuyente(), e.getRubro(),
                 e.getCorreoContacto(), e.getTelefono(), e.isPrioritaria(), e.getEstado().name(), plan, e.getVenceEn(),
                 e.getError(), e.getCreadoEn(), e.getActivadaEn(), suscripcion.orElse(null), modulos,
-                new Uso(conteo.isPresent(), uso), pagos, checklist, ultima, respaldo, baja);
+                new Uso(conteo.isPresent(), uso), pagos, checklist, ultima, respaldo, baja, acceso);
     }
 
     // ---------- Notas ----------

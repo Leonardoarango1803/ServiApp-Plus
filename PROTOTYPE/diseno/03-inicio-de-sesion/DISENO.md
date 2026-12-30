@@ -51,7 +51,7 @@ En una invitación, del cielo cuelga el fotocheck que la persona tiene en blanco
 ## Por definir
 
 - **Código de verificación y teléfono:** tu nota pide 2FA e ingreso con número de teléfono. El código está diseñado, pero apagado: el backend no tiene ninguna de las dos funciones y necesitan su propuesta. Los 10 minutos de vigencia son un ejemplo.
-- **Backend de contraseñas:** la clave temporal, el primer acceso y la recuperación están aprobados y sin programar (`openspec/changes/clave-temporal/` y `openspec/changes/recuperar-contrasena/`).
+- **Backend de contraseñas:** la clave temporal y el primer acceso ya existen (`openspec/changes/archive/2026-12-30-clave-temporal/`). La recuperación está aprobada y sin programar (`openspec/changes/recuperar-contrasena/`).
 - **Logo en la lista de empresas:** al iniciar sesión, el backend solo devuelve la razón social y el estado. Falta agregar el nombre comercial y el logo.
 - **Operador que también tiene una empresa:** ya está decidido que elige al entrar. El backend ya entrega lo necesario: el inicio de sesión devuelve sus empresas y su token dice si es del equipo.
 - **Ver la invitación antes de aceptarla:** el servidor solo tiene la ruta para aceptar. Falta una que, con el enlace, diga la empresa, el nombre, el correo, el rol, la sede y si hace falta contraseña. Sin ella la página no puede mostrar nada de esto.

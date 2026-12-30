@@ -23,6 +23,10 @@ public final class PropiedadesSeguridad {
             @DefaultValue("15m") Duration bloqueo,
             @DefaultValue("30") int solicitudesPorMinutoIp) {}
 
+    /** Vigencia del primer acceso y página que recibe el enlace para crear la contraseña (se le añade ?token=...). */
+    @ConfigurationProperties("app.auth.contrasena")
+    public record Contrasena(@DefaultValue("72h") Duration vigencia, @DefaultValue("") String urlEnlace) {}
+
     /** La cookie de sesión solo viaja por HTTPS; se apaga únicamente en desarrollo. */
     @ConfigurationProperties("app.sesion")
     public record Sesion(@DefaultValue("true") boolean cookieSegura) {}

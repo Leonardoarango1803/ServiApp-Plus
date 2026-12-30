@@ -14,7 +14,7 @@ La ficha de la empresa SHALL indicar si su administrador inicial ya creó su con
 - **THEN** ve el acceso `CREADO`
 
 ### Requirement: Acceso nuevo para el administrador
-Solo un operador ADMIN SHALL poder generar otro acceso, por correo o en pantalla, para el administrador inicial de una empresa que no haya creado su contraseña. El acceso anterior MUST dejar de servir. Si ya la creó, el sistema MUST responder 409 `CLAVE_YA_CREADA`; si la empresa está DADA_DE_BAJA o ELIMINADA, 409. El historial SHALL registrar cada acceso entregado con su forma de entrega y su operador, sin la clave ni el enlace.
+Solo un operador ADMIN SHALL poder generar otro acceso, por correo o en pantalla, para el administrador inicial de una empresa que no haya creado su contraseña. El acceso anterior MUST dejar de servir. Si ya la creó, el sistema MUST responder 409 `CLAVE_YA_CREADA`; si la empresa está DADA_DE_BAJA o ELIMINADA, 409. El historial de cada empresa que administra esa cuenta SHALL registrar cada acceso generado de nuevo, con su forma de entrega y su operador, sin la clave ni el enlace.
 
 #### Scenario: Clave vencida
 - **WHEN** un operador ADMIN genera otro acceso por correo para una administradora cuya clave temporal venció

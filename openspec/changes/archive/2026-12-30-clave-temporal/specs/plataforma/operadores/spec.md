@@ -21,6 +21,17 @@ Un operador ADMIN SHALL poder crear cuentas de operador con correo, nombre y rol
 - **WHEN** la aplicación arranca con la cuenta de operador configurada por variables de entorno
 - **THEN** esa cuenta existe como operador ADMIN y entra con la clave configurada, sin clave temporal
 
+### Requirement: Promoción de una cuenta existente a operador
+Crear un operador con el correo de una cuenta que ya existe SHALL promover esa cuenta solo si su correo está verificado. Al promoverla, el sistema MUST cerrar todas sus sesiones y conservar su clave, sin emitir un acceso nuevo. Si el correo no está verificado, MUST responder 409 `CORREO_NO_VERIFICADO` sin cambiar la cuenta.
+
+#### Scenario: Promover una cuenta verificada
+- **WHEN** un ADMIN crea un operador SOPORTE con el correo de una usuaria de una empresa que aceptó su invitación y tiene una sesión abierta
+- **THEN** la cuenta queda como operador SOPORTE, su sesión abierta se revoca y entra con su propia clave
+
+#### Scenario: Promover una cuenta sin verificar
+- **WHEN** un ADMIN crea un operador con el correo de una cuenta que se creó en el registro público y nunca verificó su correo
+- **THEN** el sistema responde 409 `CORREO_NO_VERIFICADO` y la cuenta no recibe ningún rol de operador
+
 ## ADDED Requirements
 
 ### Requirement: Primer acceso de un operador

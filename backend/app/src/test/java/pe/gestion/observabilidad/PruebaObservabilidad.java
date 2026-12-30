@@ -153,9 +153,7 @@ abstract class PruebaObservabilidad extends PruebaIntegracion {
     /** Crea un operador de plataforma con ese rol y devuelve su token. */
     protected String tokenOperador(String rol) {
         String correo = rol.toLowerCase() + UUID.randomUUID().toString().substring(0, 8) + "@plataforma.test";
-        Respuesta r = post_("/api/v1/plataforma/operadores", tokenOperador(), Map.of("correo", correo,
-                "nombre", "Operador " + rol, "rol", rol, "clave", CLAVE));
-        if (r.estado() != 201) throw new IllegalStateException("No se creó el operador: " + r.cuerpo());
+        crearOperador(correo, rol);
         return login(correo, CLAVE).texto("tokenAcceso");
     }
 

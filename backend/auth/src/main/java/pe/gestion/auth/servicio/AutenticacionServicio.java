@@ -18,6 +18,7 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import pe.gestion.auth.CuentasApi;
 import pe.gestion.auth.EmpresaDirectorio;
 import pe.gestion.auth.EmpresaDirectorio.EmpresaResumen;
 import pe.gestion.auth.RolesApi;
@@ -82,6 +83,45 @@ public class AutenticacionServicio {
 
     @Transactional(transactionManager = ConfiguracionPersistencia.TX_CONTROL, noRollbackFor = ErrorNegocio.class)
     public Sesion iniciarSesion(String correo, String clave) {
+        Usuario usuario = comprobar(correo, clave);
+        intentos.registrarExito(usuario.getId());
+        if (usuario.accesoPendiente()) {
+            exigirAccesoVigente(usuario);
+            throw ErrorNegocio.accesoDenegado("CLAVE_POR_CAMBIAR", "Cree su contraseña para poder entrar");
+        }
+        return emitir(usuario, null, Set.of(), 0, UUID.randomUUID());
+    }
+
+    private static void exigirAccesoVigente(Usuario usuario) {
+        if (usuario.accesoVencido(OffsetDateTime.now(ZoneOffset.UTC))) {
+            throw ErrorNegocio.accesoDenegado("CLAVE_TEMPORAL_VENCIDA",
+                    "La clave temporal venció; pida otra a quien se la entregó");
+        }
+    }
+
+    /**
+     * Cambia una clave temporal vigente por la contraseña que elige la persona y la deja dentro. Con cualquier otra
+     * clave, aunque sea la de la cuenta, responde lo mismo que una equivocada.
+     */
+    @Transactional(transactionManager = ConfiguracionPersistencia.TX_CONTROL, noRollbackFor = ErrorNegocio.class)
+    public Sesion crearClaveInicial(String correo, String claveTemporal, String clave) {
+        // Antes de mirar la cuenta: así una contraseña no válida no dice si la temporal es correcta.
+        CuentasApi.validarClave(clave);
+        if (clave.equals(claveTemporal)) {
+            throw ErrorNegocio.validacion("clave", "Elija una contraseña distinta de la clave temporal");
+        }
+        Usuario usuario = comprobar(correo, claveTemporal);
+        if (!usuario.accesoPendiente()) {
+            throw credencialesInvalidas();
+        }
+        exigirAccesoVigente(usuario);
+        usuario.establecerClave(encoder.encode(clave));
+        sesiones.cerrarTodas(usuario.getId());
+        return emitir(usuario, null, Set.of(), 0, UUID.randomUUID());
+    }
+
+    /** La cuenta activa de ese correo y esa clave, con su turno tomado; si no, cuenta el fallo y lanza el mismo 401. */
+    private Usuario comprobar(String correo, String clave) {
         Usuario usuario = usuarios.buscarPorCorreo(correo).orElse(null);
         if (usuario == null) {
             encoder.matches(clave, hashFicticio); // mismo tiempo de respuesta exista o no el correo
@@ -101,11 +141,9 @@ public class AutenticacionServicio {
         }
         // La clave se compara sin el turno, porque tarda a propósito. Ya con él se mira si algo cambió mientras tanto.
         String comprobado = usuario.getHashClave();
-        Usuario vigente = sesiones.tomarTurno(usuario.getId())
+        return sesiones.tomarTurno(usuario.getId())
                 .filter(u -> comprobado.equals(u.getHashClave()) && u.isActivo() && !intentos.bloqueada(u))
                 .orElseThrow(AutenticacionServicio::credencialesInvalidas);
-        intentos.registrarExito(vigente.getId());
-        return emitir(vigente, null, Set.of(), 0, UUID.randomUUID());
     }
 
     /**

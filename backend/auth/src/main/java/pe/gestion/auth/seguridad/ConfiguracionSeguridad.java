@@ -50,7 +50,7 @@ import pe.gestion.compartido.seguridad.UsuarioActual;
 @Configuration(proxyBeanMethods = false)
 @EnableMethodSecurity
 @EnableConfigurationProperties({PropiedadesSeguridad.Jwt.class, PropiedadesSeguridad.Auth.class,
-        PropiedadesSeguridad.Operador.class, PropiedadesSeguridad.Sesion.class})
+        PropiedadesSeguridad.Operador.class, PropiedadesSeguridad.Sesion.class, PropiedadesSeguridad.Contrasena.class})
 class ConfiguracionSeguridad {
 
     @Bean
@@ -136,6 +136,7 @@ class ConfiguracionSeguridad {
                 .authorizeHttpRequests(a -> a
                         .requestMatchers(HttpMethod.POST, "/api/v1/auth/sesiones", "/api/v1/auth/sesiones/renovacion",
                                 "/api/v1/auth/sesiones/cierre", "/api/v1/auth/invitaciones/aceptacion",
+                                "/api/v1/auth/clave-inicial", "/api/v1/auth/contrasena",
                                 "/api/v1/registro").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/registro/**").permitAll()
                         .requestMatchers("/api/v1/publico/**").permitAll()

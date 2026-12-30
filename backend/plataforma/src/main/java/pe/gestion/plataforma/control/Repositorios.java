@@ -9,6 +9,7 @@ import java.util.UUID;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 /** Repositorios de la base de control de la plataforma. */
 public final class Repositorios {
@@ -93,6 +94,10 @@ public final class Repositorios {
         Optional<UUID> siguientePendiente();
 
         Optional<TrabajoAprovisionamiento> findFirstByEmpresaIdOrderByCreadoEnDesc(UUID empresaId);
+
+        /** Empresas cuyo administrador inicial es esa cuenta. */
+        @Query("SELECT DISTINCT t.empresaId FROM TrabajoAprovisionamiento t WHERE t.administrador = :administrador")
+        List<UUID> empresasDe(@Param("administrador") UUID administrador);
     }
 
     public interface ParametroGlobalRepositorio extends JpaRepository<ParametroGlobal, String> {

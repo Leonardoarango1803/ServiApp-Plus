@@ -44,7 +44,7 @@ Una clave temporal MUST NOT abrir una sesión. Con el correo y la clave temporal
 - **THEN** el sistema responde 401 con el mensaje "Credenciales inválidas", sin revelar que la cuenta está pendiente
 
 ### Requirement: Contraseña propia en el primer ingreso
-Una persona con una clave temporal vigente SHALL poder crear su contraseña con `POST /api/v1/auth/clave-inicial`, enviando su correo, la clave temporal y la contraseña nueva, y recibir la misma sesión que en un inicio de sesión. La contraseña nueva MUST tener al menos 8 caracteres y ser distinta de la temporal. Desde ese momento la clave temporal MUST NOT servir.
+Una persona con una clave temporal vigente SHALL poder crear su contraseña con `POST /api/v1/auth/clave-inicial`, enviando su correo, la clave temporal y la contraseña nueva, y recibir la misma sesión que en un inicio de sesión. La contraseña nueva MUST tener al menos 8 caracteres, no pasar de 72 bytes y ser distinta de la temporal. Desde ese momento la clave temporal MUST NOT servir.
 
 #### Scenario: Contraseña creada
 - **WHEN** el administrador envía su clave temporal vigente y una contraseña nueva de 12 caracteres
@@ -55,7 +55,7 @@ Una persona con una clave temporal vigente SHALL poder crear su contraseña con 
 - **THEN** el sistema responde 401 con el mensaje genérico y la contraseña no cambia
 
 #### Scenario: Contraseña no válida
-- **WHEN** el administrador envía una contraseña nueva de 5 caracteres o igual a la clave temporal
+- **WHEN** el administrador envía una contraseña nueva de 5 caracteres, de 80 o igual a la clave temporal
 - **THEN** el sistema responde 400 indicando el campo y la clave temporal sigue sirviendo
 
 #### Scenario: Clave temporal vencida al crear la contraseña

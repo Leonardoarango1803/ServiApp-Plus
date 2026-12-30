@@ -15,6 +15,7 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 import io.swagger.v3.oas.annotations.Operation;
@@ -25,6 +26,7 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import pe.gestion.auth.AccesosApi;
 import pe.gestion.auth.CuentasApi;
 import pe.gestion.auth.EmpresaDirectorio.EmpresaResumen;
 import pe.gestion.auth.servicio.AutenticacionServicio;
@@ -39,6 +41,8 @@ import pe.gestion.compartido.seguridad.UsuarioActual;
 class AuthController {
 
     record Login(@NotBlank @Email String correo, @NotBlank String clave) {}
+    record ClaveInicial(@NotBlank @Email String correo, @NotBlank String claveTemporal, String clave) {}
+    record Contrasena(String token, String clave) {}
     record Seleccion(@NotNull UUID empresaId) {}
     record SesionVista(String tokenAcceso, long expiraEnSegundos, UUID empresaId, Set<String> permisos,
                        List<EmpresaResumen> empresas) {}
@@ -49,9 +53,12 @@ class AuthController {
 
     private final AutenticacionServicio servicio;
     private final InvitacionesServicio invitaciones;
+    private final AccesosApi accesos;
     private final CookieRenovacion cookie;
 
-    AuthController(AutenticacionServicio servicio, InvitacionesServicio invitaciones, CookieRenovacion cookie) {
+    AuthController(AutenticacionServicio servicio, InvitacionesServicio invitaciones, AccesosApi accesos,
+                   CookieRenovacion cookie) {
+        this.accesos = accesos;
         this.servicio = servicio;
         this.invitaciones = invitaciones;
         this.cookie = cookie;
@@ -83,7 +90,25 @@ class AuthController {
             + "renovación en una cookie")
     public ResponseEntity<SesionVista> login(@Valid @RequestBody Login solicitud,
             @Parameter(hidden = true) @CookieValue(name = CookieRenovacion.NOMBRE, required = false) String anterior) {
-        Sesion nueva = servicio.iniciarSesion(solicitud.correo(), solicitud.clave());
+        return entregarNueva(servicio.iniciarSesion(solicitud.correo(), solicitud.clave()), anterior);
+    }
+
+    @PostMapping("/clave-inicial")
+    @Operation(summary = "Primer ingreso: cambia la clave temporal por la contraseña propia e inicia la sesión")
+    public ResponseEntity<SesionVista> claveInicial(@Valid @RequestBody ClaveInicial solicitud,
+            @Parameter(hidden = true) @CookieValue(name = CookieRenovacion.NOMBRE, required = false) String anterior) {
+        return entregarNueva(servicio.crearClaveInicial(solicitud.correo(), solicitud.claveTemporal(),
+                solicitud.clave()), anterior);
+    }
+
+    @PostMapping("/contrasena")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @Operation(summary = "Crea la contraseña con el token del enlace enviado al correo; no abre una sesión")
+    public void crearContrasena(@RequestBody Contrasena solicitud) {
+        accesos.crearContrasena(solicitud.token(), solicitud.clave());
+    }
+
+    private ResponseEntity<SesionVista> entregarNueva(Sesion nueva, String anterior) {
         // La cookie nueva reemplaza a la anterior: esa sesión ya no la podría cerrar nadie.
         if (anterior != null && !anterior.isBlank()) {
             servicio.cerrarSesion(anterior);

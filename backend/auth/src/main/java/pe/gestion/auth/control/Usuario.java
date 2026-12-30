@@ -29,6 +29,9 @@ public class Usuario {
     private boolean correoVerificado;
     private int intentosFallidos;
     private OffsetDateTime bloqueadoHasta;
+    /** Con fecha, la persona aún no crea su contraseña y su primer acceso vence entonces. */
+    private OffsetDateTime accesoPendienteHasta;
+    private boolean creadaPorPlataforma;
     private OffsetDateTime creadoEn = OffsetDateTime.now();
 
     protected Usuario() {}
@@ -37,6 +40,28 @@ public class Usuario {
         this.correo = correo.trim().toLowerCase();
         this.nombre = nombre;
         this.hashClave = hashClave;
+    }
+
+    /** Cuenta que crea el equipo de la plataforma; su clave la pone {@link #dejarPendiente}. */
+    public static Usuario dePlataforma(String correo, String nombre) {
+        Usuario u = new Usuario(correo, nombre, "");
+        u.creadaPorPlataforma = true;
+        return u;
+    }
+
+    public boolean accesoPendiente() {
+        return accesoPendienteHasta != null;
+    }
+
+    public boolean accesoVencido(OffsetDateTime ahora) {
+        return accesoPendienteHasta != null && !accesoPendienteHasta.isAfter(ahora);
+    }
+
+    /** Clave que no es de la persona: solo sirve para que cree la suya, hasta que venza. Quita el bloqueo. */
+    public void dejarPendiente(String hashClave, OffsetDateTime hasta) {
+        this.hashClave = hashClave;
+        this.accesoPendienteHasta = hasta;
+        registrarExito();
     }
 
     public boolean bloqueado(OffsetDateTime ahora) {
@@ -70,10 +95,19 @@ public class Usuario {
     public OffsetDateTime getBloqueadoHasta() { return bloqueadoHasta; }
     public boolean isCorreoVerificado() { return correoVerificado; }
 
-    /** Clave elegida por el dueño del correo al aceptar una invitación: verifica el correo y quita el bloqueo. */
-    public void establecerClaveVerificada(String hashClave) {
+    public OffsetDateTime getAccesoPendienteHasta() { return accesoPendienteHasta; }
+    public boolean isCreadaPorPlataforma() { return creadaPorPlataforma; }
+
+    /** Contraseña que elige la persona: deja de estar pendiente y quita el bloqueo. */
+    public void establecerClave(String hashClave) {
         this.hashClave = hashClave;
-        this.correoVerificado = true;
+        this.accesoPendienteHasta = null;
         registrarExito();
+    }
+
+    /** Contraseña elegida desde un enlace enviado al correo: además lo verifica. */
+    public void establecerClaveVerificada(String hashClave) {
+        establecerClave(hashClave);
+        this.correoVerificado = true;
     }
 }
