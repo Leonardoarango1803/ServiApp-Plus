@@ -2,26 +2,26 @@
 
 ## 1. Pruebas primero
 
-- [ ] 1.1 Crear `TareasInicioTest`: cada tarea de la tabla con su pendiente y su hecha, permisos, módulo inactivo, otra sede, varios roles, caja de otra persona, mensajes de otra persona, plan Básico y una fuente que falla. Verificar que falla antes de implementar.
-- [ ] 1.2 Crear `AgendaInicioTest`: semana de lunes a domingo, vencido en el día de hoy, recepción por llegar, turnos propios y de la sede, comprobante en su último día, límite por día y 403 de sede.
-- [ ] 1.3 Agregar a `RecepcionesTest` la fecha esperada: registrar, cambiar, quitar, fecha anterior, recepción ya recibida y sede sin acceso.
+- [x] 1.1 Crear `TareasInicioTest`: cada tarea de la tabla con su pendiente y su hecha, permisos, módulo inactivo, otra sede, varios roles, caja de otra persona, mensajes de otra persona, plan Básico y una fuente que falla. Verificar que falla antes de implementar.
+- [x] 1.2 Crear `AgendaInicioTest`: semana de lunes a domingo, vencido en el día de hoy, recepción por llegar, turnos propios y de la sede, comprobante en su último día, límite por día y 403 de sede.
+- [x] 1.3 Agregar a `RecepcionesTest` la fecha esperada: registrar, cambiar, quitar, fecha anterior, recepción ya recibida y sede sin acceso.
 
 ## 2. Base común
 
-- [ ] 2.1 Crear `FuenteTareas` y `FuenteAgenda` en `compartido` (D1).
-- [ ] 2.2 Crear el paquete `inicio` en `plataforma`: servicio con los filtros, el orden y las fallas (D2 a D6, D10), y las rutas `GET /api/v1/inicio/tareas` y `GET /api/v1/inicio/agenda`. Verificar que responden 403 sin empresa seleccionada.
+- [x] 2.1 Crear `FuenteTareas` y `FuenteAgenda` en `compartido` (D1).
+- [x] 2.2 Crear el paquete `inicio` en `plataforma`: servicio con los filtros, el orden y las fallas (D2 a D6, D10), y las rutas `GET /api/v1/inicio/tareas` y `GET /api/v1/inicio/agenda`. Verificar que responden 403 sin empresa seleccionada.
 
 ## 3. Recepción
 
-- [ ] 3.1 Migración de empresa con `llegada_esperada`, el dato al registrar, en el detalle y en la ruta para cambiarlo, con auditoría (D9). Verificar con `RecepcionesTest` en verde.
+- [x] 3.1 Migración de empresa con `llegada_esperada`, el dato al registrar, en el detalle y en la ruta para cambiarlo, con auditoría (D9). Verificar con `RecepcionesTest` en verde.
 
 ## 4. Fuentes de los módulos
 
-- [ ] 4.1 Tareas de `caja` e `inventario`.
-- [ ] 4.2 Tareas de `compras`, `ventas` y `finanzas`.
-- [ ] 4.3 Tareas de `personal`, `tiendaweb`, `mesaayuda` y `facturacion`. Verificar con `TareasInicioTest` en verde.
-- [ ] 4.4 Agenda: vencimientos (D7) y las fuentes de `compras`, `personal` y `facturacion` (D8). Verificar con `AgendaInicioTest` en verde.
-- [ ] 4.5 Comprobar que el número de consultas a la base no crece con la cantidad de datos (D10).
+- [x] 4.1 Tareas de `caja` e `inventario`.
+- [x] 4.2 Tareas de `compras`, `ventas` y `finanzas`.
+- [x] 4.3 Tareas de `personal`, `tiendaweb`, `mesaayuda` y `facturacion`. Verificar con `TareasInicioTest` en verde.
+- [x] 4.4 Agenda: vencimientos (D7) y las fuentes de `compras`, `personal` y `facturacion` (D8). Verificar con `AgendaInicioTest` en verde.
+- [x] 4.5 Comprobar que el número de consultas a la base no crece con la cantidad de datos (D10).
 
 ## 5. Documentación y verificación
 
@@ -29,6 +29,21 @@
 - [ ] 5.2 Correr las pruebas del área: las de 1.1 a 1.3, `AvisosBandejaTest`, `AvisosSedeTest`, `AvisosComprobantesTest`, `TrasladosTest`, `CajaOperacionTest`, `PersonalTest`, `SedeEnConsultasTest`, `PlanesModulosTest`, `RutasApiTest` y `ArquitecturaModulosTest`. Todas en verde.
 - [ ] 5.3 Correr la suite completa con `mvn -o verify`, sin otro Maven en el árbol. Debe terminar con 0 fallos.
 - [ ] 5.4 Revisión de seguridad del diff con la skill `security-audit`, con aprobación previa del dueño. Anotar el resultado en `docs/seguridad/REGISTRO-AUDITORIA.md`.
+
+## Estado del trabajo en curso (rama wip/tareas-y-agenda-del-inicio)
+
+- Hecho y en verde: `TareasInicioTest` (8 pruebas), `AgendaInicioTest` (2) y `RecepcionesTest` (6, con la fecha esperada).
+- Falta verificar que `TareasInicioTest` y `AgendaInicioTest` fallan con el código anterior. La parte de 1.1 y 1.2 que exige verlas fallar antes de implementar queda pendiente.
+- Sin prueba propia: pagar gastos, alquileres y préstamos (finanzas) y atender pedidos web. Las dos reutilizan las consultas de la bandeja.
+- Decisiones tomadas al programar:
+  - La migración es V1_83.
+  - Cambiar la fecha de una recepción que ya llegó responde 409, como pide la spec, aunque el resto del módulo responde 422 en los errores de estado.
+  - Una entrega directa con fecha esperada responde 400.
+  - Finanzas usa los vencimientos de sus servicios, porque el saldo de una cuota no está guardado.
+  - Reponer productos usa `bajoMinimoEnSede` sede por sede.
+  - La asistencia compara con la hora de Lima en la base.
+- Pendiente: 5.1 (documentación), 5.2, 5.3 y 5.4.
+- Al terminar, el cambio va en un solo commit sobre `main-1xt4zp` con `Closes #31`, y la rama wip se borra.
 
 ## Workflow follow-up
 

@@ -294,4 +294,56 @@ class RecepcionesTest extends PruebaCompras {
         assertThat(porLlegar.path("contenido").get(0).path("agenciaNombre").asText()).isEqualTo("Shalom");
         assertThat(enCamino.path("fecha").asText()).isNotBlank();
     }
+
+    @Test
+    void fechaEsperadaDeLlegada() {
+        java.time.LocalDate hoy = pe.gestion.compartido.tiempo.Fechas.hoy();
+        JsonNode r = recibir(encomienda("lugarEntrega", "TERMINAL", "llegadaEsperada", hoy.plusDays(3).toString()));
+        String id = r.path("id").asText();
+        assertThat(r.path("llegadaEsperada").asText()).isEqualTo(hoy.plusDays(3).toString());
+        assertThat(recepcion(id, e.token()).path("llegadaEsperada").asText()).isEqualTo(hoy.plusDays(3).toString());
+
+        String ruta = "/api/v1/compras/recepciones/" + id + "/llegada-esperada";
+        assertThat(exigir(put_(ruta, e.token(), mapa("llegadaEsperada", hoy.plusDays(5).toString())), 200)
+                .path("llegadaEsperada").asText()).isEqualTo(hoy.plusDays(5).toString());
+        assertThat(recepcion(id, e.token()).path("historial").toString()).contains("LLEGADA_ESPERADA");
+        assertThat(exigir(put_(ruta, e.token(), mapa("llegadaEsperada", null)), 200).path("llegadaEsperada")
+                .asText(null)).isNull();
+
+        // No antes de la fecha de la recepción, ni al registrarla ni al cambiarla.
+        Respuesta antes = put_(ruta, e.token(), mapa("llegadaEsperada", hoy.minusDays(1).toString()));
+        assertThat(antes.estado()).isEqualTo(400);
+        assertThat(antes.cuerpo().path("errores").get(0).path("campo").asText()).isEqualTo("llegadaEsperada");
+        Respuesta alRegistrar = post_("/api/v1/compras/recepciones", e.token(),
+                encomienda("llegadaEsperada", hoy.minusDays(1).toString()));
+        assertThat(alRegistrar.estado()).isEqualTo(400);
+        assertThat(alRegistrar.cuerpo().path("errores").get(0).path("campo").asText()).isEqualTo("llegadaEsperada");
+
+        // En el terminal todavía se puede cambiar; una vez en la tienda, no.
+        accion(id, "llegada-terminal", Map.of());
+        exigir(put_(ruta, e.token(), mapa("llegadaEsperada", hoy.toString())), 200);
+
+        // Con permiso de registrar pero sin acceso a la sede, 403.
+        String norte = exigir(post_("/api/v1/sedes", e.token(), Map.of("codigo", "NORTE", "nombre", "Norte")), 201)
+                .path("id").asText();
+        String rol = exigir(post_("/api/v1/roles", e.token(), Map.of("nombre", "Recibe norte",
+                "permisos", Set.of("COMPRAS:RECIBIR"))), 201).path("id").asText();
+        String correo = "norte" + e.ruc() + "@empresa.test";
+        String usuario = exigir(invitarYAceptar(e.token(), Map.of("correo", correo, "nombre", "Norte",
+                "claveTemporal", CLAVE, "roles", Set.of(rol))), 201).path("id").asText();
+        exigir(put_("/api/v1/usuarios/" + usuario + "/sedes", e.token(), Map.of("sedeIds", List.of(norte),
+                "sedePorDefectoId", norte)), 200);
+        Respuesta ajena = put_(ruta, tokenEmpresa(correo, CLAVE, e.id()), mapa("llegadaEsperada", hoy.toString()));
+        assertThat(ajena.estado()).isEqualTo(403);
+
+        accion(id, "llegada-tienda", Map.of());
+        Respuesta llego = put_(ruta, e.token(), mapa("llegadaEsperada", hoy.plusDays(1).toString()));
+        assertThat(llego.estado()).isEqualTo(409);
+        assertThat(recepcion(id, e.token()).path("llegadaEsperada").asText()).isEqualTo(hoy.toString());
+
+        // Una entrega directa ya llegó: no lleva fecha esperada.
+        Respuesta directa = post_("/api/v1/compras/recepciones", e.token(), mapa("origen", "ENTREGA_DIRECTA",
+                "llegadaEsperada", hoy.toString()));
+        assertThat(directa.estado()).isEqualTo(400);
+    }
 }

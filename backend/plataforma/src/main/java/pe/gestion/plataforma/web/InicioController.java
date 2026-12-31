@@ -1,10 +1,15 @@
 package pe.gestion.plataforma.web;
 
+import java.time.LocalDate;
+import java.util.UUID;
+
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import io.swagger.v3.oas.annotations.Operation;
@@ -13,6 +18,9 @@ import pe.gestion.plataforma.inicio.InicioServicio;
 import pe.gestion.plataforma.inicio.InicioServicio.CatalogoVista;
 import pe.gestion.plataforma.inicio.InicioServicio.Datos;
 import pe.gestion.plataforma.inicio.InicioServicio.InicioVista;
+import pe.gestion.plataforma.inicio.TareasAgendaServicio;
+import pe.gestion.plataforma.inicio.TareasAgendaServicio.AgendaVista;
+import pe.gestion.plataforma.inicio.TareasAgendaServicio.TareasVista;
 
 /** Inicio de la persona de la sesión: basta una sesión con empresa. */
 @RestController
@@ -21,9 +29,24 @@ import pe.gestion.plataforma.inicio.InicioServicio.InicioVista;
 class InicioController {
 
     private final InicioServicio servicio;
+    private final TareasAgendaServicio tareas;
 
-    InicioController(InicioServicio servicio) {
+    InicioController(InicioServicio servicio, TareasAgendaServicio tareas) {
         this.servicio = servicio;
+        this.tareas = tareas;
+    }
+
+    @GetMapping("/tareas")
+    @Operation(summary = "Tareas de hoy según los permisos, módulos y sedes de la persona; sedeId la limita a una")
+    public TareasVista tareas(@RequestParam(required = false) UUID sedeId) {
+        return tareas.tareas(sedeId);
+    }
+
+    @GetMapping("/agenda")
+    @Operation(summary = "Agenda de la semana, de lunes a domingo, que contiene la fecha (por defecto, hoy en Lima)")
+    public AgendaVista agenda(@RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
+                              LocalDate fecha, @RequestParam(required = false) UUID sedeId) {
+        return tareas.agenda(fecha, sedeId);
     }
 
     @GetMapping

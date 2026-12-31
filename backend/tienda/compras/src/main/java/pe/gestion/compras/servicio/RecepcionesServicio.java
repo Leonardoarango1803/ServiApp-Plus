@@ -72,7 +72,16 @@ public class RecepcionesServicio {
     public record RecepcionDatos(UUID sedeId, UUID almacenId, String origen, UUID proveedorId, String agencia,
                                  String lugarEntrega, String guia, Integer bultos, BigDecimal fletePorPagar,
                                  LocalDate fecha, String nota, List<UUID> compras, UUID pedidoId,
-                                 List<LineaManual> lineas) {}
+                                 List<LineaManual> lineas, LocalDate llegadaEsperada) {
+
+        public RecepcionDatos(UUID sedeId, UUID almacenId, String origen, UUID proveedorId, String agencia,
+                              String lugarEntrega, String guia, Integer bultos, BigDecimal fletePorPagar,
+                              LocalDate fecha, String nota, List<UUID> compras, UUID pedidoId,
+                              List<LineaManual> lineas) {
+            this(sedeId, almacenId, origen, proveedorId, agencia, lugarEntrega, guia, bultos, fletePorPagar, fecha,
+                    nota, compras, pedidoId, lineas, null);
+        }
+    }
 
     public record ContenidoDatos(List<UUID> compras, UUID pedidoId, List<LineaManual> lineas) {}
 
@@ -116,7 +125,8 @@ public class RecepcionesServicio {
     public record RecepcionVista(UUID id, UUID sedeId, String numero, UUID almacenId, String almacen, String origen,
                                  UUID proveedorId, String proveedor, String agencia, String agenciaNombre,
                                  String lugarEntrega, String guia, Integer bultosEnviados, Integer bultosRecibidos,
-                                 Integer bultosFaltantes, BigDecimal fletePorPagar, LocalDate fecha, String estado,
+                                 Integer bultosFaltantes, BigDecimal fletePorPagar, LocalDate fecha,
+                                 LocalDate llegadaEsperada, String estado,
                                  OffsetDateTime llegadaTerminalEn, OffsetDateTime llegadaTiendaEn, String recibidoPor,
                                  OffsetDateTime conteoTerminadoEn, UUID aprobadoPor, OffsetDateTime aprobadoEn,
                                  UUID movimientoInventarioId, String nota, String motivoAnulacion,
@@ -238,8 +248,13 @@ public class RecepcionesServicio {
                 }
                 r.setLugarEntrega(lugar);
                 r.setEstado(Recepcion.EN_CAMINO);
+                r.setLlegadaEsperada(llegadaEsperada(d.llegadaEsperada(), r.getFecha()));
             }
             case Recepcion.ENTREGA_DIRECTA -> {
+                if (d.llegadaEsperada() != null) {
+                    throw ErrorNegocio.validacion("llegadaEsperada",
+                            "Una entrega directa ya llegó: no lleva fecha esperada");
+                }
                 r.setLugarEntrega(Recepcion.TIENDA);
                 r.setEstado(Recepcion.RECIBIDA);
                 r.setLlegadaTiendaEn(OffsetDateTime.now());
@@ -253,6 +268,31 @@ public class RecepcionesServicio {
         evento(r, r.getEstado(), null);
         agregar(r, d.compras(), d.pedidoId(), d.lineas());
         return vista(r);
+    }
+
+    /** Cambia o quita (nula) la fecha esperada de llegada mientras la recepción está en camino o en el terminal. */
+    @Transactional
+    public RecepcionVista cambiarLlegadaEsperada(UUID id, LocalDate llegadaEsperada) {
+        Recepcion r = bloqueada(id);
+        // 409, como pide la spec: la recepción ya llegó y la fecha esperada dejó de tener sentido.
+        if (!Recepcion.EN_CAMINO.equals(r.getEstado()) && !Recepcion.EN_TERMINAL.equals(r.getEstado())) {
+            throw ErrorNegocio.conflicto("La recepción " + r.getNumero() + " está " + r.getEstado()
+                    + ": su llegada esperada ya no se cambia");
+        }
+        r.setLlegadaEsperada(llegadaEsperada(llegadaEsperada, r.getFecha()));
+        evento(r, LLEGADA_ESPERADA, llegadaEsperada == null ? "Sin fecha esperada" : "Se espera el " + llegadaEsperada);
+        return vista(r);
+    }
+
+    /** Evento del historial cuando cambia la fecha esperada. */
+    public static final String LLEGADA_ESPERADA = "LLEGADA_ESPERADA";
+
+    private static LocalDate llegadaEsperada(LocalDate llegada, LocalDate fecha) {
+        if (llegada != null && fecha != null && llegada.isBefore(fecha)) {
+            throw ErrorNegocio.validacion("llegadaEsperada",
+                    "La llegada esperada no puede ser anterior a la fecha de la recepción");
+        }
+        return llegada;
     }
 
     @Transactional
@@ -719,7 +759,7 @@ public class RecepcionesServicio {
                 r.getProveedorId(), soporte.nombreProveedor(r.getProveedorId()), r.getAgencia(),
                 soporte.nombreItem(ListasValores.AGENCIA_ENCOMIENDA, r.getAgencia()), r.getLugarEntrega(), r.getGuia(),
                 r.getBultosEnviados(), r.getBultosRecibidos(), faltanBultos, r.getFletePorPagar(), r.getFecha(),
-                r.getEstado(), r.getLlegadaTerminalEn(), r.getLlegadaTiendaEn(), r.getRecibidoPor(),
+                r.getLlegadaEsperada(), r.getEstado(), r.getLlegadaTerminalEn(), r.getLlegadaTiendaEn(), r.getRecibidoPor(),
                 r.getConteoTerminadoEn(), r.getAprobadoPor(), r.getAprobadoEn(), r.getMovimientoInventarioId(),
                 r.getNota(), r.getMotivoAnulacion(), ciegas,
                 compras.findByRecepcionId(r.getId()).stream().map(Compra::getId).toList(),
