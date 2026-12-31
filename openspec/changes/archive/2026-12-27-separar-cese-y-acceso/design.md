@@ -61,6 +61,12 @@ Quien gestiona usuarios lo completa desde Usuarios, con las rutas de hoy. No hay
 
 El acceso quitado por un cese se registra como `USUARIOS.USUARIO_DESACTIVADO`, y una invitación cancelada, como `USUARIOS.INVITACION_CANCELADA`. Si el acceso no se toca, no se registra ninguno de los dos.
 
+## Correcciones de la revisión de seguridad
+
+- Vincular o desvincular de una ficha a una persona administradora exige ser administradora (`AdministradoresApi.comprobarVinculo`, con el turno del rol). Si no, quien gestiona usuarios podría dejarla vinculada para que otra persona, al cesar esa ficha, le quitara el acceso.
+- Si el cese quitó el acceso, `accesoPendiente` es falso sin volver a leer la base de control. Si no lo quitó y esa base no responde, el cese se guarda igual y `accesoPendiente` queda sin valor.
+- Quedan abiertos: la auditoría del acceso quitado se pierde si el cese falla después, y el código de auditoría se decide con lecturas previas a quitar el acceso.
+
 ## Risks / Trade-offs
 
 - [Un cese deja el acceso abierto porque quien lo hizo no gestiona usuarios] → La respuesta y la ficha lo avisan. En el prototipo, el rol Encargado de personal ya incluye `CONFIGURACION:USUARIOS`.
