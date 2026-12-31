@@ -29,6 +29,7 @@ import pe.gestion.compartido.seguridad.UsuarioActual;
 public class AdministradoresApi {
 
     private static final String EDITAR_ROLES = "CONFIGURACION:ROLES";
+    private static final String GESTIONAR_USUARIOS = "CONFIGURACION:USUARIOS";
 
     private final RolRepositorio roles;
     private final UsuarioRolRepositorio usuariosRoles;
@@ -91,6 +92,32 @@ public class AdministradoresApi {
         Set<UUID> conserva = new HashSet<>();
         roles.rolesDeUsuario(usuarioId).forEach(r -> conserva.add(r.getId()));
         if (conserva.contains(rol) || editanRoles(conserva)) {
+            exigirAdministradora(rol);
+        }
+    }
+
+    /**
+     * Toma el turno y responde si quien hace la solicitud podría quitarle el acceso a la persona desde Usuarios: necesita
+     * {@code CONFIGURACION:USUARIOS} y, si la persona tiene el rol Administrador, ser también administradora activa. No
+     * comprueba que quede otra administradora: eso lo hace {@link #exigirOtraAdministradora} cuando se va a quitar.
+     */
+    public boolean puedeQuitarAcceso(UUID usuarioId) {
+        UUID rol = bloquearRol();
+        if (!UsuarioActual.permisos().contains(GESTIONAR_USUARIOS)) {
+            return false;
+        }
+        return !usuariosRoles.usuariosConRol(rol).contains(usuarioId) || activas(rol).contains(UsuarioActual.requerido());
+    }
+
+    /**
+     * Comprueba que quien hace la solicitud puede vincular o desvincular de un empleado a esas personas: si alguna tiene
+     * el rol Administrador, debe ser administradora activa. Si no, podría dejar vinculada a una administradora para que
+     * otra persona, al cesar a ese empleado, le quitara el acceso.
+     */
+    public void comprobarVinculo(UUID actual, UUID nuevo) {
+        UUID rol = bloquearRol();
+        java.util.Collection<UUID> conRol = usuariosRoles.usuariosConRol(rol);
+        if (actual != null && conRol.contains(actual) || nuevo != null && conRol.contains(nuevo)) {
             exigirAdministradora(rol);
         }
     }

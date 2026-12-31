@@ -20,6 +20,9 @@ import pe.gestion.compartido.api.AccesoModulo;
 import pe.gestion.compartido.api.ListasValores;
 import pe.gestion.compartido.api.SedeConsulta;
 import pe.gestion.compartido.api.VerificadorUsoLista;
+import pe.gestion.compartido.auditoria.Accion;
+import pe.gestion.compartido.auditoria.Cambios;
+import pe.gestion.compartido.auditoria.RegistroAuditoria;
 import pe.gestion.compartido.contexto.ContextoEmpresa;
 import pe.gestion.compartido.error.ErrorNegocio;
 import pe.gestion.compartido.seguridad.Modulos;
@@ -60,7 +63,9 @@ public class PersonalServicio implements VerificadorUsoLista {
                                 String tipoEmpleado, LocalDate finPrevisto, String frecuenciaPago, Integer diaPago,
                                 LocalDate inicioPagos, CondicionesPagoServicio.CondicionVista condicionPago,
                                 BigDecimal adelantosPendientes, BigDecimal cargosPendientes,
-                                Boolean liquidacionPendiente) {}
+                                Boolean liquidacionPendiente, Boolean accesoPendiente) {}
+
+    private static final String GESTIONAR_USUARIOS = "CONFIGURACION:USUARIOS";
 
     private final PuestoRepositorio puestos;
     private final RemuneracionRepositorio remuneraciones;
@@ -75,13 +80,15 @@ public class PersonalServicio implements VerificadorUsoLista {
     private final CondicionesPagoServicio condiciones;
     private final AccesoModulo acceso;
     private final AccesoPersonal accesoSede;
+    private final RegistroAuditoria auditoria;
 
     PersonalServicio(PuestoRepositorio puestos, RemuneracionRepositorio remuneraciones, EmpleadoRepositorio empleados,
                      HorarioRepositorio horarios, ListasValores listas, SedeConsulta sedes, CuentasApi cuentas,
                      AdministradoresApi administradores, RolesApi roles,
                      CargosServicio cargos, CondicionesPagoServicio condiciones, AccesoModulo acceso,
-                     AccesoPersonal accesoSede) {
+                     AccesoPersonal accesoSede, RegistroAuditoria auditoria) {
         this.accesoSede = accesoSede;
+        this.auditoria = auditoria;
         this.cargos = cargos;
         this.condiciones = condiciones;
         this.acceso = acceso;
@@ -193,10 +200,11 @@ public class PersonalServicio implements VerificadorUsoLista {
     }
 
     EmpleadoVista vista(Empleado e) {
-        return vista(e, null, null, null);
+        return vista(e, null, null, null, null);
     }
 
-    private EmpleadoVista vista(Empleado e, BigDecimal adelantos, BigDecimal pendientes, Boolean liquidacion) {
+    private EmpleadoVista vista(Empleado e, BigDecimal adelantos, BigDecimal pendientes, Boolean liquidacion,
+                                Boolean accesoPendiente) {
         String puesto = puestos.findById(e.getPuestoId()).map(Puesto::getNombre).orElse(null);
         return new EmpleadoVista(e.getId(), e.getTipoDocumento(), e.getNumeroDocumento(), e.getNombres(),
                 e.getApellidos(), e.getTelefono(), e.getFechaIngreso(), e.getPuestoId(), puesto, e.getSedeId(),
@@ -205,7 +213,34 @@ public class PersonalServicio implements VerificadorUsoLista {
                 e.getFrecuenciaPago(), e.getDiaPago(), e.getInicioPagos(),
                 e.getId() == null ? null : CondicionesPagoServicio.vista(
                         condiciones.vigente(e.getId(), Fechas.hoy()).orElse(null)),
-                adelantos, pendientes, liquidacion);
+                adelantos, pendientes, liquidacion, accesoPendiente);
+    }
+
+    /**
+     * Un empleado cesado cuyo usuario sigue activo o invitado en la empresa, sin otra ficha activa con ese usuario: falta
+     * quitarle el acceso desde Usuarios (D4).
+     */
+    private boolean accesoPendiente(Empleado e) {
+        if (e.activo() || e.getUsuarioId() == null) return false;
+        UUID usuario = e.getUsuarioId();
+        UUID empresa = ContextoEmpresa.requerida();
+        boolean conAcceso = cuentas.membresia(usuario, empresa)
+                .map(activo -> activo || cuentas.pendiente(usuario, empresa)).orElse(false);
+        return conAcceso && empleados.findAll().stream()
+                .noneMatch(x -> usuario.equals(x.getUsuarioId()) && !x.getId().equals(e.getId()) && x.activo());
+    }
+
+    /**
+     * Poner, cambiar o quitar el usuario vinculado pide gestionar usuarios y, si alguno de los dos es administradora,
+     * serlo también; dejar el mismo, no (D3).
+     */
+    private void exigirPermisoVinculo(UUID actual, UUID nuevo) {
+        if (java.util.Objects.equals(actual, nuevo)) return;
+        if (!UsuarioActual.permisos().contains(GESTIONAR_USUARIOS)) {
+            throw ErrorNegocio.accesoDenegado("PERMISO_REQUERIDO", "Vincular, cambiar o quitar el usuario de un "
+                    + "empleado requiere el permiso CONFIGURACION:USUARIOS");
+        }
+        administradores.comprobarVinculo(actual, nuevo);
     }
 
     private void validarUsuario(UUID usuarioId, UUID empleadoId) {
@@ -266,16 +301,17 @@ public class PersonalServicio implements VerificadorUsoLista {
     private Puesto aplicar(Empleado e, DatosEmpleado d) {
         Puesto p = puestos.findById(d.puestoId()).filter(Puesto::isActivo)
                 .orElseThrow(() -> ErrorNegocio.validacion("puestoId", "Puesto no válido"));
+        // Al editar sin indicar la sede, o con la misma, el empleado se queda en la suya aunque esté cerrada.
+        UUID sede = e.getSedeId() == null || d.sedeId() != null && !d.sedeId().equals(e.getSedeId())
+                ? sedes.resolverParaEscribir(d.sedeId()) : e.getSedeId();
+        exigirPermisoVinculo(e.getUsuarioId(), d.usuarioId());
         validarUsuario(d.usuarioId(), e.getId());
         e.setNombres(d.nombres());
         e.setApellidos(d.apellidos());
         e.setTelefono(d.telefono());
         e.setFechaIngreso(d.fechaIngreso() == null ? Fechas.hoy() : d.fechaIngreso());
         e.setPuestoId(p.getId());
-        // Al editar sin indicar la sede, o con la misma, el empleado se queda en la suya aunque esté cerrada.
-        if (e.getSedeId() == null || d.sedeId() != null && !d.sedeId().equals(e.getSedeId())) {
-            e.setSedeId(sedes.resolverParaEscribir(d.sedeId()));
-        }
+        e.setSedeId(sede);
         e.setUsuarioId(d.usuarioId());
         regimen(e, d);
         return p;
@@ -307,7 +343,11 @@ public class PersonalServicio implements VerificadorUsoLista {
         }
     }
 
-    /** Cesa al empleado: conserva su historial, retira su programación futura y le quita el acceso a la empresa. */
+    /**
+     * Cesa al empleado: conserva su historial y retira su programación futura. Le quita el acceso a la empresa solo si
+     * quien cesa podría quitarlo desde Usuarios; si no, el cese se guarda y la respuesta avisa con
+     * {@code accesoPendiente} (D1).
+     */
     @Transactional
     public EmpleadoVista cesar(UUID id, LocalDate fecha, String motivo) {
         Empleado e = paraEscribir(id);
@@ -321,25 +361,54 @@ public class PersonalServicio implements VerificadorUsoLista {
         if (f.isBefore(e.getFechaIngreso())) {
             throw ErrorNegocio.validacion("fecha", "La fecha de cese no puede ser anterior al ingreso");
         }
-        if (e.getUsuarioId() != null) {
-            administradores.exigirOtraAdministradora(e.getUsuarioId());
+        UUID usuario = e.getUsuarioId();
+        boolean quitar = usuario != null && administradores.puedeQuitarAcceso(usuario);
+        if (quitar) {
+            administradores.exigirOtraAdministradora(usuario);
         }
         e.cesar(f, motivo);
         horarios.eliminarPosteriores(e.getId(), f);
-        if (e.getUsuarioId() != null) {
-            // Sin membresía tampoco conserva sus roles.
-            if (cuentas.quitarAcceso(e.getUsuarioId(), ContextoEmpresa.requerida())) {
-                roles.asignarRoles(e.getUsuarioId(), Set.of());
-            }
+        if (quitar) {
+            quitarAcceso(usuario);
         }
         // Los cargos pendientes se informan para su liquidación; no impiden el cese.
         var adelantos = cargos.adelantos(e.getId()).totalPendiente();
-        return vista(e, adelantos, cargos.pendiente(e.getId()), acceso.activo(Modulos.PLANILLA) ? Boolean.TRUE : null);
+        return vista(e, adelantos, cargos.pendiente(e.getId()), acceso.activo(Modulos.PLANILLA) ? Boolean.TRUE : null,
+                usuario == null ? null : quitar ? Boolean.FALSE : accesoPendienteSiSePuede(e));
+    }
+
+    /** Si la base de control no responde, el cese sin acceso se guarda igual y el aviso queda sin valor (D1). */
+    private Boolean accesoPendienteSiSePuede(Empleado e) {
+        try {
+            return accesoPendiente(e);
+        } catch (RuntimeException ex) {
+            return null;
+        }
+    }
+
+    /** Quita el acceso del usuario cesado y lo audita como si se hiciera desde Usuarios (D5). */
+    private void quitarAcceso(UUID usuario) {
+        UUID empresa = ContextoEmpresa.requerida();
+        boolean invitado = cuentas.pendiente(usuario, empresa);
+        boolean activo = cuentas.membresia(usuario, empresa).orElse(false);
+        List<String> rolesAntes = roles.nombresDeRoles(usuario);
+        // Sin membresía tampoco conserva sus roles.
+        if (cuentas.quitarAcceso(usuario, empresa)) {
+            roles.asignarRoles(usuario, Set.of());
+        }
+        if (invitado) {
+            auditoria.accion(Accion.de(Modulos.CONFIGURACION, "USUARIOS.INVITACION_CANCELADA", "USUARIO", usuario)
+                    .cambios(Cambios.nuevos().de("roles", rolesAntes, List.of())));
+        } else if (activo) {
+            auditoria.accion(Accion.de(Modulos.CONFIGURACION, "USUARIOS.USUARIO_DESACTIVADO", "USUARIO", usuario)
+                    .cambios(Cambios.nuevos().de("activo", true, false)));
+        }
     }
 
     @Transactional(readOnly = true)
     public EmpleadoVista consultarEmpleado(UUID id) {
-        return vista(accesoSede.leer(empleado(id)));
+        Empleado e = accesoSede.leer(empleado(id));
+        return vista(e, null, null, null, e.getUsuarioId() == null || e.activo() ? null : accesoPendiente(e));
     }
 
     @Transactional(readOnly = true)
