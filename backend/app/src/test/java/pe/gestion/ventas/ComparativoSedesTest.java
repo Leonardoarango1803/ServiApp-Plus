@@ -103,4 +103,40 @@ class ComparativoSedesTest extends PruebaPrecios {
         assertThat(fila(sinCaja, "MIRAFLORES").path("diferenciasCaja").isValueNode()).isFalse();
         assertThat(fila(sinCaja, "MIRAFLORES").path("ventas").decimalValue()).isEqualByComparingTo("28");
     }
+
+    /** Cambio permiso-costos-y-ganancia (#30), D7: el margen y los valores al costo son de INVENTARIO:COSTOS. */
+    @Test
+    void indicadoresAlCostoSoloConElPermiso() {
+        String martillo = producto("MART-01", 20, 28, null, 50);
+        exigir(post_(VENTAS, e.token(), venta(List.of(linea(martillo, 2)), null, 56)), 201);
+        String hoy = Fechas.hoy().toString();
+        String consulta = URL + "?desde=" + hoy + "&hasta=" + hoy;
+
+        String encargada = usuario("Encargada", Set.of("VENTAS:VER", "VENTAS:REPORTE"));
+        JsonNode suyo = exigir(get_(consulta, encargada), 200);
+        assertThat(textos(suyo.path("ocultos"))).containsExactly("MARGEN_BRUTO", "VALOR_STOCK", "VALOR_TRASLADOS");
+        assertThat(textos(suyo.path("noDisponibles"))).doesNotContain("MARGEN_BRUTO", "VALOR_STOCK");
+        for (JsonNode f : List.of(suyo.path("sedes").get(0), suyo.path("total"))) {
+            assertThat(f.path("ventas").decimalValue()).isEqualByComparingTo("56");
+            assertThat(f.path("numeroVentas").asInt()).isEqualTo(1);
+            assertThat(f.has("margenBruto")).as(f.toString()).isFalse();
+            assertThat(f.has("valorStock")).isFalse();
+            assertThat(f.path("traslados").has("unidadesEnviadas")).isTrue();
+            assertThat(f.path("traslados").has("valorEnviado")).isFalse();
+            assertThat(f.path("traslados").has("valorPerdido")).isFalse();
+        }
+
+        String contadora = usuario("Contadora", Set.of("VENTAS:VER", "VENTAS:REPORTE", "INVENTARIO:COSTOS"));
+        JsonNode completo = exigir(get_(consulta, contadora), 200);
+        assertThat(completo.path("ocultos")).isEmpty();
+        assertThat(completo.path("total").path("margenBruto").decimalValue()).isEqualByComparingTo("16");
+        assertThat(completo.path("total").path("valorStock").decimalValue()).isEqualByComparingTo("960");
+        assertThat(completo.path("total").path("traslados").has("valorEnviado")).isTrue();
+    }
+
+    private static List<String> textos(JsonNode arreglo) {
+        List<String> r = new java.util.ArrayList<>();
+        arreglo.forEach(n -> r.add(n.asText()));
+        return r;
+    }
 }

@@ -17,12 +17,14 @@ import org.springframework.transaction.annotation.Transactional;
 
 import pe.gestion.compartido.api.AccesoModulo;
 import pe.gestion.compartido.api.CajaResumen;
+import pe.gestion.compartido.api.FuenteReporte;
 import pe.gestion.compartido.api.InventarioResumen;
 import pe.gestion.compartido.api.InventarioResumen.TrasladosSede;
 import pe.gestion.compartido.api.SedeConsulta;
 import pe.gestion.compartido.api.SedeConsulta.SedeInfo;
 import pe.gestion.compartido.error.ErrorNegocio;
 import pe.gestion.compartido.seguridad.Modulos;
+import pe.gestion.compartido.seguridad.UsuarioActual;
 import pe.gestion.compartido.tiempo.Fechas;
 import pe.gestion.ventas.datos.RepositoriosVentas.VentaRepositorio;
 import pe.gestion.ventas.datos.Venta;
@@ -39,13 +41,18 @@ public class ComparativoSedes {
     public static final String VALOR_STOCK = "VALOR_STOCK";
     public static final String TRASLADOS = "TRASLADOS";
     public static final String MARGEN_BRUTO = "MARGEN_BRUTO";
+    public static final String VALOR_TRASLADOS = "VALOR_TRASLADOS";
 
     public record Fila(UUID sedeId, String codigo, String sede, boolean activa, BigDecimal ventas, int numeroVentas,
                        BigDecimal ticketPromedio, BigDecimal margenBruto, BigDecimal diferenciasCaja,
                        BigDecimal valorStock, TrasladosSede traslados) {}
 
+    /**
+     * {@code ocultos}: indicadores al costo que el usuario no ve porque le falta {@code INVENTARIO:COSTOS}; un
+     * indicador está en una sola de las dos listas.
+     */
     public record Comparativo(LocalDate desde, LocalDate hasta, List<Fila> sedes, Fila total,
-                              List<String> noDisponibles) {}
+                              List<String> noDisponibles, List<String> ocultos) {}
 
     private final ResumenVentas resumen;
     private final VentaRepositorio ventas;
@@ -98,10 +105,15 @@ public class ComparativoSedes {
             noDisponibles.add(VALOR_STOCK);
             noDisponibles.add(TRASLADOS);
         }
+        // Sin el permiso no se consultan el costo de lo vendido ni el valor del stock (D7). El valor de los traslados
+        // se quita también: dividido entre las unidades daría el costo.
+        boolean verCostos = UsuarioActual.permisos().contains(FuenteReporte.PERMISO_COSTOS);
+        List<String> ocultos = inv != null && !verCostos ? List.of(MARGEN_BRUTO, VALOR_STOCK, VALOR_TRASLADOS) : List.of();
+        boolean alCosto = inv != null && verCostos;
 
         // Margen bruto de las ventas detalladas: total menos el costo de lo que salió del inventario.
         Map<UUID, BigDecimal> margen = new HashMap<>();
-        if (inv != null) {
+        if (alCosto) {
             List<Venta> confirmadas = ventas.entre(d.atStartOfDay(Fechas.ZONA).toOffsetDateTime(),
                             h.plusDays(1).atStartOfDay(Fechas.ZONA).toOffsetDateTime()).stream()
                     .filter(v -> Venta.CONFIRMADA.equals(v.getEstado()) && v.getMovimientoId() != null)
@@ -114,7 +126,7 @@ public class ComparativoSedes {
             }
         }
         Map<UUID, BigDecimal> diferencias = cj == null ? Map.of() : cj.diferencias(d, h);
-        Map<UUID, BigDecimal> stock = inv == null ? Map.of() : inv.valorStock();
+        Map<UUID, BigDecimal> stock = alCosto ? inv.valorStock() : Map.of();
         Map<UUID, TrasladosSede> traslados = inv == null ? Map.of() : inv.traslados(d, h);
 
         boolean todas = sedes.accesoTotal();
@@ -128,12 +140,19 @@ public class ComparativoSedes {
             int n = numero.getOrDefault(s.id(), 0);
             filas.add(new Fila(s.id(), s.codigo(), s.nombre(), s.activa(),
                     totales.getOrDefault(s.id(), BigDecimal.ZERO), n, ticket(det, n),
-                    inv == null ? null : margen.getOrDefault(s.id(), BigDecimal.ZERO),
+                    alCosto ? margen.getOrDefault(s.id(), BigDecimal.ZERO) : null,
                     cj == null ? null : diferencias.getOrDefault(s.id(), BigDecimal.ZERO),
-                    inv == null ? null : stock.getOrDefault(s.id(), BigDecimal.ZERO),
-                    inv == null ? null : traslados.getOrDefault(s.id(), TrasladosSede.CERO)));
+                    alCosto ? stock.getOrDefault(s.id(), BigDecimal.ZERO) : null,
+                    inv == null ? null : unidades(traslados.getOrDefault(s.id(), TrasladosSede.CERO), alCosto)));
         }
-        return new Comparativo(d, h, filas, total(filas, detallado, inv != null, cj != null), noDisponibles);
+        return new Comparativo(d, h, filas, total(filas, detallado, inv != null, alCosto, cj != null), noDisponibles,
+                ocultos);
+    }
+
+    /** Los traslados sin sus valores al costo, si el usuario no los ve. */
+    private static TrasladosSede unidades(TrasladosSede t, boolean alCosto) {
+        return alCosto ? t : new TrasladosSede(t.unidadesEnviadas(), null, t.unidadesRecibidas(), null,
+                t.unidadesPerdidas(), null);
     }
 
     private static BigDecimal ticket(BigDecimal total, int n) {
@@ -141,7 +160,7 @@ public class ComparativoSedes {
     }
 
     private static Fila total(List<Fila> filas, Map<UUID, BigDecimal> detallado, boolean conInventario,
-                              boolean conCaja) {
+                              boolean alCosto, boolean conCaja) {
         BigDecimal ventas = BigDecimal.ZERO;
         BigDecimal det = BigDecimal.ZERO;
         BigDecimal margen = BigDecimal.ZERO;
@@ -153,14 +172,19 @@ public class ComparativoSedes {
             ventas = ventas.add(f.ventas());
             det = det.add(detallado.getOrDefault(f.sedeId(), BigDecimal.ZERO));
             n += f.numeroVentas();
-            if (conInventario) {
+            if (alCosto) {
                 margen = margen.add(f.margenBruto());
                 stock = stock.add(f.valorStock());
                 traslados = traslados.mas(f.traslados());
+            } else if (conInventario) {
+                traslados = traslados.mas(new TrasladosSede(f.traslados().unidadesEnviadas(), BigDecimal.ZERO,
+                        f.traslados().unidadesRecibidas(), BigDecimal.ZERO, f.traslados().unidadesPerdidas(),
+                        BigDecimal.ZERO));
             }
             if (conCaja) diferencias = diferencias.add(f.diferenciasCaja());
         }
-        return new Fila(null, null, "Total", true, ventas, n, ticket(det, n), conInventario ? margen : null,
-                conCaja ? diferencias : null, conInventario ? stock : null, conInventario ? traslados : null);
+        return new Fila(null, null, "Total", true, ventas, n, ticket(det, n), alCosto ? margen : null,
+                conCaja ? diferencias : null, alCosto ? stock : null,
+                conInventario ? unidades(traslados, alCosto) : null);
     }
 }

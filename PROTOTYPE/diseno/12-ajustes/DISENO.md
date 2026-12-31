@@ -83,7 +83,7 @@ El servidor ya protege a la última persona administradora, borra roles sin uso,
 - **Cambios hechos por ServiApp Plus:** el historial de una regla entrega solo los de la empresa y sus sedes, aunque la especificación pide también los globales.
 - **Volver a la regla de la empresa:** ninguna ruta borra la regla propia de una sede. Tampoco está en el diseño.
 - **Tope de días del aviso de fechas especiales:** el servidor no tiene uno.
-- **Permisos nuevos:** faltan "Dar descuentos a mano", en Ventas, y "Ver costos y ganancia", en Reportes. El prototipo ya los muestra: el primero lo tiene la encargada de sede y el segundo, la contadora.
+- **Permiso nuevo:** falta "Dar descuentos a mano", en Ventas. El prototipo ya lo muestra: lo tiene la encargada de sede. "Ver costos y ganancia" ya existe como `INVENTARIO:COSTOS` ([permiso-costos-y-ganancia](../../../openspec/changes/archive/2026-12-31-permiso-costos-y-ganancia/proposal.md)); el prototipo lo muestra en Inventario y lo tiene la contadora.
 - **Reglas para cambiar productos:** faltan el plazo y las categorías que no se cambian.
 - **Dar la llave de ver junto con las demás:** el servidor acepta un rol que puede vender y no puede ver las ventas. Aquí lo resuelve la pantalla.
 

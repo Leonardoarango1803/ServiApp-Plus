@@ -32,7 +32,8 @@ class RentabilidadController {
     }
 
     @GetMapping("/rentabilidad")
-    @PreAuthorize("hasAuthority('SIMULADORES:VER')")
+    // Quien ve costos y ganancia la consulta sin entrar a los simuladores (cambio permiso-costos-y-ganancia, D8).
+    @PreAuthorize("hasAnyAuthority('SIMULADORES:VER', 'INVENTARIO:COSTOS')")
     @Operation(summary = "Margen bruto por producto o categoría; con formato=csv|xlsx descarga el archivo")
     public ResponseEntity<?> rentabilidad(
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate desde,

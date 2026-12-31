@@ -51,8 +51,8 @@ class FuentesReporteVentas {
                 new Campo("cupon", "Cupón", TEXTO, "cupon"),
                 new Campo("cuponProrrateado", "Cupón prorrateado", DINERO, "cupon_prorrateado"),
                 new Campo("ventaNeta", "Venta neta", DINERO, "venta_neta"),
-                new Campo("costo", "Costo", DINERO, "costo"),
-                new Campo("margen", "Margen", DINERO, "margen"),
+                new Campo("costo", "Costo", DINERO, "costo").deCosto(),
+                new Campo("margen", "Margen", DINERO, "margen").deCosto(),
                 new Campo("canal", "Canal", TEXTO, "canal", CANALES),
                 new Campo("campana", "Campaña", TEXTO, "campana"),
                 new Campo("tipo", "Tipo", TEXTO, "tipo", List.of("VENTA", "DEVOLUCION"))));

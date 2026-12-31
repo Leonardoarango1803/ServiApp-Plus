@@ -123,4 +123,15 @@ class RentabilidadTest extends PruebaSimuladores {
         desactivarSimuladores();
         assertThat(get_(RENTABILIDAD, e.token()).estado()).isEqualTo(403);
     }
+
+    /** Cambio permiso-costos-y-ganancia (#30), D8: la contadora ve la rentabilidad sin entrar a los simuladores. */
+    @Test
+    void contadoraSinSimuladores() {
+        String contadora = usuario("Contadora", Set.of("INVENTARIO:COSTOS"));
+        assertThat(get_(RENTABILIDAD, contadora).estado()).isEqualTo(200);
+        assertThat(get_(RENTABILIDAD + "?formato=csv", contadora).estado()).isEqualTo(200);
+        assertThat(get_(SIMULADORES + "/escenarios", contadora).estado()).isEqualTo(403);
+        desactivarSimuladores();
+        assertThat(get_(RENTABILIDAD, contadora).estado()).isEqualTo(403);
+    }
 }

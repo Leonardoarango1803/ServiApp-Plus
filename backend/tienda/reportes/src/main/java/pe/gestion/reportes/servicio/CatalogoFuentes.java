@@ -82,6 +82,11 @@ public class CatalogoFuentes {
                 .sorted(Comparator.comparing(FuenteReporte::grupo).thenComparing(FuenteReporte::nombre)).toList();
     }
 
+    /** Si el usuario actual ve los campos de costo y ganancia. */
+    public boolean verCostos() {
+        return UsuarioActual.permisos().contains(FuenteReporte.PERMISO_COSTOS);
+    }
+
     public boolean puedeUsar(String codigo) {
         FuenteReporte f = fuentes.get(codigo);
         return f != null && usable(f);

@@ -42,7 +42,7 @@ Las cuatro pantallas no dependen del mismo módulo. Se muestra solo lo que la pe
 | Pantalla | Módulo | Permiso | Plan Básico |
 |---|---|---|---|
 | Ventas y Sedes | `VENTAS` | `VENTAS:REPORTE` | Sí, sin diferencias de caja ni lo que más salió |
-| Ganancia | `SIMULADORES` | `REPORTES:GANANCIA`, por crear. Hoy pide `SIMULADORES:VER` | No |
+| Ganancia | `SIMULADORES` | `INVENTARIO:COSTOS` ("Ver costos y ganancia") o `SIMULADORES:VER` | No |
 | Tus reportes | `REPORTES` | `REPORTES:VER`, y `REPORTES:DISENAR` para armarlos | No |
 
 El menú Reportes aparece si la persona puede abrir al menos una. Los planes de prueba y Profesional traen los tres módulos.
@@ -70,7 +70,6 @@ El menú Reportes aparece si la persona puede abrir al menos una. Los planes de 
 
 ## Falta en el backend
 
-- **Permiso para ver costos y ganancia:** no existe. Hoy esas columnas llegan con los datos de ventas a cualquiera que vea reportes. El servidor debe quitarlas de Sedes, de los reportes y de las descargas.
 - **Fechas del PDF:** hoy salen como 2026-12-24. El diseño usa 24/12/2026.
 - **Textos del PDF:** los filtros dicen "mes actual" y un grupo sin dato dice "(vacío)". El diseño usa las palabras de la pantalla: "este mes" y "sin dato".
 

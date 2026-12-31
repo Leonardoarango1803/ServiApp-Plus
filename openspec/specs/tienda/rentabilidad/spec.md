@@ -7,7 +7,7 @@ Muestra cuánto margen bruto deja cada producto y cada categoría en un período
 ## Requirements
 
 ### Requirement: Rentabilidad por producto
-Un usuario con SIMULADORES:VER SHALL consultar, para un rango de fechas, sede y categoría opcionales, por cada producto vendido: unidades, venta bruta, descuentos de línea, cupón prorrateado, venta neta, costo de lo vendido, margen, margen sobre la venta y margen sobre el costo. Solo cuentan las ventas detalladas no anuladas. Una categoría incluye sus subcategorías. Los gastos fijos no se incluyen.
+Un usuario con SIMULADORES:VER o INVENTARIO:COSTOS SHALL consultar, para un rango de fechas, sede y categoría opcionales, por cada producto vendido: unidades, venta bruta, descuentos de línea, cupón prorrateado, venta neta, costo de lo vendido, margen, margen sobre la venta y margen sobre el costo. Solo cuentan las ventas detalladas no anuladas. Una categoría incluye sus subcategorías. Los gastos fijos no se incluyen.
 
 #### Scenario: Polo con promoción y cupón
 - **WHEN** en el rango se vendieron 10 polos de 40.00 con 60.00 de descuentos de línea y 20.00 de cupón prorrateado, y su costo de salida fue 22.00 por unidad
@@ -51,7 +51,7 @@ La rentabilidad SHALL poder agruparse por producto o por categoría directa del 
 - **THEN** ese producto cuenta en una fila "Sin categoría"
 
 ### Requirement: Exportación de la rentabilidad
-Un usuario con SIMULADORES:VER SHALL descargar la rentabilidad, con los mismos filtros, en Excel (`.xlsx`) o CSV. El archivo MUST tener una fila de encabezado, una fila por producto o categoría y una fila de totales. Los montos van como números, no como texto. El CSV usa UTF-8 con BOM, coma como separador y punto decimal.
+Un usuario con SIMULADORES:VER o INVENTARIO:COSTOS SHALL descargar la rentabilidad, con los mismos filtros, en Excel (`.xlsx`) o CSV. El archivo MUST tener una fila de encabezado, una fila por producto o categoría y una fila de totales. Los montos van como números, no como texto. El CSV usa UTF-8 con BOM, coma como separador y punto decimal.
 
 #### Scenario: Descarga en CSV
 - **WHEN** se descarga en CSV la rentabilidad de un rango con dos productos
@@ -62,12 +62,16 @@ Un usuario con SIMULADORES:VER SHALL descargar la rentabilidad, con los mismos f
 - **THEN** el sistema responde con un error de validación en formato
 
 ### Requirement: Acceso a la rentabilidad
-Las consultas de este módulo SHALL requerir el módulo SIMULADORES activo para la empresa. Sin él MUST responder 403. SIMULADORES:VER permite consultar y exportar.
+Las consultas de este módulo SHALL requerir el módulo SIMULADORES activo para la empresa. Sin él MUST responder 403. SIMULADORES:VER o INVENTARIO:COSTOS permiten consultar y exportar la rentabilidad. INVENTARIO:COSTOS MUST NOT dar acceso a los simuladores ni a los escenarios.
 
 #### Scenario: Módulo inactivo
 - **WHEN** la empresa desactiva SIMULADORES y consulta la rentabilidad
 - **THEN** el sistema responde 403
 
 #### Scenario: Usuario sin permiso
-- **WHEN** un usuario sin SIMULADORES:VER consulta la rentabilidad
+- **WHEN** un usuario sin SIMULADORES:VER ni INVENTARIO:COSTOS consulta la rentabilidad
 - **THEN** el sistema responde 403
+
+#### Scenario: Contadora sin simuladores
+- **WHEN** la contadora, con INVENTARIO:COSTOS y sin SIMULADORES:VER, consulta la rentabilidad y luego los escenarios
+- **THEN** recibe la rentabilidad, y los escenarios responden 403

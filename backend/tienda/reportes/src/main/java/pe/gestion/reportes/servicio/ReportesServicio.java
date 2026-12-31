@@ -6,6 +6,7 @@ import java.util.UUID;
 
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -17,6 +18,7 @@ import pe.gestion.compartido.seguridad.Modulos;
 import pe.gestion.reportes.consulta.ConstructorConsulta;
 import pe.gestion.reportes.consulta.Definicion;
 import pe.gestion.reportes.consulta.Definicion.Filtro;
+import pe.gestion.reportes.consulta.LimpiezaCostos;
 import pe.gestion.reportes.consulta.ValidadorDefinicion;
 import pe.gestion.reportes.datos.Reporte;
 import pe.gestion.reportes.datos.ReporteRepositorio;
@@ -42,7 +44,7 @@ public class ReportesServicio {
 
     public record ReporteVista(UUID id, String nombre, String descripcion, String fuente, Definicion definicion,
                                UUID creadoPor, OffsetDateTime creadoEn, UUID modificadoPor,
-                               OffsetDateTime modificadoEn) {}
+                               OffsetDateTime modificadoEn, boolean costosOcultos) {}
 
     public record Ejecucion(List<Filtro> filtros, Integer pagina, Integer tamano) {}
 
@@ -50,7 +52,7 @@ public class ReportesServicio {
 
     /** Lo que se necesita para exportar un reporte: su nombre, la fuente, el diseño, los filtros y el resultado. */
     public record ParaExportar(String nombre, FuenteReporte fuente, Definicion definicion, List<Filtro> filtros,
-                               Resultado resultado) {}
+                               Resultado resultado, boolean costosOcultos) {}
 
     private final ReporteRepositorio reportes;
     private final CatalogoFuentes catalogo;
@@ -68,8 +70,9 @@ public class ReportesServicio {
     // ---------- Fuentes ----------
 
     public List<FuenteVista> fuentes() {
+        boolean costos = catalogo.verCostos();
         return catalogo.usables().stream().map(f -> new FuenteVista(f.codigo(), f.nombre(), f.grupo(), f.campoFecha(),
-                f.campos().stream().map(c -> new CampoVista(c.codigo(), c.etiqueta(), c.tipo(),
+                f.campos().stream().filter(c -> costos || !c.costo()).map(c -> new CampoVista(c.codigo(), c.etiqueta(), c.tipo(),
                         c.valores().isEmpty() ? null : c.valores())).toList())).toList();
     }
 
@@ -78,6 +81,7 @@ public class ReportesServicio {
     @Transactional(readOnly = true)
     public List<ReporteResumen> listar() {
         return reportes.findAllByOrderByNombreAsc().stream().filter(r -> catalogo.puedeUsar(r.getFuente()))
+                .filter(r -> !paraUsuario(catalogo.exigir(r.getFuente()), r.getDefinicion()).inutilizable())
                 .map(r -> new ReporteResumen(r.getId(), r.getNombre(), r.getDescripcion(), r.getFuente(),
                         catalogo.exigir(r.getFuente()).nombre(), r.getCreadoEn(), r.getModificadoEn()))
                 .toList();
@@ -86,8 +90,8 @@ public class ReportesServicio {
     @Transactional(readOnly = true)
     public ReporteVista consultar(UUID id) {
         Reporte r = buscar(id);
-        catalogo.exigir(r.getFuente());
-        return vista(r);
+        LimpiezaCostos.Limpio l = usable(catalogo.exigir(r.getFuente()), r.getDefinicion());
+        return vista(r, l.definicion(), l.ocultos());
     }
 
     @Transactional
@@ -100,7 +104,7 @@ public class ReportesServicio {
     @Transactional
     public ReporteVista actualizar(UUID id, Guardar datos) {
         Reporte r = buscar(id);
-        catalogo.exigir(r.getFuente());
+        sinCostosAjenos(catalogo.exigir(r.getFuente()), r.getDefinicion());
         Datos d = validar(datos);
         nombreLibre(d.nombre(), id);
         r.cambiar(d.nombre(), d.descripcion(), d.fuente().codigo(), datos.definicion());
@@ -110,14 +114,14 @@ public class ReportesServicio {
     @Transactional
     public void eliminar(UUID id) {
         Reporte r = buscar(id);
-        catalogo.exigir(r.getFuente());
+        sinCostosAjenos(catalogo.exigir(r.getFuente()), r.getDefinicion());
         reportes.delete(r);
     }
 
     @Transactional
     public ReporteVista duplicar(UUID id) {
         Reporte r = buscar(id);
-        catalogo.exigir(r.getFuente());
+        sinCostosAjenos(catalogo.exigir(r.getFuente()), r.getDefinicion());
         String nombre = null;
         for (int i = 1; i <= 1000 && nombre == null; i++) {
             String sufijo = i == 1 ? " (copia)" : " (copia " + i + ")";
@@ -135,15 +139,19 @@ public class ReportesServicio {
     public Resultado ejecutar(UUID id, Ejecucion datos) {
         Reporte r = buscar(id);
         FuenteReporte fuente = catalogo.exigir(r.getFuente());
-        List<Filtro> filtros = filtros(fuente, r.getDefinicion(), datos == null ? null : datos.filtros());
-        return ejecucion.ejecutar(fuente, r.getDefinicion(), filtros, pagina(datos == null ? null : datos.pagina()),
-                tamano(datos == null ? null : datos.tamano()));
+        List<Filtro> adicionales = datos == null ? null : datos.filtros();
+        sinFiltrosDeCosto(fuente, adicionales);
+        LimpiezaCostos.Limpio l = usable(fuente, r.getDefinicion());
+        List<Filtro> filtros = filtros(fuente, l.definicion(), adicionales);
+        return ejecucion.ejecutar(fuente, l.definicion(), filtros, pagina(datos == null ? null : datos.pagina()),
+                tamano(datos == null ? null : datos.tamano())).conCostosOcultos(l.ocultos());
     }
 
     public Resultado vistaPrevia(VistaPrevia datos) {
         if (datos == null) throw ErrorNegocio.validacion("fuente", "Indique la fuente y el diseño");
         FuenteReporte fuente = catalogo.exigir(datos.fuente());
         ValidadorDefinicion.validar(fuente, datos.definicion());
+        sinCostosAjenos(fuente, datos.definicion());
         return ejecucion.ejecutar(fuente, datos.definicion(), datos.definicion().filtrosSeguros(),
                 pagina(datos.pagina()), tamano(datos.tamano()));
     }
@@ -155,15 +163,51 @@ public class ReportesServicio {
     public ParaExportar paraExportar(UUID id, List<Filtro> adicionales, String formato) {
         Reporte r = buscar(id);
         FuenteReporte fuente = catalogo.exigir(r.getFuente());
-        List<Filtro> filtros = filtros(fuente, r.getDefinicion(), adicionales);
-        Resultado resultado = ejecucion.ejecutarTodo(fuente, r.getDefinicion(), filtros);
+        sinFiltrosDeCosto(fuente, adicionales);
+        LimpiezaCostos.Limpio l = usable(fuente, r.getDefinicion());
+        List<Filtro> filtros = filtros(fuente, l.definicion(), adicionales);
+        Resultado resultado = ejecucion.ejecutarTodo(fuente, l.definicion(), filtros).conCostosOcultos(l.ocultos());
         auditoria.accion(Accion.de(Modulos.REPORTES, "REPORTES.REPORTE_EXPORTADO", "REPORTE", r.getId())
                 .detalle("nombre", r.getNombre())
                 .detalle("fuente", fuente.codigo())
                 .detalle("formato", formato)
                 .detalle("filtros", adicionales == null || adicionales.isEmpty() ? null : adicionales)
                 .detalle("filas", resultado.filas() == null ? null : resultado.filas().size()));
-        return new ParaExportar(r.getNombre(), fuente, r.getDefinicion(), filtros, resultado);
+        return new ParaExportar(r.getNombre(), fuente, l.definicion(), filtros, resultado, l.ocultos());
+    }
+
+    // ---------- Costos y ganancia (cambio permiso-costos-y-ganancia) ----------
+
+    /** El diseño tal como lo ve el usuario actual: completo con INVENTARIO:COSTOS, limpio sin él. */
+    private LimpiezaCostos.Limpio paraUsuario(FuenteReporte fuente, Definicion d) {
+        return catalogo.verCostos() ? new LimpiezaCostos.Limpio(d, false, false) : LimpiezaCostos.limpiar(fuente, d);
+    }
+
+    /** Como {@link #paraUsuario}; un reporte que sin costos no se puede usar responde como una fuente sin permiso. */
+    private LimpiezaCostos.Limpio usable(FuenteReporte fuente, Definicion d) {
+        LimpiezaCostos.Limpio l = paraUsuario(fuente, d);
+        if (l.inutilizable()) {
+            throw new AccessDeniedException("El reporte solo trata de costos o agrupa por uno");
+        }
+        return l;
+    }
+
+    /** Guardar, previsualizar, cambiar, duplicar o eliminar un diseño con costos los pide (D6). */
+    private void sinCostosAjenos(FuenteReporte fuente, Definicion d) {
+        if (!catalogo.verCostos() && LimpiezaCostos.limpiar(fuente, d).ocultos()) {
+            throw costosNoPermitidos();
+        }
+    }
+
+    private void sinFiltrosDeCosto(FuenteReporte fuente, List<Filtro> adicionales) {
+        if (!catalogo.verCostos() && LimpiezaCostos.filtranPorCosto(fuente, adicionales)) {
+            throw costosNoPermitidos();
+        }
+    }
+
+    private static ErrorNegocio costosNoPermitidos() {
+        return ErrorNegocio.accesoDenegado("COSTOS_NO_PERMITIDOS",
+                "Los costos y la ganancia requieren el permiso INVENTARIO:COSTOS");
     }
 
     private static List<Filtro> filtros(FuenteReporte fuente, Definicion d, List<Filtro> adicionales) {
@@ -204,6 +248,7 @@ public class ReportesServicio {
         }
         FuenteReporte fuente = catalogo.exigir(datos.fuente());
         ValidadorDefinicion.validar(fuente, datos.definicion());
+        sinCostosAjenos(fuente, datos.definicion());
         return new Datos(nombre, descripcion, fuente);
     }
 
@@ -232,7 +277,11 @@ public class ReportesServicio {
 
 
     private static ReporteVista vista(Reporte r) {
-        return new ReporteVista(r.getId(), r.getNombre(), r.getDescripcion(), r.getFuente(), r.getDefinicion(),
-                r.getCreadoPor(), r.getCreadoEn(), r.getModificadoPor(), r.getModificadoEn());
+        return vista(r, r.getDefinicion(), false);
+    }
+
+    private static ReporteVista vista(Reporte r, Definicion d, boolean costosOcultos) {
+        return new ReporteVista(r.getId(), r.getNombre(), r.getDescripcion(), r.getFuente(), d,
+                r.getCreadoPor(), r.getCreadoEn(), r.getModificadoPor(), r.getModificadoEn(), costosOcultos);
     }
 }

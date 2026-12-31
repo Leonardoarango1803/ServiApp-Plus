@@ -27,6 +27,7 @@ public final class TablaReporte {
         List<ColumnaResultado> columnas = r.columnas();
         List<String> lineas = new ArrayList<>(DescripcionFiltros.describir(p.fuente(), p.filtros(),
                 ahora.toLocalDate()));
+        if (p.costosOcultos()) lineas.add("Sin costos ni ganancia");
         lineas.add("Generado el " + ahora.format(GENERADO));
 
         List<String> agrupar = p.definicion().agruparSeguro();
