@@ -25,6 +25,7 @@ public interface RolRepositorio extends JpaRepository<Rol, UUID> {
     @Query("select r.id from Rol r join r.permisos p where r.id in ?1 and p = ?2")
     Set<UUID> conPermiso(Collection<UUID> ids, String permiso);
 
-    @Query("select r from Rol r where r.id in (select ur.rolId from UsuarioRol ur where ur.usuarioId = ?1)")
+    /** Los roles de la persona en el orden en que se le dieron: el primero es el principal. */
+    @Query("select r from Rol r, UsuarioRol ur where ur.rolId = r.id and ur.usuarioId = ?1 order by ur.orden")
     List<Rol> rolesDeUsuario(UUID usuarioId);
 }

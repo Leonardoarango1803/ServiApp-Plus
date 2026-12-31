@@ -1,5 +1,6 @@
 package pe.gestion.auth.web;
 
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
@@ -38,9 +39,9 @@ class UsuariosEmpresaController {
 
     /** {@code claveTemporal} se acepta por compatibilidad y se ignora: quien invita no fija la clave de nadie. */
     record Invitacion(@NotBlank @Email String correo, @NotBlank String nombre, String claveTemporal,
-                      @NotEmpty Set<@NotNull UUID> roles) {}
+                      @NotEmpty LinkedHashSet<@NotNull UUID> roles) {}
     record Estado(@NotNull Boolean activo) {}
-    record Roles(@NotEmpty Set<@NotNull UUID> roles) {}
+    record Roles(@NotEmpty LinkedHashSet<@NotNull UUID> roles) {}
 
     private final UsuariosEmpresaServicio servicio;
 
