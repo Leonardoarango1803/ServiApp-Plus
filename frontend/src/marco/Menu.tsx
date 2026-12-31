@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { NavLink, useLocation } from 'react-router'
 import { Dialogo } from '../base/Dialogo'
 import { Icono } from '../base/Icono'
+import type { Entrada } from './Bastidor'
 import { Fichas } from './Fichas'
 import type { Area } from './menu'
 
@@ -9,7 +10,7 @@ import type { Area } from './menu'
 const EN_CELULAR = 2
 const clase = ({ isActive }: { isActive: boolean }) => (isActive ? 'aqui' : '')
 
-export function Menu({ areas }: { areas: Area[] }) {
+export function Menu({ areas, inicio, todo }: { areas: Area[]; inicio: Entrada; todo: string }) {
   const { pathname } = useLocation()
   const [abierta, setAbierta] = useState<{ nombre: string; arriba: number } | null>(null)
   const [mas, setMas] = useState(false)
@@ -39,7 +40,7 @@ export function Menu({ areas }: { areas: Area[] }) {
     <nav ref={nav} aria-label="Menú principal">
       <div className="menu vidrio">
         <ul>
-          <li><NavLink to="/" end className={clase}><Icono nombre="inicio" />Inicio</NavLink></li>
+          <li><NavLink to={inicio.ruta} end className={clase}><Icono nombre="inicio" />{inicio.nombre}</NavLink></li>
           {areas.map((a, i) => (
             <li key={a.nombre} className={i < EN_CELULAR ? '' : 'solo-escritorio'}>
               {a.modulos.length === 1
@@ -68,7 +69,7 @@ export function Menu({ areas }: { areas: Area[] }) {
         </ul>
       </div>
       {mas && (
-        <Dialogo titulo="Todos tus módulos" alCerrar={() => setMas(false)}>
+        <Dialogo titulo={todo} alCerrar={() => setMas(false)}>
           <Fichas areas={areas} alAbrir={() => setMas(false)} />
         </Dialogo>
       )}

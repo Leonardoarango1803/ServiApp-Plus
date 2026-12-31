@@ -23,6 +23,12 @@ export interface Datos {
   /** Trabaja en Boutique Alma y en dos que se llaman Tienda Kusi: `kusi` es la que tiene logo. */
   varias: string
   kusi: string
+  /** Del equipo de ServiApp Plus: con rol Ventas, con rol Soporte, y administrador que además tiene Boutique Alma. */
+  ventas: string
+  soporte: string
+  ambos: string
+  /** Por proyecto: del equipo, para retirarlo. */
+  exequipo: Record<string, { correo: string; id: string }>
 }
 
 const CARTAS = join(import.meta.dirname, '.cartas.jsonl')

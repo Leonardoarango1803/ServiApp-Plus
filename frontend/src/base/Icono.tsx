@@ -21,6 +21,8 @@ const TRAZOS = {
   cerrar: 'M6 6l12 12M18 6L6 18',
   listo: 'M5 12.5l4.5 4.5L19 7.5',
   salir: 'M10 4H5v16h5M14 8l4 4-4 4M18 12H9',
+  planes: 'M4 7l8-4 8 4-8 4zM4 12l8 4 8-4M4 17l8 4 8-4',
+  respaldo: 'M9 9h11v11H9zM5 15H4V4h11v1',
   empresa: 'M4 21V5l8-2v18M12 8h8v13M3 21h18M7 8h2M7 12h2M7 16h2M15 12h2M15 16h2',
 }
 

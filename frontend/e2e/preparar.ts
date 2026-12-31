@@ -168,7 +168,25 @@ export default async function preparar() {
       await invitar(t, varias, (await llamar('GET', '/roles', t))[0].id, false)
     }
 
-    const datos: Datos = { una, dos, cajero: deCaja, sinEmpresa: sin, retirado, olvida, presta, otraEmpresa, empresa: uno, alma, rolCajero: cajero, varias, kusi: kusi[0]!.id }
+    const delEquipo = async (correo: string, rol: string) => {
+      const o = await llamar('POST', '/plataforma/operadores', operador, { correo, nombre: 'Equipo', rol, entrega: 'PANTALLA' })
+      if (o.accesoNuevo?.claveTemporal) {
+        await llamar('POST', '/auth/clave-inicial', null, { correo, claveTemporal: o.accesoNuevo.claveTemporal, clave: CLAVE })
+      }
+      return o.id as string
+    }
+    const [ventas, soporte, ambos] = ['ventas', 'soporte', 'ambos'].map((p) => `${p}-${marca}@serviapp.test`) as [string, string, string]
+    await delEquipo(ventas, 'VENTAS')
+    await delEquipo(soporte, 'SOPORTE')
+    await invitar(tAlma, ambos, deAlma, true)
+    await delEquipo(ambos, 'ADMIN')
+    const exequipo: Datos['exequipo'] = {}
+    for (const p of ['escritorio', 'celular']) {
+      const c = `exequipo-${p}-${marca}@serviapp.test`
+      exequipo[p] = { correo: c, id: await delEquipo(c, 'SOPORTE') }
+    }
+
+    const datos: Datos = { una, dos, cajero: deCaja, sinEmpresa: sin, retirado, olvida, presta, otraEmpresa, empresa: uno, alma, rolCajero: cajero, varias, kusi: kusi[0]!.id, ventas, soporte, ambos, exequipo }
     writeFileSync(join(import.meta.dirname, ARCHIVO), JSON.stringify(datos))
     // El buzón sigue abierto: las pruebas reciben enlaces.
     return correo.cerrar

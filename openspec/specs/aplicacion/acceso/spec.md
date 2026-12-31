@@ -21,7 +21,7 @@ La aplicación SHALL permitir entrar con correo y contraseña. Si falla, MUST mo
 - **THEN** la pantalla pide esperar un momento y no borra lo escrito
 
 ### Requirement: Elegir empresa
-Quien pertenece a varias empresas SHALL elegir una antes de entrar, y SHALL poder cambiarla después sin volver a escribir su contraseña. Cada empresa SHALL mostrarse con su nombre comercial y su logo o, si no los tiene, con su razón social y sus iniciales. Si dos comparten el nombre, SHALL verse también la razón social. La lista SHALL poder usarse aunque no se consiga la marca de alguna. Una empresa que todavía se prepara MUST NOT poder elegirse. Quien todavía no puede entrar a ninguna SHALL ver qué puede hacer y poder revisar otra vez sin volver a escribir su contraseña.
+Quien pertenece a varias empresas, o a una y además al equipo de ServiApp Plus, SHALL elegir a dónde entrar, y SHALL poder cambiar después sin volver a escribir su contraseña. Cada empresa SHALL mostrarse con su nombre comercial y su logo o, si no los tiene, con su razón social y sus iniciales. Si dos comparten el nombre, SHALL verse también la razón social. La lista SHALL poder usarse aunque no se consiga la marca de alguna. Una empresa que todavía se prepara MUST NOT poder elegirse. Quien no es del equipo y todavía no puede entrar a ninguna SHALL ver qué puede hacer y poder revisar otra vez sin volver a escribir su contraseña.
 
 #### Scenario: Dos empresas
 - **WHEN** Ana pertenece a dos empresas y entra
@@ -176,3 +176,34 @@ Al abrir el enlace de una invitación, la aplicación SHALL mostrar a qué empre
 #### Scenario: Otra sesión abierta
 - **WHEN** acepta en un navegador donde Luis tiene su sesión abierta
 - **THEN** la sesión de Luis sigue, y la página ofrece cerrarla para entrar o seguir en ella
+
+### Requirement: Entrar a Gestión de empresas
+Quien es del equipo de ServiApp Plus SHALL poder entrar a Gestión de empresas con su misma cuenta, y pasar de ahí a sus empresas y al revés sin volver a escribir su contraseña. El menú SHALL mostrar solo las secciones de su rol. Quien no es del equipo MUST ver esa dirección como una página que no existe. Pasar a Gestión de empresas MUST NOT cambiar la empresa en las otras pestañas.
+
+#### Scenario: Solo del equipo
+- **WHEN** Luis, del equipo y sin empresas, inicia sesión
+- **THEN** llega a Gestión de empresas
+
+#### Scenario: Del equipo y con su tienda
+- **WHEN** Ana, del equipo y con una tienda, inicia sesión
+- **THEN** elige entre Gestión de empresas y su tienda, y desde "Tu cuenta" puede pasar de una a otra
+
+#### Scenario: Menú de Ventas
+- **WHEN** entra una persona del equipo con rol Ventas
+- **THEN** ve Hoy, Empresas, Pagos y Planes, y no ve Ajustes ni Respaldos
+
+#### Scenario: Sección de otro rol
+- **WHEN** esa persona escribe la dirección de Ajustes
+- **THEN** ve que no tiene acceso y un botón para volver al inicio de Gestión de empresas
+
+#### Scenario: Persona que no es del equipo
+- **WHEN** Brenda, cajera de una tienda, escribe la dirección de Gestión de empresas
+- **THEN** ve que la página no existe
+
+#### Scenario: Cambio de empresa en otra pestaña
+- **WHEN** Ana tiene una pestaña en Gestión de empresas y en otra cambia de empresa
+- **THEN** la primera sigue en Gestión de empresas
+
+#### Scenario: Retirada del equipo
+- **WHEN** un administrador desactiva a Luis en el equipo mientras trabaja
+- **THEN** su siguiente solicitud al sistema lo lleva a la entrada con el aviso de que su sesión terminó

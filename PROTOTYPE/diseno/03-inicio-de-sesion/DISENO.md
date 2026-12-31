@@ -55,5 +55,5 @@ En una invitación, del cielo cuelga el fotocheck que la persona tiene en blanco
 - **Código de verificación y teléfono:** tu nota pide 2FA e ingreso con número de teléfono. El código está diseñado, pero apagado: el backend no tiene ninguna de las dos funciones y necesitan su propuesta. Los 10 minutos de vigencia son un ejemplo.
 - **Contraseñas:** ya funcionan en la aplicación web (`openspec/changes/archive/2026-12-31-pantallas-de-contrasena`).
 - **Logo en la lista de empresas:** ya funciona en la aplicación web (`openspec/changes/archive/2026-12-31-marca-en-lista-de-empresas`). Si dos empresas se llaman igual, debajo sale su razón social. Con plan de prueba se ve la razón social, sin logo.
-- **Operador que también tiene una empresa:** ya está decidido que elige al entrar. El backend ya entrega lo necesario: el inicio de sesión devuelve sus empresas y su token dice si es del equipo.
+- **Operador que también tiene una empresa:** ya funciona en la aplicación web (`openspec/changes/archive/2026-12-31-entrada-a-gestion-de-empresas`): elige al entrar y cambia desde "Tu cuenta".
 - **Invitación:** ya funciona en la aplicación web (`openspec/changes/archive/2026-12-31-pantalla-de-invitacion`), sin la lista "podrás…", la sede, el logo ni el aviso "Acabas de unirte". Cuando la persona tiene varios roles se nombran todos.

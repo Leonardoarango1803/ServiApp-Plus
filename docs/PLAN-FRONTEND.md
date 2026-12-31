@@ -32,7 +32,7 @@ Cada etapa termina en algo que se puede usar. Los cambios del backend van antes 
 | 1. Entrar | Sesión con cookie, `clave-temporal`, `recuperar-contrasena`, ver la invitación y logo en la lista de empresas | Base común, inicio de sesión | Entrar, elegir empresa y recuperar la contraseña |
 | 2. Vender | Lista de ventas y búsqueda de productos para el cajero, `permisos-ventas-y-aviso-deuda`, `proteger-arqueo-y-fondo`, `crear-productos-sin-precio`, `permiso-costos-y-ganancia` | Inicio y menú, Productos y almacén, Ventas y caja | Abrir caja, vender, cobrar y cerrar. **Primera prueba en una tienda** |
 | 3. Administrar | `exigir-finanzas-al-pagar-desde-cuenta`, `ocultar-deuda-de-proveedores`, `limitar-casos-por-responsable`, `cobrar-ultimo-mes-alquiler`, `inicio-por-rol-y-persona`, `tareas-y-agenda-del-inicio` | Facturación, Compras, Clientes y mesa de ayuda, Finanzas, Ajustes | Llevar el negocio completo |
-| 4. Crecer | `corregir-planilla-simultanea`, `margen-ventas-sin-costo`, `margen-reportes-sin-costo`, `cuadrar-stock-al-revertir-y-mudar`, `no-redondear-cantidades-del-inventario`, `separar-cese-y-acceso` | Personal, Reportes, Promociones, Simuladores, Tienda web, Pagos en línea, Gestión de empresas, Web pública | Vender por internet y ofrecer el sistema a otras empresas |
+| 4. Crecer | `margen-ventas-sin-costo`, `margen-reportes-sin-costo`, `cuadrar-stock-al-revertir-y-mudar`, `no-redondear-cantidades-del-inventario`, `separar-cese-y-acceso` | Personal, Reportes, Promociones, Simuladores, Tienda web, Pagos en línea, Gestión de empresas, Web pública | Vender por internet y ofrecer el sistema a otras empresas |
 
 Queda para después de la primera prueba: la venta en espera, que no tiene propuesta, y el cambio de productos, que espera la respuesta del contador.
 
@@ -42,20 +42,22 @@ Son horas de trabajo del asistente, con pruebas incluidas. No cuentan tus revisi
 
 | Etapa | Backend | Pantallas | Total |
 |---|---|---|---|
-| 1. Entrar | 2 a 5 h | 2,5 a 5 h | 4,5 a 10 h |
-| 2. Vender | 2,5 a 6 h | 4,5 a 9 h | 7 a 15 h |
-| **Primera prueba en una tienda** | **4,5 a 11 h** | **7 a 14 h** | **11,5 a 25 h** |
-| 3. Administrar | 3 a 7,5 h | 5 a 12,5 h | 8 a 20 h |
-| 4. Crecer | 3 a 7,5 h | 8 a 20 h | 11 a 27,5 h |
-| **Todo** | **10,5 a 26 h** | **20 a 46,5 h** | **30,5 a 72,5 h** |
+| 1. Entrar | | | **Terminada: unas 5 a 6 h**, de las 4,5 a 10 h estimadas |
+| 2. Vender, hasta la **primera prueba en una tienda** | 3,5 a 6 h | 4,5 a 9 h | 8 a 15 h |
+| 3. Administrar | 4 a 7 h | 5 a 12,5 h | 9 a 19,5 h |
+| 4. Crecer | 3,5 a 6 h | 8 a 20 h | 11,5 a 26 h |
+| **Lo que falta** | **11 a 19 h** | **17,5 a 41,5 h** | **28,5 a 60,5 h** |
 
-- **Backend, medido:** entre la propuesta y la subida, los cambios #45, #50, #51 y #53 tomaron de 28 a 75 minutos cada uno. Se calculan de 30 a 75 minutos por cambio.
-- **Pantallas, supuesto:** de 1 a 2,5 horas por módulo, y hasta 4 para Ventas y caja. Todavía no hay ninguna construida que lo confirme.
+Recalculado el 2026-12-31, al terminar la etapa 1.
+
+- **Etapa 1, medida:** los cambios con hora de inicio y de subida tomaron entre 38 y 70 minutos cada uno, con pruebas, revisión de seguridad y correcciones. `pantallas-de-contrasena` no tiene medida completa y se cuenta como los demás.
+- **Backend:** de 40 a 70 minutos por cambio. Antes se calculaba de 30 a 75. La etapa 4 ya no cuenta `corregir-planilla-simultanea`, que ya está hecho.
+- **Pantallas, todavía supuesto:** de 1 a 2,5 horas por módulo, y hasta 4 para Ventas y caja. La etapa 1 tuvo pantallas pequeñas y no confirma lo que toma un módulo completo. Se vuelve a calcular al terminar Ventas y caja.
 - **Fuera de la cuenta:** los fallos abiertos en GitHub que no figuran en las etapas, y los que aparezcan al conectar.
 
 ### Cómo se mide
 
-Al cerrar cada cambio se anota una fila. Al terminar la etapa 1 se recalculan las demás con lo medido.
+Al cerrar cada cambio se anota una fila. Al terminar cada etapa se recalculan las demás con lo medido.
 
 | Cambio | Etapa | Estimado | Trabajo real | Espera de aprobación | Fallos encontrados |
 |---|---|---|---|---|---|
@@ -63,6 +65,7 @@ Al cerrar cada cambio se anota una fila. Al terminar la etapa 1 se recalculan la
 | `pantallas-de-contrasena` | 1. Entrar | Sin estimar aparte | Unos 10 min hasta las pruebas en verde, más la revisión de seguridad | Mismo día | 1: con la tienda en preparación, un cliente nuevo leía que no tenía acceso a ninguna empresa; corregido |
 | `pantalla-de-invitacion` | 1. Entrar | Sin estimar aparte | Unos 20 min hasta las pruebas del navegador en verde, más la suite del backend | Mismo día | 1: la hora de los correos salía en UTC; corregido |
 | `marca-en-lista-de-empresas` | 1. Entrar | Sin estimar aparte | Unos 15 min hasta las pruebas del navegador en verde, más la suite del backend | Mismo día | 0 |
+| `entrada-a-gestion-de-empresas` | 1. Entrar | Sin estimar aparte | Unos 20 min hasta las pruebas del navegador en verde | Mismo día | 1: con la base de la tienda caída no se podía abrir Gestión ni salir; ahora se puede salir |
 
 ## Cuándo se da por terminada una pantalla
 

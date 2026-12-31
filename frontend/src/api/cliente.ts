@@ -1,10 +1,12 @@
 import createClient from 'openapi-fetch'
 import { errorDe, sinConexion } from './errores'
 import type { paths } from './esquema'
+import { enGestion } from './gestion'
 import { GestorSesion, MARCA, type Motivo } from './sesion'
 
 function dejarPagina(motivo: Motivo) {
-  if (motivo === 'cambio') return location.replace('/?aviso=cambio')
+  // Gestión de empresas no depende de la empresa elegida: se recarga donde estaba, con la sesión nueva.
+  if (motivo === 'cambio') return location.replace(enGestion(location.pathname) ? location.pathname : '/?aviso=cambio')
   const p = new URLSearchParams({ motivo })
   if (motivo === 'terminada' && !location.pathname.startsWith('/entrar')) p.set('volver', location.pathname)
   location.replace(`/entrar?${p}`)

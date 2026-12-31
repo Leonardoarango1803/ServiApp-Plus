@@ -1,6 +1,6 @@
 # ServiApp Plus: aplicación web
 
-React con TypeScript y Vite. Hoy permite entrar, crear o recuperar la contraseña, aceptar una invitación, elegir empresa, cambiarla, salir y ver el menú según los permisos. Los módulos todavía no tienen pantalla.
+React con TypeScript y Vite. Hoy permite entrar, crear o recuperar la contraseña, aceptar una invitación, elegir empresa, cambiarla, salir y ver el menú según los permisos. El equipo de ServiApp Plus entra a Gestión de empresas (`/gestion`). Los módulos y las secciones de Gestión todavía no tienen pantalla.
 
 ## Desarrollo
 
@@ -42,9 +42,9 @@ src/
 - **Llamar al backend con `datos(api.GET(...))`**, nunca con `fetch`. Así lleva la sesión, la renueva y convierte los fallos en un texto que la persona entiende (`mensajeDe`).
 - **Lo que se pide sin haber entrado va con `datos(publico.POST(...))`**, que nunca lleva la sesión de quien esté dentro.
 - **Los tokens no se guardan.** El de acceso vive en la memoria de la página y el de renovación en una cookie que la página no puede leer. En `localStorage` solo queda quién entró y en qué empresa.
-- **Hay una empresa abierta por navegador.** Si otra pestaña cambia de empresa, de persona o sale, las demás se recargan antes de enviar nada.
+- **Hay una empresa abierta por navegador.** Si otra pestaña cambia de empresa, de persona o sale, las demás se recargan antes de enviar nada. Las de Gestión de empresas se recargan sin salir de donde estaban.
 - **Tras un corte solo se repiten solas las consultas.** Lo que registra algo espera a que la persona lo pida, y debe llevar `Idempotency-Key`.
-- **El menú no es la seguridad.** Ocultar un módulo solo ordena la pantalla; quien decide es el backend.
+- **El menú no es la seguridad.** Ocultar un módulo solo ordena la pantalla; quien decide es el backend. Lo mismo vale para el rol del equipo, que la página lee del token.
 - Probar a 360 px de ancho, con teclado y con los cuatro momentos del día.
 
 ## Publicación

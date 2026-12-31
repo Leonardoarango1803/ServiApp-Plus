@@ -54,6 +54,7 @@ El acceso de soporte solo se muestra con el rol Soporte.
 
 ## Por definir
 
+- **En la aplicación web** ya funcionan la entrada, el menú según el rol y el cambio a una empresa (`openspec/changes/archive/2026-12-31-entrada-a-gestion-de-empresas`). Las secciones, y el contenido de Hoy, van en la etapa 4 del [plan](../../../docs/PLAN-FRONTEND.md).
 - **Accesos en el backend:** el primer acceso ya existe (`openspec/changes/archive/2026-12-30-clave-temporal/`). La recuperación también (`openspec/changes/archive/2026-12-30-recuperar-contrasena`).
 - La pantalla "Olvidé mi contraseña" está en [Inicio de sesión](../03-inicio-de-sesion/DISENO.md).
 - Las rutas de marca dependen del cambio `marca-de-empresa` de OpenSpec.

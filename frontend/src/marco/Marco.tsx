@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, Route, Routes, useLocation, useSearchParams } from 'react-router'
 import { api, datos, gestor } from '../api/cliente'
 import { mensajeDe } from '../api/errores'
@@ -6,11 +6,9 @@ import type { Sesion } from '../api/sesion'
 import { Icono } from '../base/Icono'
 import { Logo } from '../base/Logo'
 import { Mensaje } from '../base/Mensaje'
-import { Paisaje } from '../base/Paisaje'
 import { Inicio } from '../modulos/inicio/Inicio'
-import { Menu } from './Menu'
+import { Bastidor } from './Bastidor'
 import { areasDe, moduloDeRuta, type Area } from './menu'
-import { Perfil } from './Perfil'
 
 interface Casa {
   areas: Area[]
@@ -73,36 +71,15 @@ export function Marco({ sesion }: { sesion: Sesion }) {
 }
 
 function Armado({ casa, sesion }: { casa: Casa; sesion: Sesion }) {
-  const { pathname } = useLocation()
-  const contenido = useRef<HTMLElement>(null)
-  const primera = useRef(true)
-  // Al cambiar de pantalla, el teclado y los lectores de pantalla siguen desde el contenido nuevo.
-  useEffect(() => {
-    if (primera.current) { primera.current = false; return }
-    contenido.current?.focus({ preventScroll: true })
-    scrollTo(0, 0)
-  }, [pathname])
-
   return (
-    <div className="marco">
-      <Paisaje abiertos={6} />
-      <div className="charco" />
-      <Menu areas={casa.areas} />
-      <div className="contenido">
-        <header className="arriba">
-          <div className="marca">{casa.logo && <img src={casa.logo} alt="" />}{casa.nombre}</div>
-          <Perfil sesion={sesion} />
-        </header>
-        <AvisoCambio nombre={casa.nombre} />
-        <main ref={contenido} tabIndex={-1}>
-          <Routes>
-            <Route index element={<Inicio areas={casa.areas} />} />
-            <Route path="*" element={<PantallaModulo codigos={casa.codigos} />} />
-          </Routes>
-        </main>
-        {casa.pie && <footer className="pie tenue"><Logo />Funciona con ServiApp Plus</footer>}
-      </div>
-    </div>
+    <Bastidor areas={casa.areas} inicio={{ nombre: 'Inicio', ruta: '/' }} todo="Todos tus módulos" sesion={sesion}
+      marca={<>{casa.logo && <img src={casa.logo} alt="" />}{casa.nombre}</>} aviso={<AvisoCambio nombre={casa.nombre} />}
+      pie={casa.pie && <footer className="pie tenue"><Logo />Funciona con ServiApp Plus</footer>}>
+      <Routes>
+        <Route index element={<Inicio areas={casa.areas} />} />
+        <Route path="*" element={<PantallaModulo codigos={casa.codigos} />} />
+      </Routes>
+    </Bastidor>
   )
 }
 

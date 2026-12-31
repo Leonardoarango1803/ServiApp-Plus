@@ -1,4 +1,5 @@
 import { ErrorApi, errorDe, sinConexion } from './errores'
+import { rolDe, type RolEquipo } from './gestion'
 
 /**
  * Sesión de la persona. El token de acceso vive solo en la memoria de esta página y el de renovación en una cookie
@@ -16,6 +17,8 @@ export interface Empresa {
 export interface Sesion {
   personaId: string
   correo: string
+  /** Rol en el equipo de ServiApp Plus, si es parte de él. */
+  equipo: RolEquipo | null
   empresaId: string | null
   permisos: string[]
   empresas: Empresa[]
@@ -57,7 +60,7 @@ const esperar = (ms: number) => new Promise((r) => setTimeout(r, ms))
 /** La página se está yendo: quien espera la respuesta no debe seguir. */
 const nunca = <T>() => new Promise<T>(() => {})
 
-function leerToken(token: string): { sub?: string; correo?: string } {
+function leerToken(token: string): { sub?: string; correo?: string; plataforma?: unknown; rolOperador?: unknown } {
   const parte = (token.split('.')[1] ?? '').replace(/-/g, '+').replace(/_/g, '/')
   const bytes = Uint8Array.from(atob(parte), (c) => c.charCodeAt(0))
   return JSON.parse(new TextDecoder().decode(bytes))
@@ -287,6 +290,7 @@ export class GestorSesion {
     const nueva: Sesion = {
       personaId: datos.sub ?? '',
       correo: datos.correo ?? '',
+      equipo: rolDe(datos),
       empresaId: r.empresaId ?? null,
       permisos: r.permisos ?? [],
       empresas: (r.empresas ?? []).map((x) => ({
