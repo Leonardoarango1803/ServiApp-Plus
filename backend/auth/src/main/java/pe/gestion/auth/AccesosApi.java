@@ -2,7 +2,6 @@ package pe.gestion.auth;
 
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
-import java.time.format.DateTimeFormatter;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
@@ -30,6 +29,7 @@ import pe.gestion.compartido.api.CorreoPlataforma;
 import pe.gestion.compartido.error.ErrorNegocio;
 import pe.gestion.compartido.persistencia.TransaccionControl;
 import pe.gestion.compartido.seguridad.UsuarioActual;
+import pe.gestion.compartido.tiempo.Fechas;
 
 /**
  * Primer acceso de las cuentas que crea el equipo de la plataforma: un enlace por correo o una clave temporal en
@@ -41,7 +41,6 @@ import pe.gestion.compartido.seguridad.UsuarioActual;
 public class AccesosApi {
 
     private static final Logger log = LoggerFactory.getLogger(AccesosApi.class);
-    static final DateTimeFormatter FECHA = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm 'UTC'");
 
     public static final String PENDIENTE = "PENDIENTE";
     public static final String VENCIDO = "VENCIDO";
@@ -220,7 +219,7 @@ public class AccesosApi {
 
     private void enviar(CorreoPlataforma c, Emitido acceso) {
         String enlace = enlace(acceso.secreto());
-        String vence = FECHA.format(acceso.vence());
+        String vence = Fechas.escrita(acceso.vence());
         String texto = "Hola " + acceso.nombre() + ",\n\n"
                 + "Ya tienes una cuenta con este correo. Para crear tu contraseña, abre este enlace antes del " + vence
                 + ":\n\n" + enlace + "\n\n"

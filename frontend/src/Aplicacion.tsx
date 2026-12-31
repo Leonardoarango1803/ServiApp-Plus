@@ -8,6 +8,7 @@ import { Marco } from './marco/Marco'
 import { ElegirEmpresa } from './modulos/acceso/ElegirEmpresa'
 import { Contrasena } from './modulos/acceso/Contrasena'
 import { Entrar } from './modulos/acceso/Entrar'
+import { Invitacion } from './modulos/acceso/Invitacion'
 import { Escenario } from './modulos/acceso/Portada'
 import { Recuperar } from './modulos/acceso/Recuperar'
 
@@ -43,6 +44,7 @@ export function Aplicacion() {
           <Route path="/empresa" element={<ElegirEmpresa />} />
           <Route path="/recuperar" element={<Recuperar />} />
           <Route path="/contrasena" element={<Contrasena />} />
+          <Route path="/invitacion" element={<Invitacion />} />
         </Route>
         <Route path="*" element={<Privado />} />
       </Routes>

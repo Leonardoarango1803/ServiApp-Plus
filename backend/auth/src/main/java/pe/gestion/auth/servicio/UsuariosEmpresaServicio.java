@@ -1,7 +1,6 @@
 package pe.gestion.auth.servicio;
 
 import java.time.Duration;
-import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
@@ -31,6 +30,7 @@ import pe.gestion.compartido.contexto.ContextoEmpresa;
 import pe.gestion.compartido.error.ErrorNegocio;
 import pe.gestion.compartido.seguridad.Modulos;
 import pe.gestion.compartido.seguridad.UsuarioActual;
+import pe.gestion.compartido.tiempo.Fechas;
 
 /**
  * Gestión de los usuarios de la empresa actual por su administrador. Invitar deja la membresía PENDIENTE y envía al
@@ -40,7 +40,6 @@ import pe.gestion.compartido.seguridad.UsuarioActual;
 public class UsuariosEmpresaServicio {
 
     private static final Logger log = LoggerFactory.getLogger(UsuariosEmpresaServicio.class);
-    private static final DateTimeFormatter FECHA = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm 'UTC'");
 
     public static final String ACTIVO = "ACTIVO";
     public static final String INACTIVO = "INACTIVO";
@@ -180,7 +179,7 @@ public class UsuariosEmpresaServicio {
     private void enviar(CorreoPlataforma c, CuentasApi.InvitacionEmitida inv) {
         String empresa = nombreEmpresa();
         String enlace = urlAceptacion + (urlAceptacion.contains("?") ? "&" : "?") + "token=" + inv.token();
-        String vence = FECHA.format(inv.expira());
+        String vence = Fechas.escrita(inv.expira());
         String asunto = "Invitación para unirte a " + empresa;
         String texto = "Hola " + inv.nombre() + ",\n\n"
                 + "Te invitaron a trabajar con " + empresa + ". Para aceptar, abre este enlace antes del " + vence

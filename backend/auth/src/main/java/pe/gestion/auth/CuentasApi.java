@@ -207,7 +207,8 @@ public class CuentasApi {
                                     OffsetDateTime expira) {}
 
     /** Resultado de aceptar una invitación. */
-    public record InvitacionAceptada(UUID usuarioId, UUID empresaId) {}
+    /** {@code claveCreada}: la clave enviada quedó guardada. Si el correo ya estaba verificado, se ignora. */
+    public record InvitacionAceptada(UUID usuarioId, UUID empresaId, boolean claveCreada) {}
 
     private static ErrorNegocio invitacionNoVigente() {
         return new ErrorNegocio(HttpStatus.GONE, "INVITACION_NO_VIGENTE",
@@ -270,6 +271,29 @@ public class CuentasApi {
         return membresias.countByEmpresaIdAndPendienteTrue(empresaId);
     }
 
+    /** Invitación vigente, para mostrarla a quien tiene su enlace. */
+    public record InvitacionVigente(UUID usuarioId, UUID empresaId, String correo, String nombre,
+                                    OffsetDateTime expira, boolean requiereClave) {}
+
+    /**
+     * Lo que se puede ver de una invitación antes de aceptarla, con las mismas condiciones que
+     * {@link #aceptarInvitacion}. No la gasta. El nombre es el que escribió quien invitó, nunca el de la cuenta.
+     */
+    @TransaccionControl(readOnly = true)
+    public InvitacionVigente verInvitacion(String token) {
+        if (token == null || token.isBlank()) {
+            throw invitacionNoVigente();
+        }
+        Invitacion inv = invitaciones.findByHashToken(EmisorTokens.hash(token.trim()))
+                .filter(i -> i.vigente(OffsetDateTime.now(ZoneOffset.UTC)))
+                .filter(i -> pendiente(i.getUsuarioId(), i.getEmpresaId()))
+                .orElseThrow(CuentasApi::invitacionNoVigente);
+        Usuario u = usuarios.findById(inv.getUsuarioId()).orElseThrow(CuentasApi::invitacionNoVigente);
+        String nombre = inv.getNombre() == null || inv.getNombre().isBlank() ? null : inv.getNombre();
+        return new InvitacionVigente(u.getId(), inv.getEmpresaId(), u.getCorreo(), nombre, inv.getExpiraEn(),
+                !u.isCorreoVerificado());
+    }
+
     /**
      * Acepta una invitación vigente. Si el correo de la cuenta nunca se verificó, exige una clave nueva: la anterior pudo
      * fijarla otra persona, así que se reemplaza, se cierran todas las sesiones y el correo queda verificado.
@@ -285,7 +309,8 @@ public class CuentasApi {
         Membresia m = membresias.findById(new Membresia.Clave(inv.getUsuarioId(), inv.getEmpresaId()))
                 .filter(Membresia::isPendiente).orElseThrow(CuentasApi::invitacionNoVigente);
         Usuario u = sesiones.tomarTurno(inv.getUsuarioId()).orElseThrow(CuentasApi::invitacionNoVigente);
-        if (!u.isCorreoVerificado()) {
+        boolean creaClave = !u.isCorreoVerificado();
+        if (creaClave) {
             if (claveNueva == null || claveNueva.isBlank()) {
                 throw ErrorNegocio.validacion("clave", "Elija una clave nueva para su cuenta");
             }
@@ -296,7 +321,7 @@ public class CuentasApi {
         }
         m.aceptar();
         inv.usar(ahora);
-        return new InvitacionAceptada(u.getId(), inv.getEmpresaId());
+        return new InvitacionAceptada(u.getId(), inv.getEmpresaId(), creaClave);
     }
 
     private Membresia exigirPendiente(UUID usuarioId, UUID empresaId) {

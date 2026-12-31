@@ -32,6 +32,7 @@ import pe.gestion.auth.servicio.SesionesPersona;
 import pe.gestion.compartido.error.ErrorNegocio;
 import pe.gestion.compartido.persistencia.ConfiguracionPersistencia;
 import pe.gestion.compartido.persistencia.TransaccionControl;
+import pe.gestion.compartido.tiempo.Fechas;
 
 /**
  * Recuperación de la contraseña: envía al correo de la cuenta un enlace para crear otra. Pedirlo no cambia nada; la
@@ -228,7 +229,7 @@ public class RecuperacionApi {
 
     private void enviar(Emitido e) {
         String enlace = accesos.enlace(e.token());
-        String vence = AccesosApi.FECHA.format(e.vence());
+        String vence = Fechas.escrita(e.vence());
         String texto = e.saludo() + "\n\n"
                 + "Para crear una contraseña nueva, abre este enlace antes del " + vence + ":\n\n" + enlace + "\n\n"
                 + "Sirve una sola vez. Si no lo pediste, ignóralo: tu contraseña sigue siendo la misma.\n";

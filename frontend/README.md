@@ -1,6 +1,6 @@
 # ServiApp Plus: aplicación web
 
-React con TypeScript y Vite. Hoy permite entrar, crear o recuperar la contraseña, elegir empresa, cambiarla, salir y ver el menú según los permisos. Los módulos todavía no tienen pantalla.
+React con TypeScript y Vite. Hoy permite entrar, crear o recuperar la contraseña, aceptar una invitación, elegir empresa, cambiarla, salir y ver el menú según los permisos. Los módulos todavía no tienen pantalla.
 
 ## Desarrollo
 
@@ -53,5 +53,5 @@ src/
 
 - Enviar con las páginas una `Content-Security-Policy` que solo admita lo propio, por ejemplo `default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'`. Es la defensa principal del token de acceso, que vive en la memoria de la página.
 - Indicar al backend sus proxies en `PROXIES_CONFIABLES`. Sin eso todas las personas comparten el límite de 30 solicitudes de sesión por minuto, que también cuenta las renovaciones.
-- Configurar en el backend `CONTRASENA_URL_ENLACE=https://<dominio>/contrasena#`, después de publicar la web. Con el `#` al final, el token del enlace no pasa por los registros del servidor web. La página lo quita de la dirección al abrirse.
+- Configurar en el backend `CONTRASENA_URL_ENLACE=https://<dominio>/contrasena#` e `INVITACIONES_URL_ACEPTACION=https://<dominio>/invitacion#`, después de publicar la web. Con el `#` al final, el token del enlace no pasa por los registros del servidor web. La página lo quita de la dirección al abrirse.
 - Publicar las tiendas de los clientes en otro dominio, no en un subdominio de la aplicación.

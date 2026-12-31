@@ -22,8 +22,8 @@ export const gestor = new GestorSesion({
 
 addEventListener('storage', (e) => {
   if (e.key !== MARCA && e.key !== null) return
-  // Quien está creando su contraseña no pierde su enlace por lo que haga otra pestaña.
-  if (location.pathname.startsWith('/contrasena')) gestor.soltar()
+  // Quien abrió un enlace del correo no lo pierde por lo que haga otra pestaña.
+  if (/^\/(contrasena|invitacion)\b/.test(location.pathname)) gestor.soltar()
   else gestor.alCambiarMarca()
 })
 // Al retroceder, el navegador puede mostrar la página tal como estaba: se comprueba que siga valiendo.

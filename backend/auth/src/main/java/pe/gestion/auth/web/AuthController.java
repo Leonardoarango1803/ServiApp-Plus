@@ -47,6 +47,7 @@ class AuthController {
     record SesionVista(String tokenAcceso, long expiraEnSegundos, UUID empresaId, Set<String> permisos,
                        List<EmpresaResumen> empresas) {}
     record Aceptacion(String token, String clave) {}
+    record EnlaceInvitacion(String token) {}
 
     /** La pone el navegador, y una página no la puede cambiar. */
     private static final String ORIGEN = "Sec-Fetch-Site";
@@ -76,6 +77,14 @@ class AuthController {
         return ResponseEntity.ok().header(HttpHeaders.SET_COOKIE, cookie.con(s.tokenRenovacion()))
                 .body(new SesionVista(s.tokenAcceso(), s.expiraEnSegundos(), s.empresaId(), s.permisos(),
                         s.empresas()));
+    }
+
+    /** Es POST para que el token no quede en la dirección ni en los registros. */
+    @PostMapping("/invitaciones/consulta")
+    @Operation(summary = "Muestra una invitación con el token del enlace enviado al correo: empresa, roles y si hace "
+            + "falta crear una clave; no la gasta")
+    public InvitacionesServicio.InvitacionVista verInvitacion(@RequestBody EnlaceInvitacion solicitud) {
+        return invitaciones.ver(solicitud.token());
     }
 
     @PostMapping("/invitaciones/aceptacion")

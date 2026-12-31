@@ -1,15 +1,11 @@
 import { expect, test, type Page } from '@playwright/test'
-import { CLAVE, datos, enlacesDe } from './datos'
-import { enInicio, entrar, escribir, salir, sinDesborde } from './pasos'
+import { CLAVE, datos } from './datos'
+import { enInicio, enlaceRecibido, entrar, escribir, salir, sinDesborde } from './pasos'
 import { crearEmpresa, tokenOperador } from './preparar'
 
 const NUEVA = 'OtraDePrueba456'
 
-/** Espera el enlace número `n` que recibe ese correo. */
-async function enlace(correo: string, n = 1): Promise<string> {
-  await expect.poll(() => enlacesDe(correo).length, { timeout: 15_000 }).toBeGreaterThanOrEqual(n)
-  return enlacesDe(correo)[n - 1]!
-}
+const enlace = (correo: string) => enlaceRecibido(correo, 'contrasena')
 
 async function pedir(page: Page, correo: string) {
   await page.goto('/entrar')

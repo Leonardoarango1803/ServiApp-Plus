@@ -51,7 +51,7 @@ export async function tokenDe(correo: string, empresaId: string): Promise<string
   return (await r.json()).tokenAcceso
 }
 
-async function llamar(metodo: string, ruta: string, token: string | null, cuerpo?: object) {
+export async function llamar(metodo: string, ruta: string, token: string | null, cuerpo?: object) {
   const r = await fetch(`${API}/api/v1${ruta}`, {
     method: metodo,
     headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
@@ -137,11 +137,15 @@ export default async function preparar() {
     }
     const olvida: Record<string, string> = {}
     const presta: Record<string, string> = {}
+    const otraEmpresa: Record<string, string> = {}
+    const tAlma = await tokenDe(dos, alma)
+    const deAlma = (await llamar('GET', '/roles', tAlma))[0].id as string
     for (const p of ['escritorio', 'celular']) {
       await invitar(tUno, olvida[p] = `olvida-${p}-${marca}@tienda.test`, cajero, true)
+      await invitar(tAlma, otraEmpresa[p] = `alma-${p}-${marca}@tienda.test`, deAlma, true)
       await invitar(tUno, presta[p] = `presta-${p}-${marca}@tienda.test`, cajero, true)
     }
-    const datos: Datos = { una, dos, cajero: deCaja, sinEmpresa: sin, retirado, olvida, presta, empresa: uno }
+    const datos: Datos = { una, dos, cajero: deCaja, sinEmpresa: sin, retirado, olvida, presta, otraEmpresa, empresa: uno, alma, rolCajero: cajero }
     writeFileSync(join(import.meta.dirname, ARCHIVO), JSON.stringify(datos))
     // El buzón sigue abierto: las pruebas reciben enlaces.
     return correo.cerrar

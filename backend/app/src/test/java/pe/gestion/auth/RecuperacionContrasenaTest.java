@@ -330,6 +330,13 @@ class RecuperacionContrasenaTest extends PruebaIntegracion {
         pendiente(correo, "CORREO");
         String primerAcceso = correoPlataforma.ultimoToken(correo);
         String recuperar = enlace(correo);
+        synchronized (correoPlataforma.enviados) {
+            // Los dos correos dicen el vencimiento en la hora de Lima.
+            assertThat(correoPlataforma.enviados.stream().filter(m -> m.para().equalsIgnoreCase(correo)).toList())
+                    .hasSize(2).allSatisfy(m -> assertThat(m.texto())
+                            .containsPattern("antes del \\S+ \\d+ de \\S+ a las? \\d+:\\d\\d [ap]\\. m\\.")
+                            .doesNotContain("UTC"));
+        }
         assertThat(usar(primerAcceso, "corta").estado()).as("sigue vigente").isEqualTo(400);
         assertThat(usarYAvisar(recuperar, NUEVA).estado()).isEqualTo(204);
         noVigente(usar(primerAcceso, "OtraClave555"));

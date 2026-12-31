@@ -56,5 +56,4 @@ En una invitación, del cielo cuelga el fotocheck que la persona tiene en blanco
 - **Contraseñas:** ya funcionan en la aplicación web (`openspec/changes/archive/2026-12-31-pantallas-de-contrasena`).
 - **Logo en la lista de empresas:** al iniciar sesión, el backend solo devuelve la razón social y el estado. Falta agregar el nombre comercial y el logo.
 - **Operador que también tiene una empresa:** ya está decidido que elige al entrar. El backend ya entrega lo necesario: el inicio de sesión devuelve sus empresas y su token dice si es del equipo.
-- **Ver la invitación antes de aceptarla:** el servidor solo tiene la ruta para aceptar. Falta una que, con el enlace, diga la empresa, el nombre, el correo, el rol, la sede y si hace falta contraseña. Sin ella la página no puede mostrar nada de esto.
-- **Fecha del correo de invitación:** hoy sale en hora UTC, cinco horas adelantada para Lima. El diseño usa la hora local con el día escrito.
+- **Invitación:** ya funciona en la aplicación web (`openspec/changes/archive/2026-12-31-pantalla-de-invitacion`), sin la lista "podrás…", la sede, el logo ni el aviso "Acabas de unirte". Cuando la persona tiene varios roles se nombran todos.

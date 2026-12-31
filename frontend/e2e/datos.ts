@@ -15,7 +15,11 @@ export interface Datos {
   /** Por proyecto: cada uno olvida su propia contraseña. */
   olvida: Record<string, string>
   presta: Record<string, string>
+  /** Administran otra empresa, sin acceso a la principal. */
+  otraEmpresa: Record<string, string>
   empresa: string
+  alma: string
+  rolCajero: string
 }
 
 const CARTAS = join(import.meta.dirname, '.cartas.jsonl')
@@ -31,8 +35,9 @@ export function plana(carta: string): string {
     : cuerpo.join('\n').replace(/=\r\n/g, '').replace(/=3D/g, '=')}`
 }
 
-/** Direcciones de los enlaces para crear la contraseña que recibió ese correo, en orden. */
-export const enlacesDe = (correo: string) => cartas().filter((c) => c.includes(correo))
-  .flatMap((c) => /http:\/\/localhost(\/contrasena\S*token=[\w-]+)/.exec(c)?.[1] ?? [])
+/** Direcciones de los enlaces a esa página que recibió ese correo, en orden. */
+export const enlacesDe = (correo: string, pagina: 'contrasena' | 'invitacion') => cartas().filter((c) => c.includes(correo))
+  .flatMap((c) => /http:\/\/localhost(\/\S*token=[\w-]+)/.exec(c)?.[1] ?? [])
+  .filter((e) => e.startsWith(`/${pagina}`))
 
 export const datos = (): Datos => JSON.parse(readFileSync(join(import.meta.dirname, ARCHIVO), 'utf8'))

@@ -150,6 +150,53 @@ a.enlace { display: inline-flex; align-items: center }
 .linea:disabled:hover { background: none }
 .nota { border-radius: 18px; background: var(--suave); padding: 13px 17px; margin-top: 20px }
 
+/* Fotocheck de una invitación: cuelga sobre el paisaje */
+.fotocheck {
+  --cinta: var(--tenue); --caida: min(15vh, 130px);
+  position: absolute; top: 0; left: calc(var(--ancho, 46vw) + (100% - var(--ancho, 46vw)) / 2); translate: -50% 0;
+  width: 264px; padding-top: var(--caida); transform-origin: 50% 0; perspective: 1000px; line-height: 1.3;
+  text-align: center; animation: cuelga 1.3s ease-out;
+}
+.fotocheck::before, .fotocheck::after {
+  content: ''; position: absolute; top: -20px; width: 12px; height: calc(var(--caida) + 32px); z-index: 1;
+  background: var(--cinta); transform-origin: 50% 100%; transition: background .4s;
+}
+.fotocheck::before { left: calc(50% - 13px); transform: rotate(-8deg) }
+.fotocheck::after { left: calc(50% + 1px); transform: rotate(8deg) }
+.fotocheck > div {
+  position: relative; display: grid; justify-items: center; gap: 5px; padding: 46px 18px 24px; border-radius: 30px;
+  border: 2.5px dashed var(--tenue); background: var(--vidrio); backdrop-filter: blur(14px); overflow-wrap: anywhere;
+}
+.fotocheck > div::before {
+  content: ''; position: absolute; top: 15px; width: 58px; height: 11px; border-radius: 9px; background: var(--tenue);
+  opacity: .6;
+}
+.fotocheck .retrato {
+  display: grid; place-items: center; width: 98px; height: 98px; border-radius: 32px; margin-bottom: 8px;
+  background: var(--suave); color: var(--tenue); font-size: 34px; font-weight: 600;
+}
+.fotocheck b { font-size: 21px; font-weight: 600; letter-spacing: -.015em }
+.fotocheck .rol { padding: 4px 15px; border-radius: 99px; background: var(--suave); font-weight: 600; font-size: 15px }
+.fotocheck .empresa { font-weight: 500; font-size: 15px; margin-top: 12px }
+.fotocheck.impreso { --cinta: #1d4f9a }
+.fotocheck.impreso > div {
+  border: 2.5px solid #fff; background: #fff; color: #16243a; backdrop-filter: none;
+  box-shadow: 0 24px 60px rgba(10, 20, 45, .28); animation: gira .62s ease-out;
+}
+.fotocheck.impreso > div::before { background: #c4cfdb; opacity: 1 }
+.fotocheck.impreso .retrato { background: var(--cinta); color: #fff }
+.fotocheck.impreso .rol { background: #e6edf5 }
+@keyframes cuelga {
+  0% { transform: translateY(-105%) rotate(9deg) }
+  50% { transform: rotate(-6deg) }
+  74% { transform: rotate(3deg) }
+  90% { transform: rotate(-1.2deg) }
+}
+@keyframes gira {
+  0% { transform: rotateY(-90deg) }
+  70% { transform: rotateY(12deg) }
+}
+
 /* Lista de empresas */
 .empresas { display: grid; gap: 9px; margin-top: 24px }
 .empresas button {
@@ -293,6 +340,17 @@ a.enlace { display: inline-flex; align-items: center }
   .firma { position: absolute; top: 20px; left: 0; right: 0; justify-content: center; margin: 0; max-width: none }
   .firma svg { width: 36px; height: 36px }
   .lado h1 { font-size: 33px }
+
+  .fotocheck { --caida: 26px; left: 50%; width: 190px }
+  .fotocheck::before, .fotocheck::after { height: 42px; width: 9px }
+  .fotocheck > div { padding: 25px 10px 12px; gap: 2px; border-radius: 24px }
+  .fotocheck > div::before { top: 9px; width: 42px; height: 8px }
+  .fotocheck .retrato { width: 52px; height: 52px; font-size: 19px; border-radius: 18px; margin-bottom: 2px }
+  .fotocheck b { font-size: 17px; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden }
+  .fotocheck .rol { font-size: 14px; padding: 2px 12px; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+  .fotocheck .empresa, .portada:has(.fotocheck) .firma { display: none }
+  .portada:has(.fotocheck) .sol { opacity: 0 }
+  .portada:has(.fotocheck) .escena > .calle { opacity: .45 }
 }
 
 @media (prefers-reduced-motion: reduce) {

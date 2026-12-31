@@ -4872,6 +4872,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/auth/invitaciones/consulta": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Muestra una invitación con el token del enlace enviado al correo: empresa, roles y si hace falta crear una clave; no la gasta */
+        post: operations["verInvitacion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/invitaciones/aceptacion": {
         parameters: {
             query?: never;
@@ -13402,6 +13419,18 @@ export interface components {
         "pe.gestion.auth.web.AuthController.PedidoRecibido": {
             mensaje?: string;
         };
+        "pe.gestion.auth.web.AuthController.EnlaceInvitacion": {
+            token?: string;
+        };
+        "pe.gestion.auth.servicio.InvitacionesServicio.InvitacionVista": {
+            empresa?: string;
+            nombre?: string;
+            correo?: string;
+            roles?: string[];
+            /** Format: date-time */
+            vence?: string;
+            requiereClave?: boolean;
+        };
         "pe.gestion.auth.web.AuthController.Aceptacion": {
             token?: string;
             clave?: string;
@@ -13411,6 +13440,7 @@ export interface components {
             usuarioId?: string;
             /** Format: uuid */
             empresaId?: string;
+            claveCreada?: boolean;
         };
         "pe.gestion.auth.web.AuthController.Contrasena": {
             token?: string;
@@ -25669,6 +25699,30 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["pe.gestion.auth.web.AuthController.PedidoRecibido"];
+                };
+            };
+        };
+    };
+    verInvitacion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["pe.gestion.auth.web.AuthController.EnlaceInvitacion"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["pe.gestion.auth.servicio.InvitacionesServicio.InvitacionVista"];
                 };
             };
         };

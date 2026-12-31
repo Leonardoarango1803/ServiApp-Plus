@@ -1,11 +1,11 @@
-import { useEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { datos, gestor, publico } from '../../api/cliente'
 import { ErrorApi } from '../../api/errores'
 import { useHaySesion, useSesion } from '../../api/useSesion'
 import { useTitulo } from '../../base/Mensaje'
 import { ClaveNueva } from './ClaveNueva'
-import { olvidarEnlace, tomarEnlace, tokenDelEnlace } from './enlace'
+import { olvidarEnlace, sigueAbierto, useEnlace } from './enlace'
 import { Portada } from './Portada'
 import { VolverAEntrar } from './VolverAEntrar'
 
@@ -15,39 +15,33 @@ export function Contrasena() {
   const sesion = useSesion()
   const haySesion = useHaySesion()
   const navegar = useNavigate()
-  const [token, setToken] = useState(tokenDelEnlace)
   const [caducado, setCaducado] = useState(false)
   /** Un envío anterior quedó sin respuesta segura: la contraseña pudo guardarse. */
   const dudoso = useRef(false)
-
-  // Abrir otro enlace en esta misma pestaña solo cambia lo que va tras `#` y no recarga la página.
-  useEffect(() => {
-    const otro = () => {
-      if (!tomarEnlace()) return
-      setToken(tokenDelEnlace())
-      setCaducado(false)
-      dudoso.current = false
-    }
-    addEventListener('hashchange', otro)
-    return () => removeEventListener('hashchange', otro)
-  }, [])
+  const enlace = useEnlace('contrasena', () => {
+    setCaducado(false)
+    dudoso.current = false
+  })
 
   async function guardar(clave: string) {
+    if (!enlace) return
     try {
-      await datos(publico.POST('/api/v1/auth/contrasena', { body: { token: token!, clave } }))
+      await datos(publico.POST('/api/v1/auth/contrasena', { body: { token: enlace.token, clave } }))
     } catch (e) {
+      if (!sigueAbierto(enlace)) return
       if (e instanceof ErrorApi && (e.estado === 0 || e.estado >= 500)) dudoso.current = true
       if (!(e instanceof ErrorApi) || e.codigo !== 'ENLACE_NO_VIGENTE') throw e
       olvidarEnlace()
       return setCaducado(true)
     }
+    if (!sigueAbierto(enlace)) return
     olvidarEnlace()
     // La sesión abierta puede ser de otra persona: se cierra para que nadie siga trabajando en ella.
     if (gestor.haySesion()) return gestor.salir('clave')
     await navegar('/entrar?motivo=clave', { replace: true })
   }
 
-  if (caducado || !token) {
+  if (caducado || !enlace) {
     const guardada = caducado && dudoso.current
     return (
       <Portada key="sin" lado={1} abiertos={0}>
@@ -64,7 +58,7 @@ export function Contrasena() {
     )
   }
   return (
-    <Portada key={token} lado={1} abiertos={3}>
+    <Portada key={enlace.token} lado={1} abiertos={3}>
       <h1 tabIndex={-1}>Crea tu contraseña</h1>
       <p>Con ella y tu correo entrarás a ServiApp Plus. Al guardarla se cerrarán las sesiones abiertas de tu cuenta.</p>
       {haySesion && <p className="nota correo" role="status">
