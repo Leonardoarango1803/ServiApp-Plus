@@ -49,11 +49,15 @@ El sistema SHALL ofrecer el kárdex de cada producto por almacén y rango de fec
 - **THEN** se crea un movimiento inverso de -100 que referencia al original y el original permanece intacto
 
 ### Requirement: Costo promedio
-El sistema SHALL recalcular el costo promedio ponderado del producto con cada ingreso que tenga costo.
+El sistema SHALL recalcular el costo promedio ponderado del producto con cada ingreso que tenga costo. Si el producto no tenía costo, el del ingreso MUST valer para todo su stock.
 
 #### Scenario: Promedio tras dos compras
 - **WHEN** un producto con 10 unidades a 10.00 recibe 10 unidades a 20.00
 - **THEN** su costo promedio queda en 15.00
+
+#### Scenario: Primer costo de un producto con stock
+- **WHEN** un producto sin costo con 10 unidades recibe 5 unidades a 20.00
+- **THEN** su costo promedio queda en 20.00
 
 ### Requirement: Ingreso masivo rápido
 El sistema SHALL permitir registrar un ingreso con muchas líneas en una sola operación, desde una lista o un archivo CSV, identificando productos por código interno o código de barras. Las líneas MUST validarse individualmente y el ingreso solo se confirma si todas son válidas.

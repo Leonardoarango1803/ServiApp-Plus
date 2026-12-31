@@ -827,4 +827,52 @@ class TiendaWebTest extends PruebaTiendaWeb {
         assertThat(saturada.cuerpo().path("reintentarEn").asInt()).isPositive();
         assertThat(exigir(get_(PW + "/cantidad-pendientes", e.token()), 200).path("cantidad").asLong()).isEqualTo(10);
     }
+
+    // ---------- Productos sin precio (cambio crear-productos-sin-precio) ----------
+
+    @Test
+    void unProductoPublicadoSinPrecioApareceAlCompletarlo() {
+        String arroz = producto("ARROZ", 3, 5, null, 50);
+        String gorra = exigir(post_("/api/v1/productos", e.token(), Map.of("codigo", "GORRA", "nombre", "Gorra",
+                "unidad", "UND")), 201).path("id").asText();
+        ingreso(gorra, "INVENTARIO_INICIAL", 10, null);
+        tiendaLista(arroz);
+        assertThat(put_(TW + "/productos/" + gorra, e.token(), Map.of()).estado()).isEqualTo(204);
+
+        assertThat(exigir(verPublico("/productos"), 200).path("contenido")).hasSize(1);
+        assertThat(verPublico("/productos/" + gorra).estado()).isEqualTo(404);
+        JsonNode linea = exigir(publico(post(pub("/calculo-carrito")), ipAzar(),
+                Map.of("lineas", List.of(lineaPedido(gorra, 1)), "entrega", recojo())), 200).path("lineas").get(0);
+        assertThat(linea.toString()).contains("NO_DISPONIBLE");
+        assertThat(registrar(pedido("WHATSAPP", List.of(lineaPedido(gorra, 1)), recojo(), 0)).estado())
+                .isBetween(400, 499);
+
+        exigir(put_("/api/v1/productos/" + gorra, e.token(), Map.of("codigo", "GORRA", "nombre", "Gorra",
+                "unidad", "UND", "precio", 25)), 200);
+        assertThat(exigir(verPublico("/productos"), 200).path("contenido")).hasSize(2);
+        assertThat(exigir(verPublico("/productos/" + gorra), 200).path("precioVigente").decimalValue())
+                .isEqualByComparingTo("25");
+    }
+
+    @Test
+    void deUnModeloSeOfrecenSoloLasVariantesConPrecio() {
+        String arroz = producto("ARROZ", 3, 5, null, 50);
+        String polo = exigir(post_("/api/v1/modelos-producto", e.token(), Map.of("codigo", "POLO", "nombre", "Polo",
+                "unidad", "UND", "atributos", List.of("TALLA"))), 201).path("id").asText();
+        JsonNode creadas = exigir(post_("/api/v1/modelos-producto/" + polo + "/variantes/generacion", e.token(),
+                Map.of("valores", Map.of("TALLA", List.of("XS", "S", "M", "L", "XL", "XXL")))), 200).path("creadas");
+        String xxl = null;
+        for (JsonNode v : creadas) if (v.path("codigo").asText().equals("POLO-XXL")) xxl = v.path("id").asText();
+        tiendaLista(arroz);
+        assertThat(put_(TW + "/modelos/" + polo, e.token(), Map.of()).estado()).isEqualTo(204);
+        assertThat(verPublico("/modelos/" + polo).estado()).isEqualTo(404);
+
+        exigir(put_("/api/v1/modelos-producto/" + polo + "/variantes/" + xxl + "/precio-propio", e.token(),
+                Map.of("precio", 45)), 200);
+        JsonNode m = exigir(verPublico("/modelos/" + polo), 200);
+        assertThat(m.path("combinaciones")).hasSize(1);
+        assertThat(m.path("combinaciones").get(0).path("productoId").asText()).isEqualTo(xxl);
+        assertThat(m.path("precioDesde").decimalValue()).isEqualByComparingTo("45");
+        assertThat(m.path("atributos").toString()).contains("XXL").doesNotContain("\"XS\"");
+    }
 }

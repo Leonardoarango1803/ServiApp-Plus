@@ -68,6 +68,7 @@ Al cerrar cada cambio se anota una fila. Al terminar cada etapa se recalculan la
 | `entrada-a-gestion-de-empresas` | 1. Entrar | Sin estimar aparte | Unos 20 min hasta las pruebas del navegador en verde | Mismo día | 1: con la base de la tienda caída no se podía abrir Gestión ni salir; ahora se puede salir |
 | `permisos-ventas-y-aviso-deuda` | 2. Vender | Sin estimar aparte | Unos 25 min hasta la suite del backend en verde, más la revisión de seguridad | Aprobada el 25; programada el 31 | 1: el aviso de deuda permitía averiguar un sueldo; corregido en `avisar-deuda-solo-al-registrar` |
 | `proteger-arqueo-y-fondo` | 2. Vender | Sin estimar aparte | Sin medida completa | Aprobada el 25; programada el 31 | 2 de la revisión: un error permitía averiguar el efectivo esperado y el conteo de la encargada se lo mostraba al cajero; corregidos |
+| `crear-productos-sin-precio` | 2. Vender | Sin estimar aparte | Sin medida completa | Aprobada el 25; programada el 31 | 1 de la revisión: revertir un ingreso sin costo inflaba el costo promedio; corregido |
 
 ## Cuándo se da por terminada una pantalla
 

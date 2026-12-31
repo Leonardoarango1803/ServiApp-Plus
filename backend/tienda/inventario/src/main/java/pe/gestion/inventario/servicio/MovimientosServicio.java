@@ -608,11 +608,20 @@ public class MovimientosServicio implements InventarioApi {
         boolean ingreso = Movimiento.INGRESO.equals(original.getTipo());
         for (Kardex k : lineas) {
             motor.aplicar(inverso, productos.get(k.getProductoId()), almacenesMov.get(k.getAlmacenId()),
-                    k.getUbicacionId(), k.getCantidad().negate(), ingreso ? k.getCostoUnitario() : null, null, null);
+                    k.getUbicacionId(), k.getCantidad().negate(), ingreso ? k.getCostoUnitario() : null, null, null,
+                    !entroSinCosto(k));
         }
         original.marcarRevertido();
         movimientos.save(original);
         return vista(inverso);
+    }
+
+    /**
+     * El producto todavía no tenía costo después de ese movimiento: su 0 significa que faltaba. Restarlo del promedio
+     * como si fuera un costo real lo inflaría.
+     */
+    private static boolean entroSinCosto(Kardex k) {
+        return k.getCostoUnitario().signum() == 0 && k.getCostoPromedio().signum() == 0;
     }
 
     // ---------- InventarioApi ----------

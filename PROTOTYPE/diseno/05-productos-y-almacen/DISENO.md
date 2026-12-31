@@ -76,8 +76,6 @@ En celular, el menú de abajo cambia a estas pantallas.
 Falta en el backend:
 
 - **Costo visible:** quien puede ver el inventario recibe también el costo y la ganancia. La pantalla los oculta al almacenero, pero el sistema debería no enviarlos. También afecta al cajero, que necesita ese permiso para buscar productos.
-
-- **Producto sin precio:** falta poder crearlo sin costo ni precio, impedir que se venda y listar los que esperan precio.
 - **Precio por opción:** el cambio de varios precios acepta una lista de variantes, pero solo con un porcentaje o al sugerido. Para poner un precio fijo a "las de manga larga" hay que enviarlas una por una.
 - **Pérdidas por fechas:** el sistema solo entrega las de traslados. Falta sumar las bajas y los faltantes de conteo, con su costo. La consulta de traslados devuelve el costo a quien solo puede ver el inventario.
 - **Productos por archivo:** solo existe la carga de ingresos. Crear productos desde un archivo no está en la especificación.

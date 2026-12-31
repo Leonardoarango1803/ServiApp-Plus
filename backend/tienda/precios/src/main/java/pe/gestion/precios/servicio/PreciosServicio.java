@@ -39,7 +39,7 @@ public class PreciosServicio {
                                  BigDecimal costoBase, String baseCosto, BigDecimal margenReal,
                                  BigDecimal margenObjetivo, String origenMargen, UUID origenMargenId,
                                  BigDecimal precioSugerido, BigDecimal diferencia, String motivoSinSugerido,
-                                 List<ProgramadoVista> programados) {}
+                                 List<ProgramadoVista> programados, boolean sinPrecio) {}
 
     public record MargenBajo(UUID productoId, String codigo, String nombre, UUID categoriaId, BigDecimal costoBase,
                              BigDecimal precio, BigDecimal margenReal, BigDecimal margenObjetivo,
@@ -77,11 +77,11 @@ public class PreciosServicio {
                 .filter(x -> x.getSedeId() == null)
                 .map(x -> new ProgramadoVista(x.getId(), x.getPrecio(), x.getDesde(), x.getMotivo(), x.getLoteId()))
                 .toList();
-        return new ProductoPrecio(p.id(), p.codigo(), p.nombre(), p.categoriaId(), p.activo(), p.precio(),
+        return new ProductoPrecio(p.id(), p.codigo(), p.nombre(), p.categoriaId(), p.activo(), p.precioPuesto(),
                 c.costoPromedio(), c.ultimoCosto(), c.costoBase(), t.baseCosto(), c.margenReal(), c.margenObjetivo(),
                 c.origenMargen(), c.origenMargenId(), c.precioSugerido(),
-                c.precioSugerido() == null ? null : c.precioSugerido().subtract(p.precio()), c.motivoSinSugerido(),
-                pendientes);
+                c.precioSugerido() == null || p.sinPrecio() ? null : c.precioSugerido().subtract(p.precio()),
+                c.motivoSinSugerido(), pendientes, p.sinPrecio());
     }
 
     @Transactional(readOnly = true)
@@ -112,7 +112,7 @@ public class PreciosServicio {
         String motivo = motivo(d.motivo());
         if (d.desde() == null || d.desde().equals(hoy)) {
             if (catalogo.cambiarPrecio(productoId, precio, CatalogoApi.ORIGEN_CAMBIO, motivo)) {
-                auditoria.accion(precioCambiado(productoId, null, p.precio(), precio, CatalogoApi.ORIGEN_CAMBIO,
+                auditoria.accion(precioCambiado(productoId, null, p.precioPuesto(), precio, CatalogoApi.ORIGEN_CAMBIO,
                         motivo));
             }
         } else {
@@ -195,7 +195,8 @@ public class PreciosServicio {
                 .filter(p -> filtro == null || (p.categoriaId() != null && filtro.contains(p.categoriaId())))
                 .map(p -> {
                     Tarifario.Calculo c = t.calcular(p);
-                    BigDecimal precio = deSede.getOrDefault(p.id(), p.precio());
+                    // Sin precio en ninguna parte no hay margen: ese producto está en la lista de los que esperan precio.
+                    BigDecimal precio = deSede.getOrDefault(p.id(), p.precioPuesto());
                     BigDecimal margen = deSede.containsKey(p.id()) && c.costoBase() != null
                             ? CalculoPrecio.margen(precio, c.costoBase()) : c.margenReal();
                     if (margen == null || margen.compareTo(c.margenObjetivo()) >= 0) return null;

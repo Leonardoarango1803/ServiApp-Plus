@@ -275,4 +275,56 @@ class InventarioTest extends PruebaIntegracion {
         JsonNode kardex = get_("/api/v1/inventario/productos/" + p + "/kardex", e.token()).cuerpo();
         assertThat(kardex.get(kardex.size() - 1).path("saldo").decimalValue()).isEqualByComparingTo("0");
     }
+
+    /** Cambio crear-productos-sin-precio: el primer costo conocido vale para todo el stock. */
+    @Test
+    void elPrimerCostoValeParaTodoElStock() {
+        String p = producto("P-SIN-COSTO", 0, 30, 0);
+        ingreso(tienda, null, linea(p, 10, null));
+        assertThat(costo(p)).isEqualByComparingTo("0");
+        Respuesta conCosto = ingreso(tienda, null, linea(p, 5, 20));
+        assertThat(costo(p)).isEqualByComparingTo("20");
+
+        assertThat(post_("/api/v1/inventario/movimientos/" + conCosto.id() + "/reversion", e.token(), Map.of())
+                .estado()).isEqualTo(201);
+        assertThat(costo(p)).isEqualByComparingTo("20");
+        // Con costo conocido se sigue promediando
+        ingreso(tienda, null, linea(p, 10, 10));
+        assertThat(costo(p)).isEqualByComparingTo("15");
+    }
+
+    @Test
+    void revertirUnIngresoSinCostoNoInflaElPromedio() {
+        String p = producto("P-A", 0, 30, 0);
+        Respuesta sinCosto = ingreso(tienda, null, linea(p, 10, null));
+        ingreso(tienda, null, linea(p, 5, 20));
+        revertir(sinCosto);
+        assertThat(costo(p)).isEqualByComparingTo("20");
+
+        // Las dos líneas en un mismo ingreso
+        String q = producto("P-B", 0, 30, 0);
+        Respuesta juntas = post_("/api/v1/inventario/ingresos", e.token(), Map.of("almacenId", tienda, "motivo",
+                "COMPRA", "lineas", List.of(linea(q, 10, null), linea(q, 5, 20))));
+        assertThat(costo(q)).isEqualByComparingTo("20");
+        revertir(juntas);
+        assertThat(costo(q)).isEqualByComparingTo("20");
+        assertThat(stock(q).path("total").decimalValue()).isEqualByComparingTo("0");
+
+        // Lo que entró gratis con el costo ya conocido sí bajó el promedio, y revertirlo lo devuelve
+        String r = producto("P-C", 0, 30, 0);
+        ingreso(tienda, null, linea(r, 10, 20));
+        Respuesta gratis = ingreso(tienda, null, linea(r, 10, 0));
+        assertThat(costo(r)).isEqualByComparingTo("10");
+        revertir(gratis);
+        assertThat(costo(r)).isEqualByComparingTo("20");
+    }
+
+    private void revertir(Respuesta ingreso) {
+        assertThat(post_("/api/v1/inventario/movimientos/" + ingreso.id() + "/reversion", e.token(), Map.of())
+                .estado()).isEqualTo(201);
+    }
+
+    private java.math.BigDecimal costo(String producto) {
+        return get_("/api/v1/productos/" + producto, e.token()).cuerpo().path("costo").decimalValue();
+    }
 }

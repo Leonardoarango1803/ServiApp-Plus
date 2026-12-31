@@ -94,6 +94,7 @@ public class VentasServicio {
 
     /** Bajar el precio de una línea a mano, con un descuento o con un precio menor al vigente. */
     private static final String PERMISO_DESCONTAR = "VENTAS:DESCONTAR";
+    public static final String PRODUCTO_SIN_PRECIO = "PRODUCTO_SIN_PRECIO";
 
     /** Resultado del cupón en el cálculo previo: si no es válido, el motivo y el descuento 0. */
     public record CuponCalculo(String codigo, boolean aplicado, String motivo, BigDecimal falta, BigDecimal descuento) {}
@@ -434,7 +435,12 @@ public class VentasServicio {
             if (l.cantidad() == null || l.cantidad().signum() <= 0) {
                 throw ErrorNegocio.validacion(campo + ".cantidad", "La cantidad debe ser mayor que cero");
             }
-            BigDecimal precioSede = deSede.getOrDefault(p.id(), p.precio());
+            BigDecimal precioSede = deSede.getOrDefault(p.id(), p.precioPuesto());
+            if (precioSede == null) {
+                // Tampoco con un precio escrito en la línea ni con permiso para descontar.
+                throw ErrorNegocio.regla(PRODUCTO_SIN_PRECIO, "El producto " + p.codigo() + " todavía no tiene precio")
+                        .con("productoId", p.id());
+            }
             BigDecimal precio = l.precioUnitario() == null ? precioSede : l.precioUnitario();
             if (precio.signum() < 0) {
                 throw ErrorNegocio.validacion(campo + ".precioUnitario", "El precio no puede ser negativo");

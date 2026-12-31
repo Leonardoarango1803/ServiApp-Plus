@@ -18,10 +18,13 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.OrderBy;
 import jakarta.persistence.Table;
 
+import org.hibernate.annotations.DynamicUpdate;
+
 import pe.gestion.compartido.persistencia.EntidadAuditada;
 
 /** Modelo de producto que agrupa variantes por atributos (por ejemplo "Polo básico" en tallas y colores). */
 @Entity
+@DynamicUpdate
 @Table(name = "modelo")
 public class Modelo extends EntidadAuditada {
 
@@ -55,6 +58,8 @@ public class Modelo extends EntidadAuditada {
     private String afectacionIgv = "GRAVADO";
     private BigDecimal costo = BigDecimal.ZERO;
     private BigDecimal precio = BigDecimal.ZERO;
+    /** Espera precio: el guardado es 0 y sus variantes se generan sin precio. */
+    private boolean sinPrecio;
     private boolean activo = true;
 
     @ElementCollection(fetch = FetchType.EAGER)
@@ -83,7 +88,17 @@ public class Modelo extends EntidadAuditada {
     public BigDecimal getCosto() { return costo; }
     public void setCosto(BigDecimal costo) { this.costo = costo; }
     public BigDecimal getPrecio() { return precio; }
-    public void setPrecio(BigDecimal precio) { this.precio = precio; }
+    /** Fija el precio: el modelo deja de estar sin precio. */
+    public void setPrecio(BigDecimal precio) {
+        this.precio = precio;
+        this.sinPrecio = false;
+    }
+    public boolean isSinPrecio() { return sinPrecio; }
+    /** Marca un modelo nuevo como sin precio; uno con precio no vuelve a este estado. */
+    public void crearSinPrecio() {
+        this.precio = BigDecimal.ZERO;
+        this.sinPrecio = true;
+    }
     public boolean isActivo() { return activo; }
     public void setActivo(boolean activo) { this.activo = activo; }
     public List<AtributoModelo> getAtributos() { return atributos; }

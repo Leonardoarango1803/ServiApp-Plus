@@ -171,7 +171,7 @@ class ModelosController {
     }
 
     @PutMapping("/modelos-producto/{modeloId}/variantes/{varianteId}/precio-propio")
-    @PreAuthorize("hasAuthority('INVENTARIO:EDITAR')")
+    @PreAuthorize("hasAuthority('INVENTARIO:EDITAR') and hasAuthority('INVENTARIO:PRECIOS')")
     @Operation(summary = "Da a la variante un precio propio, que el precio del modelo ya no cambia")
     public ProductoVista fijarPrecioPropio(@PathVariable UUID modeloId, @PathVariable UUID varianteId,
                                           @Valid @RequestBody PrecioPropioSolicitud s) {
@@ -179,7 +179,7 @@ class ModelosController {
     }
 
     @DeleteMapping("/modelos-producto/{modeloId}/variantes/{varianteId}/precio-propio")
-    @PreAuthorize("hasAuthority('INVENTARIO:EDITAR')")
+    @PreAuthorize("hasAuthority('INVENTARIO:EDITAR') and hasAuthority('INVENTARIO:PRECIOS')")
     @Operation(summary = "Quita el precio propio: la variante vuelve al precio del modelo")
     public ProductoVista quitarPrecioPropio(@PathVariable UUID modeloId, @PathVariable UUID varianteId) {
         return modelos.precioVariante(modeloId, varianteId, null);

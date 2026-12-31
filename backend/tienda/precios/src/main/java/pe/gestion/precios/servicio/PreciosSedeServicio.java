@@ -107,7 +107,7 @@ public class PreciosSedeServicio implements PreciosConsulta {
         conDatos.addAll(pendientes.keySet());
         return conDatos.stream().map(s -> {
             PrecioSede x = propios.get(s);
-            return new PrecioSedeVista(s, sedes.codigo(s), sedes.nombre(s), p.precio(),
+            return new PrecioSedeVista(s, sedes.codigo(s), sedes.nombre(s), p.precioPuesto(),
                     x == null ? null : x.getPrecio(), x == null ? null : x.getModificadoPor(),
                     x == null ? null : x.getModificadoEn(), pendientes.getOrDefault(s, List.of()));
         }).sorted(Comparator.comparing(v -> v.sedeCodigo() == null ? "" : v.sedeCodigo())).toList();
@@ -130,7 +130,7 @@ public class PreciosSedeServicio implements PreciosConsulta {
         if (d.desde() == null || d.desde().equals(hoy)) {
             Aplicado a = aplicar(productoId, sedeId, precio, CatalogoApi.ORIGEN_CAMBIO, motivo);
             if (a.cambio()) {
-                auditoria.accion(PreciosServicio.precioCambiado(productoId, sedeId, a.vigenteAntes(p.precio()), precio,
+                auditoria.accion(PreciosServicio.precioCambiado(productoId, sedeId, a.vigenteAntes(p.precioPuesto()), precio,
                         CatalogoApi.ORIGEN_CAMBIO, motivo).detalle("precioPropioAnterior", a.anterior()));
             }
         } else {
@@ -151,7 +151,7 @@ public class PreciosSedeServicio implements PreciosConsulta {
         catalogo.registrarCambioPrecioSede(productoId, sedeId, x.getPrecio(), null, CatalogoApi.ORIGEN_CAMBIO, m);
         // Desde ahora rige el precio base en la sede.
         auditoria.accion(Accion.de(Modulos.PRECIOS, "PRECIOS.PRECIO_SEDE_QUITADO", "PRODUCTO", productoId).sede(sedeId)
-                .cambios(Cambios.nuevos().de("precio", x.getPrecio(), p.precio())).detalle("motivo", m));
+                .cambios(Cambios.nuevos().de("precio", x.getPrecio(), p.precioPuesto())).detalle("motivo", m));
         return listar(productoId);
     }
 
@@ -164,7 +164,7 @@ public class PreciosSedeServicio implements PreciosConsulta {
 
     /** Precio vigente del producto en la sede: el propio o, si no hay, el base. */
     BigDecimal vigente(ProductoInfo p, UUID sedeId) {
-        return preciosSede.findByProductoIdAndSedeId(p.id(), sedeId).map(PrecioSede::getPrecio).orElse(p.precio());
+        return preciosSede.findByProductoIdAndSedeId(p.id(), sedeId).map(PrecioSede::getPrecio).orElse(p.precioPuesto());
     }
 
     /** Fija el precio de la sede sin revisar acceso (lo usan los cambios programados y los lotes). */

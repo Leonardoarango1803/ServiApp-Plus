@@ -3,6 +3,7 @@ package pe.gestion.catalogo.servicio;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.text.Normalizer;
+import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
@@ -41,6 +42,7 @@ import pe.gestion.compartido.api.ListasValores;
 import pe.gestion.compartido.api.Pagina;
 import pe.gestion.compartido.api.VerificadorLimites;
 import pe.gestion.compartido.api.VerificadorUsoLista;
+import pe.gestion.compartido.api.UsuariosEmpresa;
 import pe.gestion.compartido.error.ErrorNegocio;
 import pe.gestion.compartido.seguridad.UsuarioActual;
 
@@ -50,9 +52,12 @@ public class ProductosServicio implements CatalogoApi, VerificadorUsoLista {
 
     public static final String MARGEN_NEGATIVO = "MARGEN_NEGATIVO";
 
+    private static final String PERMISO_PRECIOS = "INVENTARIO:PRECIOS";
+
     /**
      * Datos de alta o edición. {@code afectacionIgv} es GRAVADO, EXONERADO o INAFECTO: nula, GRAVADO al crear y la
-     * actual al editar.
+     * actual al editar. Un costo o un precio nulo conserva el actual al editar; al crear, el costo queda en 0 y el
+     * producto, sin precio.
      */
     public record Datos(String codigo, String nombre, String descripcion, UUID categoriaId, String unidad,
                         BigDecimal costo, BigDecimal precio, BigDecimal stockMinimo, String rubro,
@@ -76,7 +81,11 @@ public class ProductosServicio implements CatalogoApi, VerificadorUsoLista {
                                 BigDecimal margenPorcentaje, BigDecimal stockMinimo, String rubro, boolean activo,
                                 List<String> codigosBarras, List<PresentacionVista> presentaciones,
                                 List<String> advertencias, UUID modeloId, List<ValorVariante> atributos,
-                                boolean precioPropio, String afectacionIgv) {}
+                                boolean precioPropio, String afectacionIgv, boolean sinPrecio, Autor creadoPor,
+                                OffsetDateTime creadoEn) {}
+
+    /** Quién creó el producto; sin nombre si ya no es un usuario activo o si la respuesta no lo busca. */
+    public record Autor(UUID id, String nombre) {}
 
     /** Atributos y valores de la empresa, cargados una vez para armar varias vistas. */
     record Diccionario(Map<UUID, Atributo> atributos, Map<UUID, AtributoValor> valores) {
@@ -92,11 +101,13 @@ public class ProductosServicio implements CatalogoApi, VerificadorUsoLista {
     private final ModeloRepositorio modelos;
     private final AtributoRepositorio atributos;
     private final AtributoValorRepositorio valores;
+    private final UsuariosEmpresa usuarios;
 
     ProductosServicio(ProductoRepositorio productos, CategoriaRepositorio categorias,
                       PresentacionRepositorio presentaciones, ListasValores listas, VerificadorLimites limites,
                       PrecioHistorialRepositorio historial, ModeloRepositorio modelos, AtributoRepositorio atributos,
-                      AtributoValorRepositorio valores) {
+                      AtributoValorRepositorio valores, UsuariosEmpresa usuarios) {
+        this.usuarios = usuarios;
         this.historial = historial;
         this.modelos = modelos;
         this.atributos = atributos;
@@ -145,25 +156,31 @@ public class ProductosServicio implements CatalogoApi, VerificadorUsoLista {
     }
 
     ProductoVista vista(Producto p, boolean conPresentaciones, Diccionario d) {
-        BigDecimal margen = p.getPrecio().subtract(p.getCosto());
-        BigDecimal porcentaje = p.getCosto().signum() > 0
+        return vista(p, conPresentaciones, d, Map.of());
+    }
+
+    private ProductoVista vista(Producto p, boolean conPresentaciones, Diccionario d, Map<UUID, String> nombres) {
+        BigDecimal margen = p.isSinPrecio() ? null : p.getPrecio().subtract(p.getCosto());
+        BigDecimal porcentaje = margen != null && p.getCosto().signum() > 0
                 ? margen.multiply(BigDecimal.valueOf(100)).divide(p.getCosto(), 2, RoundingMode.HALF_UP)
                 : null;
         List<PresentacionVista> pres = conPresentaciones
                 ? presentaciones.findByProductoIdOrderByFactorAsc(p.getId()).stream()
                         .map(x -> new PresentacionVista(x.getId(), x.getNombre(), x.getFactor())).toList()
                 : null;
-        List<String> advertencias = margen.signum() < 0 ? List.of(MARGEN_NEGATIVO) : null;
+        List<String> advertencias = margen != null && margen.signum() < 0 ? List.of(MARGEN_NEGATIVO) : null;
         return new ProductoVista(p.getId(), p.getCodigo(), p.getNombre(), p.getDescripcion(), p.getCategoriaId(),
-                p.getUnidad(), p.getCosto(), p.getPrecio(), margen, porcentaje, p.getStockMinimo(), p.getRubro(),
+                p.getUnidad(), p.getCosto(), p.precioPuesto(), margen, porcentaje, p.getStockMinimo(), p.getRubro(),
                 p.isActivo(), List.copyOf(p.getCodigosBarras()), pres, advertencias, p.getModeloId(),
-                atributosDe(p, d), p.isPrecioPropio(), p.getAfectacionIgv());
+                atributosDe(p, d), p.isPrecioPropio(), p.getAfectacionIgv(), p.isSinPrecio(),
+                p.getCreadoPor() == null ? null : new Autor(p.getCreadoPor(), nombres.get(p.getCreadoPor())),
+                p.getCreadoEn());
     }
 
     static ProductoInfo info(Producto p, Diccionario d) {
         return new ProductoInfo(p.getId(), p.getCodigo(), p.getNombre(), p.getUnidad(), p.getCosto(), p.getPrecio(),
                 p.getStockMinimo(), p.isActivo(), p.getCategoriaId(), p.getModeloId(), atributosDe(p, d),
-                p.getAfectacionIgv());
+                p.getAfectacionIgv(), p.isSinPrecio());
     }
 
     List<ProductoInfo> infos(Collection<Producto> lista) {
@@ -184,26 +201,39 @@ public class ProductosServicio implements CatalogoApi, VerificadorUsoLista {
         return productos.findById(id).orElseThrow(() -> ErrorNegocio.noEncontrado("Producto no encontrado"));
     }
 
+    /**
+     * Poner o cambiar el costo o el precio pide su permiso, aunque el valor enviado sea el que ya tiene: así nadie
+     * averigua un costo probando valores.
+     */
+    static void exigirPrecios(BigDecimal costo, BigDecimal precio) {
+        if ((costo != null || precio != null) && !UsuarioActual.permisos().contains(PERMISO_PRECIOS)) {
+            throw ErrorNegocio.accesoDenegado("ACCESO_DENEGADO", "No tiene permiso para poner costos ni precios");
+        }
+    }
+
     // ---------- CRUD ----------
 
     @Transactional
     public ProductoVista crear(Datos d) {
+        exigirPrecios(d.costo(), d.precio());
         if (productos.existsByCodigo(d.codigo())) {
             throw ErrorNegocio.conflicto("Ya existe un producto con el código " + d.codigo()).con("codigo", d.codigo());
         }
         limites.verificar(VerificadorLimites.PRODUCTOS, () -> productos.count());
         Producto p = new Producto(d.codigo());
+        p.crearSinPrecio();
         aplicar(p, d);
         return vista(productos.saveAndFlush(p), true);
     }
 
     @Transactional
     public ProductoVista actualizar(UUID id, Datos d) {
+        exigirPrecios(d.costo(), d.precio());
         Producto p = entidad(id);
         if (d.codigo() != null && !d.codigo().equals(p.getCodigo())) {
             throw ErrorNegocio.validacion("codigo", "El código interno no se puede modificar");
         }
-        BigDecimal anterior = p.getPrecio();
+        BigDecimal anterior = p.precioPuesto();
         aplicar(p, d);
         if (p.getModeloId() != null) {
             // Una variante toma del modelo su nombre, descripción, categoría y unidad; un precio distinto es propio.
@@ -212,11 +242,11 @@ public class ProductosServicio implements CatalogoApi, VerificadorUsoLista {
             p.setDescripcion(m.getDescripcion());
             p.setCategoriaId(m.getCategoriaId());
             p.setUnidad(m.getUnidad());
-            if (p.getPrecio().compareTo(m.getPrecio()) != 0) {
+            if (d.precio() != null && (m.isSinPrecio() || p.getPrecio().compareTo(m.getPrecio()) != 0)) {
                 p.setPrecioPropio(true);
             }
         }
-        if (anterior.compareTo(p.getPrecio()) != 0) {
+        if (d.precio() != null && (anterior == null || anterior.compareTo(p.getPrecio()) != 0)) {
             historial.save(new PrecioHistorial(p.getId(), anterior, p.getPrecio(), ORIGEN_CATALOGO, null,
                     UsuarioActual.id().orElse(null)));
         }
@@ -242,8 +272,12 @@ public class ProductosServicio implements CatalogoApi, VerificadorUsoLista {
         p.setDescripcion(d.descripcion());
         p.setCategoriaId(d.categoriaId());
         p.setUnidad(d.unidad());
-        p.setCosto(d.costo() == null ? BigDecimal.ZERO : d.costo());
-        p.setPrecio(d.precio() == null ? BigDecimal.ZERO : d.precio());
+        if (d.costo() != null) {
+            p.setCosto(d.costo());
+        }
+        if (d.precio() != null) {
+            p.setPrecio(d.precio());
+        }
         p.setStockMinimo(d.stockMinimo() == null ? BigDecimal.ZERO : d.stockMinimo());
         p.setRubro(d.rubro());
         if (afectacion != null) {
@@ -299,16 +333,17 @@ public class ProductosServicio implements CatalogoApi, VerificadorUsoLista {
     /** Búsqueda paginada por texto (código, nombre o código de barras), categoría con subcategorías y estado. */
     @Transactional(readOnly = true)
     public Pagina<ProductoVista> buscar(String texto, UUID categoriaId, Boolean activo, int pagina, int tamano) {
-        return buscar(texto, categoriaId, activo, null, pagina, tamano);
+        return buscar(texto, categoriaId, activo, null, null, pagina, tamano);
     }
 
     /**
      * Búsqueda paginada: cada palabra del texto debe estar en el código o el nombre (sin tildes ni mayúsculas, que
-     * en una variante incluye el modelo y sus valores), o el texto completo es un código de barras.
+     * en una variante incluye el modelo y sus valores), o el texto completo es un código de barras. La lista de los
+     * que esperan precio trae además el nombre de quien creó cada producto.
      */
     @Transactional(readOnly = true)
-    public Pagina<ProductoVista> buscar(String texto, UUID categoriaId, Boolean activo, UUID modeloId, int pagina,
-                                        int tamano) {
+    public Pagina<ProductoVista> buscar(String texto, UUID categoriaId, Boolean activo, UUID modeloId,
+                                        Boolean sinPrecio, int pagina, int tamano) {
         Specification<Producto> spec = (root, q, cb) -> cb.conjunction();
         if (texto != null && !texto.isBlank()) {
             String t = texto.trim();
@@ -335,10 +370,17 @@ public class ProductosServicio implements CatalogoApi, VerificadorUsoLista {
         if (activo != null) {
             spec = spec.and((root, q, cb) -> cb.equal(root.get("activo"), activo));
         }
+        if (sinPrecio != null) {
+            spec = spec.and((root, q, cb) -> cb.equal(root.get("sinPrecio"), sinPrecio));
+        }
         int t = Math.min(Math.max(tamano, 1), 200);
         var resultado = productos.findAll(spec, PageRequest.of(Math.max(pagina, 0), t, Sort.by("nombre", "codigo")));
         Diccionario d = diccionario(resultado.getContent());
-        return Pagina.de(resultado, p -> vista(p, false, d));
+        Map<UUID, String> nombres = Boolean.TRUE.equals(sinPrecio) && resultado.hasContent()
+                ? usuarios.activos().stream().collect(Collectors.toMap(UsuariosEmpresa.Destinatario::id,
+                        UsuariosEmpresa.Destinatario::nombre))
+                : Map.of();
+        return Pagina.de(resultado, p -> vista(p, false, d, nombres));
     }
 
     private Set<UUID> descendientes(UUID raiz) {
@@ -465,8 +507,8 @@ public class ProductosServicio implements CatalogoApi, VerificadorUsoLista {
         }
         Producto p = entidad(productoId);
         BigDecimal nuevo = precio.setScale(2, RoundingMode.HALF_UP);
-        BigDecimal anterior = p.getPrecio();
-        if (anterior.compareTo(nuevo) == 0) {
+        BigDecimal anterior = p.precioPuesto();
+        if (anterior != null && anterior.compareTo(nuevo) == 0) {
             return false;
         }
         p.setPrecio(nuevo);

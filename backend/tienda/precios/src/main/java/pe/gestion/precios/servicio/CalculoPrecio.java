@@ -36,7 +36,7 @@ public final class CalculoPrecio {
 
     /** (precio − costo) / costo × 100 con dos decimales; nulo si el costo no es positivo. */
     public static BigDecimal margen(BigDecimal precio, BigDecimal costo) {
-        if (costo == null || costo.signum() <= 0) {
+        if (precio == null || costo == null || costo.signum() <= 0) {
             return null;
         }
         return precio.subtract(costo).multiply(CIEN).divide(costo, 2, RoundingMode.HALF_UP);

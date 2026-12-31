@@ -25,7 +25,7 @@ import pe.gestion.tiendaweb.datos.Tienda.ProductoPublicado;
 
 /**
  * Lo que la tienda publica hoy: productos sueltos activos y modelos con sus variantes activas no excluidas. Un
- * producto desactivado en el catálogo deja de mostrarse sin despublicarlo. Cada modelo es un solo artículo.
+ * producto desactivado en el catálogo o sin precio base no se muestra, sin despublicarlo. Cada modelo es un solo artículo.
  */
 @Component
 public class Vitrina {
@@ -68,7 +68,7 @@ public class Vitrina {
         Map<UUID, ProductoInfo> infos = catalogo.productos(sueltos.stream().map(p -> p.productoId).toList());
         for (ProductoPublicado p : sueltos) {
             ProductoInfo i = infos.get(p.productoId);
-            if (i == null || !i.activo() || i.modeloId() != null) continue;
+            if (i == null || !i.activo() || i.sinPrecio() || i.modeloId() != null) continue;
             articulos.add(new Articulo(PRODUCTO, i.id(), i.nombre(), p.descripcion, i.categoriaId(), p.orden,
                     p.destacado, List.of(i), null));
         }
@@ -78,7 +78,7 @@ public class Vitrina {
             ModeloInfo info = catalogo.modelo(m.modeloId).orElse(null);
             if (info == null || !info.activo()) continue;
             List<ProductoInfo> variantes = info.variantes().stream()
-                    .filter(v -> v.activo() && !excluidos.contains(v.id())).toList();
+                    .filter(v -> v.activo() && !v.sinPrecio() && !excluidos.contains(v.id())).toList();
             if (variantes.isEmpty()) continue;
             articulos.add(new Articulo(MODELO, info.id(), info.nombre(), m.descripcion, variantes.get(0).categoriaId(),
                     m.orden, m.destacado, variantes, info));

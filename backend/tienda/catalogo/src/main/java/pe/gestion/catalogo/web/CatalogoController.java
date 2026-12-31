@@ -67,14 +67,15 @@ class CatalogoController {
 
     @GetMapping("/productos")
     @PreAuthorize("hasAuthority('INVENTARIO:VER')")
-    @Operation(summary = "Búsqueda paginada: todas las palabras en el código o el nombre (sin tildes), o el código de barras; filtra por categoría (incluye subcategorías), estado y modelo")
+    @Operation(summary = "Búsqueda paginada: todas las palabras en el código o el nombre (sin tildes), o el código de barras; filtra por categoría (incluye subcategorías), estado, modelo y productos sin precio (con el nombre de quien los creó)")
     public Pagina<ProductoVista> buscar(@RequestParam(required = false) String q,
                                        @RequestParam(required = false) UUID categoriaId,
                                        @RequestParam(required = false) Boolean activo,
                                        @RequestParam(required = false) UUID modeloId,
+                                       @RequestParam(required = false) Boolean sinPrecio,
                                        @RequestParam(defaultValue = "0") int pagina,
                                        @RequestParam(defaultValue = "20") int tamano) {
-        return productos.buscar(q, categoriaId, activo, modeloId, pagina, tamano);
+        return productos.buscar(q, categoriaId, activo, modeloId, sinPrecio, pagina, tamano);
     }
 
     @GetMapping("/productos/{id}")

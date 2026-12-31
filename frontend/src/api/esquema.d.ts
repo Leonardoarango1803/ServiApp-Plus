@@ -2100,7 +2100,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Búsqueda paginada: todas las palabras en el código o el nombre (sin tildes), o el código de barras; filtra por categoría (incluye subcategorías), estado y modelo */
+        /** Búsqueda paginada: todas las palabras en el código o el nombre (sin tildes), o el código de barras; filtra por categoría (incluye subcategorías), estado, modelo y productos sin precio (con el nombre de quien los creó) */
         get: operations["buscar_1"];
         put?: never;
         post: operations["crear_4"];
@@ -8758,6 +8758,11 @@ export interface components {
             codigo?: string;
             nombre?: string;
         };
+        "pe.gestion.catalogo.servicio.ProductosServicio.Autor": {
+            /** Format: uuid */
+            id?: string;
+            nombre?: string;
+        };
         "pe.gestion.catalogo.servicio.ProductosServicio.PresentacionVista": {
             /** Format: uuid */
             id?: string;
@@ -8788,6 +8793,10 @@ export interface components {
             atributos?: components["schemas"]["pe.gestion.catalogo.CatalogoApi.ValorVariante"][];
             precioPropio?: boolean;
             afectacionIgv?: string;
+            sinPrecio?: boolean;
+            creadoPor?: components["schemas"]["pe.gestion.catalogo.servicio.ProductosServicio.Autor"];
+            /** Format: date-time */
+            creadoEn?: string;
         };
         "pe.gestion.finanzas.servicio.PrestamosServicio.InteresDatos": {
             tipo?: string;
@@ -8962,6 +8971,7 @@ export interface components {
             diferencia?: number;
             motivoSinSugerido?: string;
             programados?: components["schemas"]["pe.gestion.precios.servicio.PreciosServicio.ProgramadoVista"][];
+            sinPrecio?: boolean;
         };
         "pe.gestion.precios.servicio.PreciosServicio.ProgramadoVista": {
             /** Format: uuid */
@@ -9411,6 +9421,7 @@ export interface components {
             cantidadVariantes?: number;
             variantes?: components["schemas"]["pe.gestion.catalogo.servicio.ProductosServicio.ProductoVista"][];
             afectacionIgv?: string;
+            sinPrecio?: boolean;
         };
         "pe.gestion.catalogo.web.ModelosController.PrecioPropioSolicitud": {
             precio: number;
@@ -20677,6 +20688,7 @@ export interface operations {
                 categoriaId?: string;
                 activo?: boolean;
                 modeloId?: string;
+                sinPrecio?: boolean;
                 pagina?: number;
                 tamano?: number;
             };

@@ -45,7 +45,7 @@ public class ProgramadosServicio {
         // Precio base de cada producto, leído una vez y seguido en memoria: es el "antes" de la auditoría.
         Map<UUID, BigDecimal> base = new HashMap<>();
         catalogo.productos(vencidos.stream().map(PrecioProgramado::getProductoId).distinct().toList())
-                .forEach((id, p) -> base.put(id, p.precio()));
+                .forEach((id, p) -> base.put(id, p.precioPuesto()));
         for (PrecioProgramado p : vencidos) {
             String origen = p.getLoteId() == null ? CatalogoApi.ORIGEN_PROGRAMADO : CatalogoApi.ORIGEN_LOTE;
             BigDecimal antes;

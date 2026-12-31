@@ -356,6 +356,21 @@ Cada aviso lleva la sede de su origen: cuentas por cobrar y por pagar, gastos fi
 
 Hay además una fila `total`. Un indicador cuyo módulo no está activo (`CAJA` o `INVENTARIO`) sale vacío y figura en `noDisponibles`. Las sedes inactivas aparecen solo si tuvieron movimiento y el usuario tiene acceso a todas.
 
+## Productos sin precio y permiso de precios (módulo `INVENTARIO`)
+
+**Costo y precio opcionales.** `POST /api/v1/productos` sin `precio` crea el producto sin precio, y sin `costo`, con costo 0. Se puede comprar, ingresar, contar y trasladar, pero no vender. La ficha trae `sinPrecio: true` y no trae `precio`, `margen` ni advertencias. Fijarle cualquier precio lo completa, también 0, que sirve para lo que se regala. Un producto con precio no vuelve a quedar sin él: en `PUT /productos/{id}`, un costo o un precio que no se envía conserva su valor.
+
+**Permiso `INVENTARIO:PRECIOS`.** Poner o cambiar el costo o el precio de un producto o de un modelo pide este permiso, además de `INVENTARIO:EDITAR`. Sin él, una solicitud que trae cualquiera de los dos responde 403 `ACCESO_DENEGADO` sin guardar nada, aunque el valor sea el mismo. El precio propio de una variante responde 403 `PERMISO_DENEGADO`. El rol Administrador recibe el permiso; a los demás roles hay que dárselo. La pantalla Precios sigue con `PRECIOS:CAMBIAR`.
+
+**Los que esperan precio.** `GET /api/v1/productos?sinPrecio=true` (`INVENTARIO:VER`) los lista. Con `creadoPor` (`id` y `nombre`) y `creadoEn` se sabe quién creó cada uno y cuándo. El `nombre` viene solo en esta lista, y falta si esa persona ya no es un usuario activo. `sinPrecio=false` deja solo los que tienen precio.
+
+**Dónde se nota:**
+- **Ventas:** una línea sin precio base ni precio propio en la sede responde 422 `PRODUCTO_SIN_PRECIO` con `productoId`, también en `POST /ventas/calculo`. Escribir el precio en la línea no lo evita.
+- **Tienda web:** se puede publicar antes, pero no aparece hasta tener precio base. En un carrito sale como `NO_DISPONIBLE`. De un modelo se ofrecen solo las variantes con precio.
+- **Costo promedio:** si el producto no tenía costo, el primer ingreso con costo vale para todo su stock.
+
+**Al actualizar una empresa,** los productos en 0 que nunca se vendieron quedan sin precio y los ya vendidos conservan el 0. Un modelo en 0 queda sin precio si no se vendió ninguna de sus variantes. Una venta anulada cuenta como vendida. Los pedidos web que ya estaban abiertos se entregan al precio con que se pidieron: antes de actualizar conviene revisar si alguno trae un producto en 0.
+
 ## Modelos y variantes (módulo `INVENTARIO`)
 
 Un modelo agrupa productos que solo se distinguen por talla, color u otro atributo. Cada variante es un producto normal: tiene su código, códigos de barras, stock, kárdex, ventas, compras y precio. Leer requiere `INVENTARIO:VER` y cambiar, `INVENTARIO:EDITAR`.
@@ -366,11 +381,11 @@ Un modelo agrupa productos que solo se distinguen por talla, color u otro atribu
 - `DELETE` de un valor que usa alguna variante responde 409 `VALOR_EN_USO`: se desactiva en lugar de eliminarse.
 
 **Modelos de producto** (`/api/v1/modelos-producto`).
-- `POST /modelos-producto {codigo, nombre, descripcion, categoriaId, unidad, precio, costo, atributos: ["TALLA","COLOR"]}` crea un modelo con 1 a 3 atributos.
-- `PUT /modelos-producto/{modeloId}` lleva a las variantes el nombre, la descripción, la categoría y la unidad del modelo, y su precio a las variantes sin precio propio. Ese cambio queda en el historial de precios con origen `MODELO`. Los atributos no cambian si el modelo ya tiene variantes (409 `MODELO_CON_VARIANTES`).
+- `POST /modelos-producto {codigo, nombre, descripcion, categoriaId, unidad, precio, costo, atributos: ["TALLA","COLOR"]}` crea un modelo con 1 a 3 atributos. El `precio` y el `costo` son opcionales: sin precio, sus variantes se generan sin precio.
+- `PUT /modelos-producto/{modeloId}` lleva a las variantes el nombre, la descripción, la categoría y la unidad del modelo, y, si se envía, su precio a las variantes sin precio propio y su costo a las que tienen costo 0. El cambio de precio queda en el historial de precios con origen `MODELO`. Los atributos no cambian si el modelo ya tiene variantes (409 `MODELO_CON_VARIANTES`).
 - `PATCH /modelos-producto/{modeloId}/estado {activo: false}` desactiva el modelo y todas sus variantes; una variante de un modelo inactivo no se puede activar (422 `MODELO_INACTIVO`).
 - `POST /modelos-producto/{modeloId}/variantes/generacion {valores: {"TALLA": ["S","M"], "COLOR": ["NEG"]}}` crea un producto por cada combinación que aún no existe. El código es el del modelo más los códigos de los valores (`POLO-BAS-M-NEG`), y el nombre es el del modelo más los nombres de los valores ("Polo básico M Negro"). La respuesta lista las `creadas` y las `omitidas` con su motivo: `CODIGO_EXISTENTE`, `CODIGO_LARGO` o `LIMITE_PLAN` (cada variante cuenta para el límite PRODUCTOS y se crea lo que cabe). Más de 200 combinaciones nuevas a la vez responde 422 `DEMASIADAS_VARIANTES`.
-- `PUT /modelos-producto/{modeloId}/variantes/{varianteId}/precio-propio {precio}` da a la variante un precio propio, que el precio del modelo ya no toca. `DELETE` sobre la misma ruta lo quita y la variante vuelve al precio del modelo. El id de la variante es el de su producto. Cambiar a mano el precio de una variante también lo deja como propio.
+- `PUT /modelos-producto/{modeloId}/variantes/{varianteId}/precio-propio {precio}` da a la variante un precio propio, que el precio del modelo ya no toca. `DELETE` sobre la misma ruta lo quita y la variante vuelve al precio del modelo; si el modelo no tiene precio, responde 422 `MODELO_SIN_PRECIO`. El id de la variante es el de su producto. Cambiar a mano el precio de una variante también lo deja como propio.
 - Al editar una variante con `PUT /productos/{id}`, su nombre, descripción, categoría y unidad siguen siendo los del modelo.
 
 **Búsqueda.** `GET /api/v1/productos?q=` exige que cada palabra esté en el código o en el nombre, sin distinguir tildes ni mayúsculas, así que "polo basico negro m" encuentra "Polo básico M Negro". `modeloId=` filtra por modelo. Cada producto trae `modeloId`, `atributos` (`[{atributo, codigo, nombre}]` en el orden del modelo) y `precioPropio`.
@@ -938,8 +953,8 @@ El módulo viene en los planes PRUEBA y PRO y depende de `VENTAS`. Sus permisos 
 
 - `GET /productos/{id}` muestra el precio vigente, los costos (promedio y último de compra), el margen objetivo con su origen (`PRODUCTO`, `CATEGORIA` o `EMPRESA`), el margen real, el precio sugerido y los cambios programados. `GET /productos/{id}/historial` lista cada cambio con su origen: `CATALOGO` (edición del producto), `CAMBIO`, `PROGRAMADO` o `LOTE`.
 - `PUT /productos/{id}` con `{"precio": 28.00, "motivo": "Subió el proveedor"}` cambia el precio al momento. Con `"desde": "2027-07-25"` lo programa: la fecha debe ser futura y no puede haber otro cambio pendiente ese día (409 `PRECIO_PROGRAMADO_DUPLICADO`). `DELETE /programados/{id}` cancela uno pendiente. Los programados se aplican cada 15 minutos y, por si la tarea se atrasa, también al calcular cada venta.
-- `POST /lotes/simulacion` y `POST /lotes` reciben `{"categoriaId"}` o `{"productoIds": […]}` con `"modo": "PORCENTAJE", "porcentaje": 8` o `"modo": "SUGERIDO"`, y opcionalmente `desde` y `motivo`. La simulación no guarda nada. Los productos sin costo (`SIN_COSTO`) o sin cambio (`SIN_CAMBIO`) se omiten; si no cambia ninguno, responde 422 `LOTE_SIN_CAMBIOS`.
-- `GET /margen-bajo?categoriaId=` lista los productos activos con costo cuyo margen real está por debajo del objetivo, con el precio sugerido y la diferencia. La categoría incluye sus subcategorías.
+- `POST /lotes/simulacion` y `POST /lotes` reciben `{"categoriaId"}` o `{"productoIds": […]}` con `"modo": "PORCENTAJE", "porcentaje": 8` o `"modo": "SUGERIDO"`, y opcionalmente `desde` y `motivo`. La simulación no guarda nada. Se omiten los productos sin cambio (`SIN_CAMBIO`), los que no tienen costo al usar el sugerido (`SIN_COSTO`) y los que no tienen precio al usar un porcentaje (`SIN_PRECIO`). El precio sugerido sí completa a uno sin precio; si no cambia ninguno, responde 422 `LOTE_SIN_CAMBIOS`.
+- `GET /margen-bajo?categoriaId=` lista los productos activos con costo cuyo margen real está por debajo del objetivo, con el precio sugerido y la diferencia. La categoría incluye sus subcategorías. Los productos sin precio no salen aquí.
 
 **Margen objetivo y precio sugerido.** El sugerido es `costo × (1 + margen/100)`, redondeado hacia arriba al múltiplo configurado. El margen real es `(precio − costo) × 100 / costo`. Un producto sin costo no tiene sugerido.
 

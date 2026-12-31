@@ -16,17 +16,23 @@ public interface CatalogoApi {
 
     /**
      * Producto del catálogo. Una variante tiene {@code modeloId} y sus {@code atributos} en el orden del modelo; un
-     * producto suelto, modelo nulo y atributos vacíos.
+     * producto suelto, modelo nulo y atributos vacíos. Con {@code sinPrecio}, el producto espera precio y
+     * {@code precio} es 0: no se vende, salvo donde tenga un precio de sede.
      */
     record ProductoInfo(UUID id, String codigo, String nombre, String unidad, BigDecimal costo, BigDecimal precio,
                         BigDecimal stockMinimo, boolean activo, UUID categoriaId, UUID modeloId,
-                        List<ValorVariante> atributos, String afectacionIgv) {
+                        List<ValorVariante> atributos, String afectacionIgv, boolean sinPrecio) {
+
+        /** El precio base, o nulo si el producto está sin precio. */
+        public BigDecimal precioPuesto() {
+            return sinPrecio ? null : precio;
+        }
 
         public ProductoInfo(UUID id, String codigo, String nombre, String unidad, BigDecimal costo, BigDecimal precio,
                             BigDecimal stockMinimo, boolean activo, UUID categoriaId, UUID modeloId,
                             List<ValorVariante> atributos) {
             this(id, codigo, nombre, unidad, costo, precio, stockMinimo, activo, categoriaId, modeloId, atributos,
-                    GRAVADO);
+                    GRAVADO, false);
         }
 
         public ProductoInfo(UUID id, String codigo, String nombre, String unidad, BigDecimal costo, BigDecimal precio,
@@ -90,7 +96,7 @@ public interface CatalogoApi {
 
     /**
      * Cambia el precio base y deja el cambio en el historial. Si el precio no cambia, no hace nada y devuelve
-     * {@code false}. Error de validación si el precio es negativo; no encontrado si el producto no existe.
+     * {@code false}; un producto sin precio siempre cambia, también al fijarle 0, y su anterior queda vacío. Error de validación si el precio es negativo; no encontrado si el producto no existe.
      */
     boolean cambiarPrecio(UUID productoId, BigDecimal precio, String origen, String motivo);
 

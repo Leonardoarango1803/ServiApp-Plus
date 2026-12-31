@@ -92,7 +92,8 @@ class MotorInventario {
         return parametros.booleano(Parametros.STOCK_NEGATIVO, almacen.sedeId(), false);
     }
 
-    private Kardex aplicar(Movimiento mov, ProductoInfo producto, AlmacenInfo almacen, UUID ubicacionId,
+    /** Con {@code recalcular} falso, mueve el stock sin tocar el costo promedio. */
+    Kardex aplicar(Movimiento mov, ProductoInfo producto, AlmacenInfo almacen, UUID ubicacionId,
                            BigDecimal delta, BigDecimal costoUnitario, BigDecimal contada, BigDecimal sistema,
                            boolean recalcular) {
         Stock fila = fila(producto.id(), almacen.id(), ubicacionId, true).orElseThrow();
@@ -111,7 +112,9 @@ class MotorInventario {
         if (recalcular && costoUnitario != null && delta.signum() != 0) {
             BigDecimal totalAntes = stock.total(producto.id());
             BigDecimal totalDespues = totalAntes.add(delta);
-            if (delta.signum() > 0 && totalAntes.signum() <= 0) {
+            boolean primerCosto = promedioActual.signum() == 0 && costoUnitario.signum() > 0;
+            if (delta.signum() > 0 && (totalAntes.signum() <= 0 || primerCosto)) {
+                // El primer costo conocido vale para todo el stock: costo 0 significa que faltaba.
                 promedio = costoUnitario.setScale(ESCALA_COSTO, RoundingMode.HALF_UP);
             } else if (totalDespues.signum() > 0) {
                 BigDecimal calculado = totalAntes.multiply(promedioActual).add(delta.multiply(costoUnitario))

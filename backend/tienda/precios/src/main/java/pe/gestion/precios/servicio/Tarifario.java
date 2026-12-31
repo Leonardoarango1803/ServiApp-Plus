@@ -22,6 +22,7 @@ public final class Tarifario {
     public static final String ORIGEN_CATEGORIA = "CATEGORIA";
     public static final String ORIGEN_EMPRESA = "EMPRESA";
     public static final String SIN_COSTO = "SIN_COSTO";
+    public static final String SIN_PRECIO = "SIN_PRECIO";
 
     public record Calculo(BigDecimal costoPromedio, BigDecimal ultimoCosto, BigDecimal costoBase,
                           BigDecimal margenObjetivo, String origenMargen, UUID origenMargenId, BigDecimal margenReal,
@@ -76,7 +77,7 @@ public final class Tarifario {
             origenId = null;
         }
         BigDecimal sugerido = CalculoPrecio.sugerido(base, margen, redondeo);
-        return new Calculo(promedio, ultimo, base, margen, origen, origenId, CalculoPrecio.margen(p.precio(), base),
+        return new Calculo(promedio, ultimo, base, margen, origen, origenId, CalculoPrecio.margen(p.precioPuesto(), base),
                 sugerido, sugerido == null ? SIN_COSTO : null);
     }
 

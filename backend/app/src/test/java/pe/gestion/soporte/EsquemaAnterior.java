@@ -8,16 +8,19 @@ public final class EsquemaAnterior {
     /** Deshace V1_22 a V1_24 (precios y promociones). Va antes de SIN_NOTIFICACIONES. */
     /** Deshace V1_25 (simuladores). Va antes de SIN_PRECIOS. */
     /** Última versión de las migraciones de empresa. */
-    public static final String ULTIMA = "1.74";
+    public static final String ULTIMA = "1.75";
 
     /**
-     * Deshace V1_74 (conteos de caja), V1_67 a V1_73 (índices de las consultas diarias), V1_66 (reembolsos pendientes), V1_65 (sedes de un escenario), V1_64 (marca de la empresa), V1_59 a V1_63 (columna sede_id en las vistas de reportes: solo se borra su historial; las vistas que no
+     * Deshace V1_75 (productos sin precio), V1_74 (conteos de caja), V1_67 a V1_73 (índices de las consultas diarias), V1_66 (reembolsos pendientes), V1_65 (sedes de un escenario), V1_64 (marca de la empresa), V1_59 a V1_63 (columna sede_id en las vistas de reportes: solo se borra su historial; las vistas que no
      * caen con las tablas de abajo conservan la columna, y al migrar de nuevo se reemplazan con las mismas columnas),
      * V1_58 (plano de almacenes), V1_55 a V1_57 (facturación electrónica: afectación al IGV, devoluciones y comprobantes), V1_54
      * (auditoría) y V1_49 a V1_53 (gestión multi-sede: acceso, traslados, precio y avisos; y la limpieza de permisos
      * reservados, que solo borra datos). Va antes de SIN_MESA_AYUDA.
      */
     public static final String SIN_MULTI_SEDE = """
+            ALTER TABLE producto DROP COLUMN sin_precio;
+            ALTER TABLE modelo DROP COLUMN sin_precio;
+            DELETE FROM flyway_schema_history WHERE version = '1.75';
             DROP TABLE caja_conteo;
             DELETE FROM flyway_schema_history WHERE version = '1.74';
             DROP INDEX ix_venta_linea_venta, ix_venta_pago_venta, ix_venta_devolucion_linea_devolucion, ix_venta_cliente,

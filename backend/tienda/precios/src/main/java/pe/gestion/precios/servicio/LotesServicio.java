@@ -163,12 +163,13 @@ public class LotesServicio {
         int cambian = 0;
         for (ProductoInfo p : seleccion.stream().sorted(Comparator.comparing(ProductoInfo::nombre)).toList()) {
             Tarifario.Calculo c = t.calcular(p);
-            BigDecimal actual = deSede.getOrDefault(p.id(), p.precio());
-            BigDecimal nuevo = SUGERIDO.equals(d.modo()) ? c.precioSugerido()
+            // Nulo si el producto no tiene precio base ni de la sede: el sugerido lo completa, un porcentaje no.
+            BigDecimal actual = deSede.getOrDefault(p.id(), p.precioPuesto());
+            BigDecimal nuevo = SUGERIDO.equals(d.modo()) ? c.precioSugerido() : actual == null ? null
                     : CalculoPrecio.conPorcentaje(actual, d.porcentaje(), t.redondeo());
             String motivo = null;
-            if (nuevo == null) motivo = Tarifario.SIN_COSTO;
-            else if (nuevo.compareTo(actual) == 0) motivo = SIN_CAMBIO;
+            if (nuevo == null) motivo = SUGERIDO.equals(d.modo()) ? Tarifario.SIN_COSTO : Tarifario.SIN_PRECIO;
+            else if (actual != null && nuevo.compareTo(actual) == 0) motivo = SIN_CAMBIO;
             else if (sede != null && nuevo.signum() <= 0) motivo = SIN_CAMBIO;
             boolean cambia = motivo == null;
             if (cambia) cambian++;

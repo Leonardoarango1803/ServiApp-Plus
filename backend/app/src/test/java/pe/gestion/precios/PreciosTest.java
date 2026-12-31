@@ -222,4 +222,79 @@ class PreciosTest extends PruebaPrecios {
 
     @Autowired
     pe.gestion.catalogo.CatalogoApi catalogo;
+
+    private String sinPrecio(String codigo, Object costo, String categoria) {
+        Map<String, Object> p = new HashMap<>(Map.of("codigo", codigo, "nombre", codigo, "unidad", "UND",
+                "categoriaId", categoria));
+        if (costo != null) p.put("costo", costo);
+        return exigir(post_("/api/v1/productos", e.token(), p), 201).path("id").asText();
+    }
+
+    /** Cambio crear-productos-sin-precio: lotes, margen bajo y cambios programados. */
+    @Test
+    void productosSinPrecioEnPrecios() {
+        String gorras = categoria("Gorras", null);
+        exigir(put_(PRECIOS + "/margenes/categorias/" + gorras, e.token(), Map.of("porcentaje", 40)), 200);
+        String gorra = sinPrecio("GORRA", 20, gorras);
+        String sinCosto = sinPrecio("SIN-COSTO", null, gorras);
+        String visera = producto("VISERA", 10, 20, gorras, null);
+
+        JsonNode p = precio(gorra);
+        assertThat(p.path("sinPrecio").asBoolean()).isTrue();
+        for (String campo : List.of("precio", "margenReal", "diferencia")) assertThat(p.has(campo)).as(campo).isFalse();
+        assertThat(p.path("precioSugerido").decimalValue()).isEqualByComparingTo("28");
+        assertThat(elementos(exigir(get_(PRECIOS + "/margen-bajo", e.token()), 200))).isEmpty();
+
+        Map<String, Object> lote = Map.of("categoriaId", gorras, "modo", "PORCENTAJE", "porcentaje", 8);
+        for (JsonNode r : List.of(exigir(post_(PRECIOS + "/lotes/simulacion", e.token(), lote), 200),
+                exigir(post_(PRECIOS + "/lotes", e.token(), lote), 201))) {
+            assertThat(r.path("cambian").asInt()).isEqualTo(1);
+            for (JsonNode l : r.path("productos")) {
+                if (l.path("productoId").asText().equals(visera)) continue;
+                assertThat(l.path("motivo").asText()).isEqualTo("SIN_PRECIO");
+                assertThat(l.path("cambia").asBoolean()).isFalse();
+                assertThat(l.has("precioActual")).isFalse();
+                assertThat(l.has("precioNuevo")).isFalse();
+            }
+        }
+        assertThat(precio(gorra).path("sinPrecio").asBoolean()).isTrue();
+
+        LocalDate manana = Fechas.hoy().plusDays(1);
+        exigir(cambiar(sinCosto, 0, "Regalo", manana), 200);
+        JsonNode sugerido = exigir(post_(PRECIOS + "/lotes", e.token(), Map.of("productoIds", List.of(gorra, sinCosto),
+                "modo", "SUGERIDO")), 201);
+        assertThat(sugerido.path("cambian").asInt()).isEqualTo(1);
+        p = precio(gorra);
+        assertThat(p.path("sinPrecio").asBoolean()).isFalse();
+        assertThat(p.path("precio").decimalValue()).isEqualByComparingTo("28");
+        assertThat(historial(gorra).get(0).has("anterior")).isFalse();
+
+        // El programado lo completa en su fecha, aunque sea 0
+        assertThat(precio(sinCosto).path("sinPrecio").asBoolean()).isTrue();
+        assertThat(aplicarProgramados(manana)).isEqualTo(1);
+        assertThat(precio(sinCosto).path("sinPrecio").asBoolean()).isFalse();
+    }
+
+    /** Un lote de una sede ajusta el precio propio de la sede y omite los que no tienen ninguno. */
+    @Test
+    void loteDeSedeConProductosSinPrecio() {
+        String norte = sedeNorte();
+        String gorras = categoria("Gorras", null);
+        String conSede = sinPrecio("CON-SEDE", 20, gorras);
+        String sinNada = sinPrecio("SIN-NADA", 20, gorras);
+        exigir(put_("/api/v1/productos/" + conSede + "/precios-sede/" + norte, e.token(), Map.of("precio", 22)), 200);
+        JsonNode bajos = exigir(get_(PRECIOS + "/margen-bajo?sedeId=" + norte, e.token()), 200);
+        assertThat(elementos(bajos)).extracting(x -> x.path("codigo").asText()).containsExactly("CON-SEDE");
+
+        JsonNode r = exigir(post_(PRECIOS + "/lotes", e.token(), Map.of("productoIds", List.of(conSede, sinNada),
+                "modo", "PORCENTAJE", "porcentaje", 50, "sedeId", norte)), 201);
+        assertThat(r.path("cambian").asInt()).isEqualTo(1);
+        for (JsonNode l : r.path("productos")) {
+            boolean propio = l.path("productoId").asText().equals(conSede);
+            assertThat(l.path("cambia").asBoolean()).isEqualTo(propio);
+            if (propio) assertThat(l.path("precioNuevo").decimalValue()).isEqualByComparingTo("33");
+            else assertThat(l.path("motivo").asText()).isEqualTo("SIN_PRECIO");
+        }
+        assertThat(precio(conSede).path("sinPrecio").asBoolean()).isTrue();
+    }
 }

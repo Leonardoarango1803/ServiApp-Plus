@@ -44,6 +44,7 @@ public class ModelosServicio {
     public static final int MAX_GENERACION = 200;
     public static final String DEMASIADAS_VARIANTES = "DEMASIADAS_VARIANTES";
     public static final String MODELO_CON_VARIANTES = "MODELO_CON_VARIANTES";
+    public static final String MODELO_SIN_PRECIO = "MODELO_SIN_PRECIO";
     public static final String MODELO_INACTIVO = "MODELO_INACTIVO";
     public static final String CODIGO_EXISTENTE = "CODIGO_EXISTENTE";
     public static final String CODIGO_LARGO = "CODIGO_LARGO";
@@ -67,7 +68,7 @@ public class ModelosServicio {
     public record ModeloVista(UUID id, String codigo, String nombre, String descripcion, UUID categoriaId,
                               String unidad, BigDecimal costo, BigDecimal precio, boolean activo,
                               List<AtributoVista> atributos, long cantidadVariantes, List<ProductoVista> variantes,
-                              String afectacionIgv) {}
+                              String afectacionIgv, boolean sinPrecio) {}
 
     /** Combinación que no se creó, con su motivo. */
     public record Omitida(String combinacion, String codigo, String motivo) {}
@@ -122,8 +123,8 @@ public class ModelosServicio {
             cantidad = productos.countByModeloId(m.getId());
         }
         return new ModeloVista(m.getId(), m.getCodigo(), m.getNombre(), m.getDescripcion(), m.getCategoriaId(),
-                m.getUnidad(), m.getCosto(), m.getPrecio(), m.isActivo(), attrs, cantidad, variantes,
-                m.getAfectacionIgv());
+                m.getUnidad(), m.getCosto(), m.isSinPrecio() ? null : m.getPrecio(), m.isActivo(), attrs, cantidad,
+                variantes, m.getAfectacionIgv(), m.isSinPrecio());
     }
 
     private Modelo entidad(UUID id) {
@@ -147,6 +148,7 @@ public class ModelosServicio {
 
     @Transactional
     public ModeloVista crear(Datos d) {
+        ProductosServicio.exigirPrecios(d.costo(), d.precio());
         if (d.codigo() == null || d.codigo().isBlank()) {
             throw ErrorNegocio.validacion("codigo", "El código es obligatorio");
         }
@@ -155,6 +157,7 @@ public class ModelosServicio {
             throw ErrorNegocio.conflicto("Ya existe un modelo con el código " + codigo);
         }
         Modelo m = new Modelo(codigo);
+        m.crearSinPrecio();
         aplicar(m, d);
         List<UUID> ids = atributosValidos(d.atributos());
         for (int i = 0; i < ids.size(); i++) {
@@ -165,6 +168,7 @@ public class ModelosServicio {
 
     @Transactional
     public ModeloVista actualizar(UUID id, Datos d) {
+        ProductosServicio.exigirPrecios(d.costo(), d.precio());
         Modelo m = entidad(id);
         if (d.codigo() != null && !d.codigo().trim().equals(m.getCodigo())) {
             throw ErrorNegocio.validacion("codigo", "El código del modelo no se puede modificar");
@@ -184,7 +188,7 @@ public class ModelosServicio {
         }
         String afectacionAnterior = m.getAfectacionIgv();
         aplicar(m, d);
-        heredar(m, afectacionAnterior);
+        heredar(m, afectacionAnterior, d.costo() != null, d.precio() != null);
         return vista(modelos.saveAndFlush(m), true);
     }
 
@@ -210,8 +214,12 @@ public class ModelosServicio {
         m.setDescripcion(d.descripcion());
         m.setCategoriaId(d.categoriaId());
         m.setUnidad(d.unidad());
-        m.setCosto(d.costo() == null ? BigDecimal.ZERO : d.costo());
-        m.setPrecio(d.precio() == null ? BigDecimal.ZERO : d.precio().setScale(2, java.math.RoundingMode.HALF_UP));
+        if (d.costo() != null) {
+            m.setCosto(d.costo());
+        }
+        if (d.precio() != null) {
+            m.setPrecio(d.precio().setScale(2, java.math.RoundingMode.HALF_UP));
+        }
     }
 
     private List<UUID> atributosValidos(List<String> codigos) {
@@ -231,11 +239,12 @@ public class ModelosServicio {
     }
 
     /**
-     * Lleva a las variantes la categoría, unidad, descripción y nombre del modelo, su precio si no es propio y su
+     * Lleva a las variantes la categoría, unidad, descripción y nombre del modelo, y su
      * afectación al IGV si cambió: la toman las variantes que tenían la del modelo; una variante a la que se le cambió
-     * la afectación conserva la suya.
+     * la afectación conserva la suya. Si la edición trae el precio, lo toman las que no tienen uno propio; si trae el
+     * costo, las que todavía no tienen costo.
      */
-    private void heredar(Modelo m, String afectacionAnterior) {
+    private void heredar(Modelo m, String afectacionAnterior, boolean conCosto, boolean conPrecio) {
         boolean afectacionCambio = !m.getAfectacionIgv().equals(afectacionAnterior);
         List<Producto> lista = productos.findByModeloIdOrderByCodigoAsc(m.getId());
         Diccionario d = productosServicio.diccionario(lista);
@@ -247,15 +256,18 @@ public class ModelosServicio {
             if (afectacionCambio && afectacionAnterior.equals(p.getAfectacionIgv())) {
                 p.setAfectacionIgv(m.getAfectacionIgv());
             }
-            if (!p.isPrecioPropio()) {
+            if (conCosto && p.getCosto().signum() == 0) {
+                p.setCosto(m.getCosto());
+            }
+            if (conPrecio && !p.isPrecioPropio()) {
                 cambiarPrecioHeredado(p, m.getPrecio());
             }
         }
     }
 
     private void cambiarPrecioHeredado(Producto p, BigDecimal nuevo) {
-        BigDecimal anterior = p.getPrecio();
-        if (anterior.compareTo(nuevo) != 0) {
+        BigDecimal anterior = p.precioPuesto();
+        if (anterior == null || anterior.compareTo(nuevo) != 0) {
             p.setPrecio(nuevo);
             historial.save(new PrecioHistorial(p.getId(), anterior, nuevo, CatalogoApi.ORIGEN_MODELO, null,
                     UsuarioActual.id().orElse(null)));
@@ -291,6 +303,10 @@ public class ModelosServicio {
         Producto p = productos.findById(productoId).filter(x -> modeloId.equals(x.getModeloId()))
                 .orElseThrow(() -> ErrorNegocio.noEncontrado("Variante no encontrada en el modelo"));
         if (precio == null) {
+            if (m.isSinPrecio()) {
+                throw ErrorNegocio.regla(MODELO_SIN_PRECIO,
+                        "El modelo no tiene precio: sin el suyo, la variante quedaría sin precio").con("modeloId", modeloId);
+            }
             p.setPrecioPropio(false);
             cambiarPrecioHeredado(p, m.getPrecio());
         } else {
@@ -392,7 +408,11 @@ public class ModelosServicio {
             p.setCategoriaId(m.getCategoriaId());
             p.setUnidad(m.getUnidad());
             p.setCosto(m.getCosto());
-            p.setPrecio(m.getPrecio());
+            if (m.isSinPrecio()) {
+                p.crearSinPrecio();
+            } else {
+                p.setPrecio(m.getPrecio());
+            }
             p.setAfectacionIgv(m.getAfectacionIgv());
             creadas.add(productos.saveAndFlush(p));
         }

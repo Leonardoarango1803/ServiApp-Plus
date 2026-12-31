@@ -19,11 +19,14 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.MapKeyColumn;
 
 import org.hibernate.annotations.BatchSize;
+import org.hibernate.annotations.DynamicUpdate;
 import jakarta.persistence.Table;
 
 import pe.gestion.compartido.persistencia.EntidadAuditada;
 
+/** Guarda solo lo que cambió: editar la ficha no pisa el precio o el costo que otra persona puso a la vez. */
 @Entity
+@DynamicUpdate
 @Table(name = "producto")
 public class Producto extends EntidadAuditada {
 
@@ -39,6 +42,8 @@ public class Producto extends EntidadAuditada {
     private String afectacionIgv = "GRAVADO";
     private BigDecimal costo = BigDecimal.ZERO;
     private BigDecimal precio = BigDecimal.ZERO;
+    /** Espera precio: el guardado es 0 y no se vende. Fijar cualquier precio, incluido 0, quita la marca. */
+    private boolean sinPrecio;
     private BigDecimal stockMinimo = BigDecimal.ZERO;
     private String rubro;
     private boolean activo = true;
@@ -83,7 +88,19 @@ public class Producto extends EntidadAuditada {
     public BigDecimal getCosto() { return costo; }
     public void setCosto(BigDecimal costo) { this.costo = costo; }
     public BigDecimal getPrecio() { return precio; }
-    public void setPrecio(BigDecimal precio) { this.precio = precio; }
+    /** Fija el precio: el producto deja de estar sin precio. */
+    public void setPrecio(BigDecimal precio) {
+        this.precio = precio;
+        this.sinPrecio = false;
+    }
+    public boolean isSinPrecio() { return sinPrecio; }
+    /** Marca un producto nuevo como sin precio; uno con precio no vuelve a este estado. */
+    public void crearSinPrecio() {
+        this.precio = BigDecimal.ZERO;
+        this.sinPrecio = true;
+    }
+    /** El precio, o nulo si el producto está sin precio. */
+    public BigDecimal precioPuesto() { return sinPrecio ? null : precio; }
     public BigDecimal getStockMinimo() { return stockMinimo; }
     public void setStockMinimo(BigDecimal stockMinimo) { this.stockMinimo = stockMinimo; }
     public String getRubro() { return rubro; }
