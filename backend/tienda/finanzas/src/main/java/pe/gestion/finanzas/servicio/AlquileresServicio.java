@@ -86,6 +86,12 @@ public class AlquileresServicio {
     private static final String GARANTIA_ENTREGADA = "GARANTIA_ENTREGADA";
     private static final String GARANTIA_RECUPERADA = "GARANTIA_RECUPERADA";
     private static final String DEVOLUCION_GARANTIA = "DEVOLUCION_GARANTIA";
+    /** Renta pagada de más que la tienda devuelve (COBRADO) o que el arrendador le devuelve (PAGADO). */
+    private static final String DEVOLUCION_ALQUILER = "DEVOLUCION_ALQUILER";
+    private static final String ALQUILER_DEVUELTO = "ALQUILER_DEVUELTO";
+    private static final String ORIGEN_RENTA_DEVUELTA = "ALQUILER_RENTA_DEVUELTA";
+    static final String ULTIMO_COMPLETO = "COMPLETO";
+    static final String ULTIMO_PROPORCIONAL = "PROPORCIONAL";
 
     // ---------- Datos ----------
 
@@ -114,8 +120,9 @@ public class AlquileresServicio {
 
     public record DanoDatos(String concepto, BigDecimal monto) {}
 
+    /** {@code ultimoMes}: COMPLETO (por defecto) o PROPORCIONAL, por los días usados del mes de fin. */
     public record FinalizacionDatos(LocalDate fin, String origen, UUID sedeId, UUID cajaId, UUID apartadoId,
-                                    UUID cuentaId, List<DanoDatos> danos, String nota) {}
+                                    UUID cuentaId, List<DanoDatos> danos, String nota, String ultimoMes) {}
 
     // ---------- Vistas ----------
 
@@ -124,7 +131,8 @@ public class AlquileresServicio {
 
     public record CuotaVista(UUID id, YearMonth mes, LocalDate vencimiento, BigDecimal renta, BigDecimal cargos,
                              BigDecimal mora, BigDecimal moraCondonada, BigDecimal pagado, BigDecimal saldo,
-                             BigDecimal saldoMora, String estado, List<CargoVista> detalleCargos) {}
+                             BigDecimal saldoMora, String estado, List<CargoVista> detalleCargos,
+                             BigDecimal rentaCompleta, BigDecimal rentaDevuelta) {}
 
     public record AplicacionVista(UUID cuotaId, YearMonth mes, String concepto, UUID cargoId, BigDecimal monto) {}
 
@@ -778,13 +786,23 @@ public class AlquileresServicio {
             throw ErrorNegocio.conflicto("El cobro se hizo con la garantía al finalizar el contrato; no se anula");
         }
         String texto = largo(obligatorio(motivo, "motivo", "Indique el motivo de la anulación"), 300, "motivo");
+        List<AlquilerAplicacion> aplicadas = aplicaciones.findByPagoId(p.getId());
+        // La renta de un mes con renta pagada de más ya se devolvió o se usó al finalizar: anularla la devolvería dos
+        // veces (cambio cobrar-ultimo-mes-alquiler).
+        for (AlquilerAplicacion a : aplicadas) {
+            if (AlquilerAplicacion.RENTA.equals(a.getConcepto()) && cuotasRepo.findById(a.getCuotaId())
+                    .map(q -> q.getRentaDevuelta().signum() > 0).orElse(false)) {
+                throw ErrorNegocio.conflicto("El cobro o pago se aplicó a la renta de un mes cuya renta pagada de más "
+                        + "ya se devolvió al finalizar el contrato; no se anula");
+            }
+        }
         dinero.exigirDisponible(p.getOrigen());
         Lugar l = new Lugar(p.getOrigen(), p.getSedeId(), p.getCajaId(), p.getApartadoId(), p.getCuentaId());
         for (AlquilerPagoMovimiento m : pagoMovimientos.findByPagoId(p.getId())) {
             dinero.revertir(l, m.getMovimientoId(), cajaId, ORIGEN_ANULACION, texto);
         }
         Map<UUID, AlquilerCuota> porId = new HashMap<>();
-        for (AlquilerAplicacion a : aplicaciones.findByPagoId(p.getId())) {
+        for (AlquilerAplicacion a : aplicadas) {
             AlquilerCuota q = porId.computeIfAbsent(a.getCuotaId(), k -> cuotasRepo.findById(k).orElseThrow());
             switch (a.getConcepto()) {
                 case AlquilerAplicacion.MORA -> q.setPagadoMora(q.getPagadoMora().subtract(a.getMonto()));
@@ -817,6 +835,16 @@ public class AlquileresServicio {
         if (d.fin().isBefore(c.getInicio())) {
             throw ErrorNegocio.validacion("fin", "La fecha de fin no puede ser anterior al inicio");
         }
+        String ultimoMes = texto(d.ultimoMes()) == null ? ULTIMO_COMPLETO : d.ultimoMes().trim();
+        if (!ULTIMO_COMPLETO.equals(ultimoMes) && !ULTIMO_PROPORCIONAL.equals(ultimoMes)) {
+            throw ErrorNegocio.validacion("ultimoMes", "El último mes se cobra COMPLETO o PROPORCIONAL");
+        }
+        // Por días con un fin futuro, los meses que faltan hasta el fin aún no existen: se devolvería la renta y la
+        // garantía sin cubrirlos.
+        if (ULTIMO_PROPORCIONAL.equals(ultimoMes) && d.fin().isAfter(Fechas.hoy())) {
+            throw ErrorNegocio.validacion("fin", "Para cobrar el último mes por días, la fecha de fin no puede ser "
+                    + "futura");
+        }
         c.setFin(d.fin());
         // Cuotas posteriores al fin sin pagos: se quitan con sus cargos
         for (AlquilerCuota q : cuotasRepo.findByContratoIdOrderByMesAsc(c.getId())) {
@@ -830,6 +858,14 @@ public class AlquileresServicio {
         }
         em.flush();
         LocalDate hoy = Fechas.hoy();
+        StringBuilder resumen = new StringBuilder("Fin " + d.fin());
+        BigDecimal rentaDeMas = BigDecimal.ZERO;
+        if (ULTIMO_PROPORCIONAL.equals(ultimoMes)) {
+            cuotas.cuotaDelMes(c, d.fin());
+            // La mora se calcula a hoy antes de bajar la renta.
+            rentaDeMas = rentaPorDias(c, refrescar(c, hoy), resumen);
+            em.flush();
+        }
         List<Estado> lista = refrescar(c, hoy);
         BigDecimal disponible = c.garantiaVigente() ? c.getGarantia() : BigDecimal.ZERO;
         List<DanoDatos> danos = d.danos() == null ? List.of() : d.danos();
@@ -838,16 +874,26 @@ public class AlquileresServicio {
             obligatorio(x.concepto(), "danos.concepto", "Indique el concepto del descuento");
             totalDanos = totalDanos.add(positivo(x.monto(), "danos.monto"));
         }
-        BigDecimal aplicado = deuda(lista).min(disponible);
-        BigDecimal resto = disponible.subtract(aplicado).subtract(totalDanos);
-        if (resto.signum() < 0) {
-            throw ErrorNegocio.validacion("danos", "Los descuentos superan la garantía disponible después de cubrir la "
-                    + "deuda (" + disponible.subtract(aplicado) + ")");
+        // Dos fuentes, primero la garantía y después la renta pagada de más: cubren la deuda, luego los daños, y lo
+        // que queda de cada una se devuelve por separado.
+        BigDecimal deuda = deuda(lista);
+        BigDecimal aplicado = deuda.min(disponible);
+        BigDecimal aplicadoRenta = deuda.subtract(aplicado).min(rentaDeMas);
+        BigDecimal libreGarantia = disponible.subtract(aplicado);
+        BigDecimal libreRenta = rentaDeMas.subtract(aplicadoRenta);
+        if (totalDanos.compareTo(libreGarantia.add(libreRenta)) > 0) {
+            throw ErrorNegocio.validacion("danos", "Los descuentos superan la garantía y la renta pagada de más "
+                    + "disponibles después de cubrir la deuda (" + libreGarantia.add(libreRenta) + ")");
         }
+        BigDecimal danosGarantia = totalDanos.min(libreGarantia);
+        BigDecimal resto = libreGarantia.subtract(danosGarantia);
+        BigDecimal restoRenta = libreRenta.subtract(totalDanos.subtract(danosGarantia));
         boolean cobrado = c.cobrado();
-        StringBuilder resumen = new StringBuilder("Fin " + d.fin());
+        Lugar l = disponible.signum() > 0 || rentaDeMas.signum() > 0
+                ? lugar(c, d.origen(), d.sedeId(), d.cajaId(), d.apartadoId(), d.cuentaId()) : null;
+        // Parte de cada daño que cubre la renta, después de lo que cubre la garantía
+        List<BigDecimal> danosRenta = new ArrayList<>();
         if (disponible.signum() > 0) {
-            Lugar l = lugar(c, d.origen(), d.sedeId(), d.cajaId(), d.apartadoId(), d.cuentaId());
             // La compensación de la garantía: sale en un COBRADO (se devuelve) y entra en un PAGADO (se recupera)
             String compensa = cobrado ? DEVOLUCION_GARANTIA : GARANTIA_RECUPERADA;
             if (aplicado.signum() > 0) {
@@ -866,8 +912,13 @@ public class AlquileresServicio {
                 }
                 resumen.append("; garantía aplicada a la deuda ").append(aplicado);
             }
+            BigDecimal queda = libreGarantia;
             for (DanoDatos x : danos) {
-                BigDecimal monto = positivo(x.monto(), "danos.monto");
+                BigDecimal total = positivo(x.monto(), "danos.monto");
+                BigDecimal monto = total.min(queda);
+                queda = queda.subtract(monto);
+                danosRenta.add(total.subtract(monto));
+                if (monto.signum() <= 0) continue;
                 String concepto = largo(x.concepto().trim(), 200, "danos.concepto");
                 AlquilerGarantia g = garantia(c, AlquilerGarantia.DESCUENTO, hoy, monto, concepto, l);
                 // Primero lo que entra, para que la regla de efectivo solo mire lo que de verdad sale
@@ -891,12 +942,109 @@ public class AlquileresServicio {
                 resumen.append(cobrado ? "; garantía devuelta " : "; garantía recuperada ").append(resto);
             }
             c.setGarantiaEstado(AlquilerContrato.LIQUIDADA);
+        } else {
+            danos.forEach(x -> danosRenta.add(x.monto()));
+        }
+        if (rentaDeMas.signum() > 0) {
+            liquidarRenta(c, l, hoy, lista, aplicadoRenta, danos, danosRenta, restoRenta, resumen);
         }
         c.setEstado(AlquilerContrato.FINALIZADO);
         String nota = largo(texto(d.nota()), 300, "nota");
         evento(c, "FINALIZACION", null, null, resumen + (nota == null ? "" : " — " + nota));
         em.flush();
         return vista(c, refrescar(c, hoy));
+    }
+
+    /**
+     * Cobra por días la renta del mes de fin y deja en cero la de los meses posteriores que quedaron por tener pagos.
+     * Lo pagado por encima de la renta nueva pasa a {@code rentaDevuelta}; devuelve su total. Los cargos y la mora no
+     * se reparten: si la cuota ya no debe renta ni cargos, su mora se fija para que no baje a cero.
+     */
+    private BigDecimal rentaPorDias(AlquilerContrato c, List<Estado> lista, StringBuilder resumen) {
+        LocalDate mesFin = mes(c.getFin());
+        BigDecimal total = BigDecimal.ZERO;
+        BigDecimal usada = BigDecimal.ZERO;
+        for (Estado e : lista) {
+            AlquilerCuota q = e.cuota();
+            if (q.getMes().isBefore(mesFin)) continue;
+            BigDecimal anterior = q.getRenta();
+            String detalle;
+            BigDecimal nueva;
+            if (q.getMes().equals(mesFin)) {
+                CalculoPeriodos.RentaPorDias r = CalculoPeriodos.rentaPorDias(anterior, c.getInicio(), c.getFin());
+                nueva = r.monto();
+                detalle = YearMonth.from(q.getMes()) + ": " + r.usados() + " de " + r.delMes() + " días";
+            } else {
+                nueva = BigDecimal.ZERO.setScale(2);
+                detalle = YearMonth.from(q.getMes()) + ": 0 días";
+            }
+            usada = usada.add(nueva);
+            if (nueva.compareTo(anterior) == 0) continue;
+            q.setRentaCompleta(anterior);
+            q.setRenta(nueva);
+            BigDecimal deMas = q.getPagadoRenta().subtract(nueva).max(BigDecimal.ZERO);
+            if (deMas.signum() > 0) {
+                q.setRentaDevuelta(deMas);
+                q.setPagadoRenta(nueva);
+                total = total.add(deMas);
+            }
+            if (e.saldoRenta().add(e.saldoCargos()).signum() <= 0) {
+                q.setMoraFijada(true);
+            }
+            evento(c, "ULTIMO_MES", q.getId(), nueva, detalle + ", de " + anterior.setScale(2) + " a "
+                    + nueva.setScale(2) + (deMas.signum() > 0 ? "; pagado de más " + deMas.setScale(2) : ""));
+        }
+        resumen.append("; último mes por días, renta usada ").append(usada.setScale(2));
+        if (total.signum() > 0) {
+            resumen.append(", renta pagada de más ").append(total.setScale(2));
+        }
+        return total;
+    }
+
+    /**
+     * La renta pagada de más, después de la garantía: cubre la deuda con un cobro o pago compensado, luego la parte de
+     * los daños que la garantía no alcanzó, y el resto se devuelve. Aparte de la garantía: en un COBRADO sale como
+     * DEVOLUCION_ALQUILER (GASTO) y en un PAGADO entra como ALQUILER_DEVUELTO (OTRO_INGRESO). Primero lo que entra.
+     */
+    private void liquidarRenta(AlquilerContrato c, Lugar l, LocalDate hoy, List<Estado> lista, BigDecimal aplicado,
+                               List<DanoDatos> danos, List<BigDecimal> danosRenta, BigDecimal resto,
+                               StringBuilder resumen) {
+        boolean cobrado = c.cobrado();
+        String compensa = cobrado ? DEVOLUCION_ALQUILER : ALQUILER_DEVUELTO;
+        if (aplicado.signum() > 0) {
+            AlquilerPago p = nuevoPago(c, l, hoy, aplicado, null, "Renta pagada de más", null, true);
+            Map<String, BigDecimal> porCategoria = aplicar(c, p, lista);
+            if (cobrado) {
+                moverPago(c, p, l, porCategoria);
+                mover(l, compensa, false, aplicado, hoy, ORIGEN_RENTA_DEVUELTA, c.getId(), c,
+                        "Renta pagada de más aplicada a la deuda");
+            } else {
+                mover(l, compensa, true, aplicado, hoy, ORIGEN_RENTA_DEVUELTA, c.getId(), c,
+                        "Renta pagada de más aplicada a la deuda");
+                moverPago(c, p, l, porCategoria);
+            }
+            resumen.append("; renta pagada de más aplicada a la deuda ").append(aplicado);
+        }
+        for (int i = 0; i < danos.size(); i++) {
+            BigDecimal monto = danosRenta.get(i);
+            if (monto.signum() <= 0) continue;
+            String concepto = largo(danos.get(i).concepto().trim(), 200, "danos.concepto");
+            if (cobrado) {
+                mover(l, DANOS_COBRADOS, true, monto, hoy, ORIGEN_RENTA_DEVUELTA, c.getId(), c, "Daños: " + concepto);
+                mover(l, compensa, false, monto, hoy, ORIGEN_RENTA_DEVUELTA, c.getId(), c,
+                        "Renta pagada de más retenida por daños");
+            } else {
+                mover(l, compensa, true, monto, hoy, ORIGEN_RENTA_DEVUELTA, c.getId(), c,
+                        "Renta pagada de más retenida por daños");
+                mover(l, ALQUILER, false, monto, hoy, ORIGEN_RENTA_DEVUELTA, c.getId(), c, "Daños: " + concepto);
+            }
+            resumen.append("; daños con renta pagada de más ").append(monto).append(" (").append(concepto).append(")");
+        }
+        if (resto.signum() > 0) {
+            mover(l, compensa, !cobrado, resto, hoy, ORIGEN_RENTA_DEVUELTA, c.getId(), c,
+                    cobrado ? "Devolución de alquiler" : "Alquiler devuelto");
+            resumen.append(cobrado ? "; alquiler devuelto " : "; alquiler recuperado ").append(resto.setScale(2));
+        }
     }
 
     private static UUID id(Registro r) {
@@ -1087,7 +1235,8 @@ public class AlquileresServicio {
                 e.cuota().getMora(), e.cuota().getMoraCondonada(), e.pagado(), e.saldo(), e.saldoMora(),
                 c.anulado() ? AlquilerContrato.ANULADO : e.estado(hoy),
                 e.cargos().stream().map(x -> new CargoVista(x.getId(), x.getConcepto(), x.getCategoria(), x.getMonto(),
-                        x.getPagado(), x.getServicioId(), x.getObligacionId())).toList())).toList();
+                        x.getPagado(), x.getServicioId(), x.getObligacionId())).toList(),
+                e.cuota().getRentaCompleta(), e.cuota().getRentaDevuelta())).toList();
         List<PagoVista> pagosV = pagos.findByContratoIdOrderByFechaAscCreadoEnAsc(c.getId()).stream()
                 .map(this::vista).toList();
         List<GarantiaVista> garantiasV = garantias.findByContratoIdOrderByRegistradoEnAsc(c.getId()).stream()

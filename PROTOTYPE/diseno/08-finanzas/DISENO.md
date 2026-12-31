@@ -52,7 +52,7 @@ En celular, el menú de abajo cambia a estas pantallas y el calendario muestra m
 - La mora se cuenta pasados los días de espera y hasta el día del pago. Un pago cubre primero la mora, después los cargos y al final el alquiler. Se perdona con una nota.
 - El alquiler cambia desde un mes que todavía no tenga pagos, con una nota.
 - Al terminar un contrato, la garantía cubre primero la deuda y después los daños. Lo que sobra se devuelve. Si no alcanza, la deuda queda por cobrar.
-- Al terminar un contrato se elige cómo se cobra el último mes: completo o por los días usados. Si ya se había pagado de más, esa parte se devuelve junto con la garantía.
+- Al terminar un contrato se elige cómo se cobra el último mes: completo o por los días usados. Por días, un mes siguiente ya pagado queda en cero. Lo pagado de más cubre la deuda que la garantía no alcance, y el resto se devuelve junto con la garantía, en un movimiento aparte.
 - Un contrato se anula solo si no tiene pagos ni garantía. Si ya los tiene, se termina.
 - En Impuestos se ven las fechas, no los montos. Una declaración se marca desde que termina su mes, y si pasó la fecha queda fuera de plazo.
 - El régimen cambia desde el primer mes sin presentar. Una empresa con RUC 20 no puede estar en el Nuevo RUS.
@@ -72,7 +72,6 @@ Falta en el backend:
 - **Editar un contrato:** no se puede corregir el teléfono, la mora ni la fecha de fin después de registrarlo.
 - **Dinero por sede:** la consulta suma las cuentas de toda la empresa en cada sede. La pantalla las separa.
 - **Interés antes de reprogramar:** el servidor recibe las cuotas ya armadas. La comparación con las de antes la hace la pantalla.
-- **Alquiler por días:** el sistema cobra el último mes completo. Falta calcularlo por días y devolver lo pagado de más.
 
 Necesita tu decisión:
 

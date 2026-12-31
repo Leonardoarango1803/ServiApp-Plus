@@ -69,4 +69,40 @@ class CalculoPeriodosTest {
         assertThat(CalculoPeriodos.parte("MONTO", new BigDecimal("15"), new BigDecimal("88.00")))
                 .isEqualByComparingTo("15.00");
     }
+
+    // ---------- Cambio cobrar-ultimo-mes-alquiler (#29): renta del último mes por días ----------
+
+    private static CalculoPeriodos.RentaPorDias dias(String renta, String inicio, String fin) {
+        return CalculoPeriodos.rentaPorDias(new BigDecimal(renta), f(inicio), f(fin));
+    }
+
+    @Test
+    void rentaPorDiasSegunElLargoDelMes() {
+        CalculoPeriodos.RentaPorDias feb = dias("600.00", "2026-01-01", "2027-02-14");
+        assertThat(feb.usados()).isEqualTo(14);
+        assertThat(feb.delMes()).isEqualTo(28);
+        assertThat(feb.monto()).isEqualByComparingTo("300.00");
+        assertThat(dias("580.00", "2027-01-01", "2028-02-14").monto()).isEqualByComparingTo("280.00");
+        assertThat(dias("580.00", "2027-01-01", "2028-02-14").delMes()).isEqualTo(29);
+        assertThat(dias("600.00", "2027-01-01", "2027-04-10").monto()).isEqualByComparingTo("200.00");
+        assertThat(dias("620.00", "2027-01-01", "2027-03-10").monto()).isEqualByComparingTo("200.00");
+    }
+
+    @Test
+    void rentaPorDiasEnLosBordes() {
+        // Un solo día, el mes entero y un contrato que empieza y termina el mismo mes.
+        assertThat(dias("600.00", "2027-01-01", "2027-04-01").monto()).isEqualByComparingTo("20.00");
+        CalculoPeriodos.RentaPorDias entero = dias("600.00", "2027-01-01", "2027-05-31");
+        assertThat(entero.usados()).isEqualTo(31);
+        assertThat(entero.monto()).isEqualByComparingTo("600.00");
+        CalculoPeriodos.RentaPorDias corto = dias("600.00", "2027-04-11", "2027-04-20");
+        assertThat(corto.usados()).isEqualTo(10);
+        assertThat(corto.delMes()).isEqualTo(30);
+        assertThat(corto.monto()).isEqualByComparingTo("200.00");
+        assertThat(dias("600.00", "2027-04-20", "2027-04-20").monto()).isEqualByComparingTo("20.00");
+        // A dos decimales, con la mitad hacia arriba: 100 × 5 / 31 = 16.129 y 0.05 × 14 / 28 = 0.025.
+        assertThat(dias("100.00", "2027-01-01", "2027-07-05").monto()).isEqualByComparingTo("16.13");
+        assertThat(dias("0.05", "2027-01-01", "2027-02-14").monto()).isEqualByComparingTo("0.03");
+        assertThat(dias("0.10", "2027-01-01", "2027-04-15").monto()).isEqualByComparingTo("0.05");
+    }
 }
