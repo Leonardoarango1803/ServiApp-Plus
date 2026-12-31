@@ -108,6 +108,9 @@ class CajaPorSedeTest extends PruebaCaja {
         Map<String, Supplier<Respuesta>> casos = new LinkedHashMap<>();
         casos.put("movimiento", () -> movimiento(delNorte, sesionCentro, "EGRESO", "SERVICIOS", 10, "Luz", null));
         casos.put("separar", () -> separar(delNorte, sesionCentro, 10, null));
+        casos.put("contar", () -> contar(delNorte, sesionCentro, 200));
+        casos.put("pasar del fondo", () -> post_("/api/v1/fondo-guardado/pases-a-caja", delNorte, Map.of("sesionId",
+                sesionCentro, "monto", 10, "responsable", "Leo", "motivo", "Sencillo")));
         casos.put("cerrar", () -> cerrar(delNorte, sesionCentro, Map.of("contado", 200)));
         casos.put("abrir", () -> abrir(delNorte, libre, 10));
         casos.put("abrir una desactivada", () -> abrir(delNorte, apagada, 10));
@@ -128,7 +131,10 @@ class CajaPorSedeTest extends PruebaCaja {
         String propia = abrirOk(delNorte, cajaNorte, 50);
         ok(get_(S + propia, delNorte));
         ok(separar(delNorte, propia, 10, null));
-        ok(cerrar(delNorte, propia, Map.of("contado", 40)));
+        ok(post_("/api/v1/fondo-guardado/pases-a-caja", delNorte, Map.of("sesionId", propia, "monto", 10, "responsable",
+                "Leo", "motivo", "Sencillo")));
+        ok(contar(delNorte, propia, 50));
+        ok(cerrar(delNorte, propia, Map.of("contado", 50)));
         ok(put_("/api/v1/cajas/" + cajaNorte, delNorte, Map.of("nombre", "Caja 1")));
         assertThat(get_(S + UUID.randomUUID(), delNorte).estado()).isEqualTo(404);
         assertThat(cerrar(delNorte, UUID.randomUUID().toString(), Map.of("contado", 1)).estado()).isEqualTo(404);

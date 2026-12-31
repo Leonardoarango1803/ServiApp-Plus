@@ -24,9 +24,11 @@ import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
 
 import pe.gestion.caja.datos.Caja;
+import pe.gestion.caja.datos.CajaConteo;
 import pe.gestion.caja.datos.CajaMovimiento;
 import pe.gestion.caja.datos.CajaSesion;
 import pe.gestion.caja.datos.RepositoriosCaja.CajaRepositorio;
+import pe.gestion.caja.datos.RepositoriosCaja.ConteoRepositorio;
 import pe.gestion.caja.datos.RepositoriosCaja.MovimientoRepositorio;
 import pe.gestion.caja.datos.RepositoriosCaja.SesionRepositorio;
 import pe.gestion.caja.servicio.CategoriasCaja.Categoria;
@@ -47,7 +49,8 @@ import pe.gestion.ventas.VentasApi;
 /**
  * Sesiones de caja: apertura con el fondo que quedó, movimientos manuales por categoría y naturaleza, separación
  * al fondo de guardado y cierre. El cierre cuadra según el modo de ventas de la sede: arqueo contra el esperado en
- * DETALLADO o AMBOS, o cálculo de las ventas en efectivo que alimenta el reporte diario en REPORTE_DIARIO.
+ * DETALLADO o AMBOS, o cálculo de las ventas en efectivo que alimenta el reporte diario en REPORTE_DIARIO. Quien no
+ * supervisa cuenta sin saber cuánto debía haber: lo ve al registrar un conteo, que ya no se puede editar ni borrar.
  */
 @Service
 public class SesionesServicio {
@@ -65,6 +68,10 @@ public class SesionesServicio {
 
     public record Denominacion(BigDecimal denominacion, Integer cantidad) {}
 
+    public record ConteoDatos(BigDecimal contado, List<Denominacion> desglose) {}
+
+    public record PaseDatos(UUID sesionId, UUID apartadoId, BigDecimal monto, String motivo, String responsable) {}
+
     public record CierreDatos(BigDecimal contado, List<Denominacion> desglose, Map<String, BigDecimal> declarados,
                               String observaciones, String justificacion, BigDecimal ventaSinRegistro,
                               BigDecimal guardado, List<FondoServicio.Reparto> apartados) {}
@@ -73,6 +80,13 @@ public class SesionesServicio {
                                   String medioPago, boolean efectivo, BigDecimal monto, UUID referenciaId,
                                   UUID empleadoId, String motivo, UUID usuarioId, OffsetDateTime fechaHora,
                                   boolean reversion, UUID proveedorId, String proveedor, UUID cuentaId) {}
+
+    /** Conteo con lo que debía haber en ese momento; {@code diferencia} es negativa si faltaba. */
+    public record ConteoVista(UUID id, int orden, BigDecimal contado, Map<String, Integer> desglose, BigDecimal esperado,
+                              BigDecimal diferencia, UUID usuarioId, OffsetDateTime fechaHora) {}
+
+    /** Los dos registros de un paso del fondo a la caja. */
+    public record PaseVista(FondoServicio.MovimientoVista salida, MovimientoVista ingreso) {}
 
     public record Resumen(Map<String, BigDecimal> porMedioPago, Map<String, BigDecimal> egresosPorNaturaleza,
                           Map<String, BigDecimal> ingresosPorNaturaleza, BigDecimal totalEgresos,
@@ -86,10 +100,12 @@ public class SesionesServicio {
                               Map<String, Integer> desglose, Map<String, BigDecimal> declarados, BigDecimal diferencia,
                               String justificacion, BigDecimal ventaSinRegistro, BigDecimal ventasEfectivoCalculadas,
                               BigDecimal guardado, BigDecimal queda, String observaciones, Boolean deteccionFaltantes,
-                              Resumen resumen, List<MovimientoVista> movimientos) {}
+                              Resumen resumen, List<MovimientoVista> movimientos,
+                              List<ConteoVista> conteos) {}
 
     private final SesionRepositorio sesiones;
     private final MovimientoRepositorio movimientos;
+    private final ConteoRepositorio conteos;
     private final CajaRepositorio cajas;
     private final CajasServicio cajasServicio;
     private final CategoriasCaja categorias;
@@ -105,8 +121,8 @@ public class SesionesServicio {
     @PersistenceContext
     private EntityManager em;
 
-    SesionesServicio(SesionRepositorio sesiones, MovimientoRepositorio movimientos, CajaRepositorio cajas,
-                     CajasServicio cajasServicio, CategoriasCaja categorias, ConfiguracionCaja configuracion,
+    SesionesServicio(SesionRepositorio sesiones, MovimientoRepositorio movimientos, ConteoRepositorio conteos,
+                     CajaRepositorio cajas, CajasServicio cajasServicio, CategoriasCaja categorias, ConfiguracionCaja configuracion,
                      FondoServicio fondo, VentasApi ventas, SedeConsulta sedes, AccesoModulo acceso,
                      ObjectProvider<CargosPersonal> personal, ObjectProvider<MovimientosCuentas> cuentas,
                      RegistroAuditoria auditoria) {
@@ -114,6 +130,7 @@ public class SesionesServicio {
         this.cuentas = cuentas;
         this.sesiones = sesiones;
         this.movimientos = movimientos;
+        this.conteos = conteos;
         this.cajas = cajas;
         this.cajasServicio = cajasServicio;
         this.categorias = categorias;
@@ -129,8 +146,18 @@ public class SesionesServicio {
         return v.setScale(2, RoundingMode.HALF_UP);
     }
 
-    private static boolean supervisor() {
+    static boolean supervisor() {
         return UsuarioActual.permisos().contains(SUPERVISAR);
+    }
+
+    /** Con el total del día las ventas no entran al esperado, así que no hay nada que contar a ciegas. */
+    private boolean arqueo(CajaSesion s) {
+        return !REPORTE_DIARIO.equals(ventas.modo(s.getSedeId()));
+    }
+
+    /** El esperado de una sesión abierta que se arquea lo ve solo quien supervisa. */
+    private boolean ocultaEsperado(CajaSesion s) {
+        return s.abierta() && !supervisor() && arqueo(s);
     }
 
     // ---------- Apertura ----------
@@ -217,11 +244,28 @@ public class SesionesServicio {
 
     /** En REPORTE_DIARIO las ventas no se registran, así que el efectivo del cajón no se conoce hasta contarlo. */
     void exigirEfectivo(CajaSesion s, BigDecimal monto) {
-        if (REPORTE_DIARIO.equals(ventas.modo(s.getSedeId()))) {
+        if (!arqueo(s)) {
             return;
         }
-        BigDecimal disponible = esperado(s, movimientos.findBySesionIdOrderByFechaHoraAsc(s.getId()));
+        exigirEfectivo(s, monto, esperado(s));
+    }
+
+    /**
+     * Compara al final, con todo lo demás ya guardado: si otro error saliera después de esta comparación, repetir una
+     * operación que siempre falla diría cuánto efectivo hay sin dejar rastro.
+     */
+    private void exigirEfectivoAlFinal(CajaSesion s, BigDecimal monto, BigDecimal disponible) {
+        em.flush();
+        if (arqueo(s)) {
+            exigirEfectivo(s, monto, disponible);
+        }
+    }
+
+    private static void exigirEfectivo(CajaSesion s, BigDecimal monto, BigDecimal disponible) {
         if (disponible.compareTo(monto) < 0) {
+            if (!supervisor()) {
+                throw ErrorNegocio.regla("EFECTIVO_INSUFICIENTE", "La caja no tiene suficiente efectivo");
+            }
             throw ErrorNegocio.regla("EFECTIVO_INSUFICIENTE", "La caja solo tiene " + disponible.toPlainString()
                     + " en efectivo").con("disponible", disponible);
         }
@@ -256,18 +300,19 @@ public class SesionesServicio {
         if (!CajaMovimiento.INGRESO.equals(tipo) && !CajaMovimiento.EGRESO.equals(tipo)) {
             throw ErrorNegocio.validacion("tipo", "El tipo debe ser INGRESO o EGRESO");
         }
-        if (d.monto() == null || d.monto().signum() <= 0) {
-            throw ErrorNegocio.validacion("monto", "El monto debe ser mayor que cero");
-        }
+        BigDecimal monto = FondoServicio.positivo(d.monto(), "monto");
         if (d.motivo() == null || d.motivo().isBlank()) {
             throw ErrorNegocio.validacion("motivo", "El motivo es obligatorio");
         }
-        BigDecimal monto = dinero(d.monto());
+        FondoServicio.hasta(d.motivo().trim(), 300, "motivo");
         boolean egreso = CajaMovimiento.EGRESO.equals(tipo);
         Categoria c = categorias.requerida(egreso ? ListasValores.CATEGORIA_EGRESO_CAJA
                 : ListasValores.CATEGORIA_INGRESO_CAJA, d.categoria(), "categoria");
         if (c.sistema()) {
             throw ErrorNegocio.validacion("categoria", "Para guardar dinero use la separación al fondo de guardado");
+        }
+        if (egreso && c.naturaleza() == Naturaleza.RETIRO_DUENO && !supervisor()) {
+            throw ErrorNegocio.accesoDenegado("ACCESO_DENEGADO", "El retiro del dueño lo registra quien supervisa la caja");
         }
         validarEmpleado(c.naturaleza(), d.empleadoId());
         // Con FINANZAS activo, un depósito indica la cuenta a la que va el efectivo
@@ -281,9 +326,7 @@ public class SesionesServicio {
         }
         CajaSesion s = bloquearAbierta(sesionId);
         autorizarOperacion(s);
-        if (egreso) {
-            exigirEfectivo(s, monto);
-        }
+        BigDecimal disponible = esperado(s);
         CajaMovimiento m = movimientos.save(new CajaMovimiento(s.getId(), tipo, CajaMovimiento.MANUAL, c.codigo(),
                 c.naturaleza().name(), categorias.medioEfectivo(), true, monto, null, d.empleadoId(), d.motivo().trim(),
                 UsuarioActual.requerido()));
@@ -296,6 +339,9 @@ public class SesionesServicio {
             personalDisponible().registrarCargo(CargosPersonal.ADELANTO, d.empleadoId(), s.getFecha(), monto,
                     d.motivo().trim(), "CAJA", m.getId());
         }
+        if (egreso) {
+            exigirEfectivoAlFinal(s, monto, disponible);
+        }
         auditarMovimiento(s, m);
         return vista(m);
     }
@@ -303,20 +349,19 @@ public class SesionesServicio {
     @Transactional
     public MovimientoVista separar(UUID sesionId, SeparacionDatos d) {
         exigirSede(sesionId);
-        if (d.monto() == null || d.monto().signum() <= 0) {
-            throw ErrorNegocio.validacion("monto", "El monto debe ser mayor que cero");
-        }
-        BigDecimal monto = dinero(d.monto());
+        BigDecimal monto = FondoServicio.positivo(d.monto(), "monto");
         CajaSesion s = bloquearAbierta(sesionId);
         autorizarOperacion(s);
-        exigirEfectivo(s, monto);
-        String motivo = d.motivo() == null || d.motivo().isBlank() ? "Separación al fondo de guardado" : d.motivo().trim();
+        BigDecimal disponible = esperado(s);
+        String motivo = d.motivo() == null || d.motivo().isBlank() ? "Separación al fondo de guardado"
+                : FondoServicio.hasta(d.motivo().trim(), 300, "motivo");
         CajaMovimiento m = movimientos.save(new CajaMovimiento(s.getId(), CajaMovimiento.EGRESO,
                 CajaMovimiento.SEPARACION, CategoriasCaja.GUARDADO, Naturaleza.TRASLADO.name(),
                 categorias.medioEfectivo(), true, monto, null, null, motivo, UsuarioActual.requerido()));
         fondo.ingresarDesdeCaja(s.getSedeId(), CajaMovimiento.SEPARACION, monto,
                 d.apartadoId() == null ? List.of() : List.of(new FondoServicio.Reparto(d.apartadoId(), monto)),
                 s.getFecha(), s.getId(), motivo);
+        exigirEfectivoAlFinal(s, monto, disponible);
         auditoria.accion(Accion.de(Modulos.CAJA, "CAJA.DINERO_SEPARADO", "CAJA_MOVIMIENTO", m.getId())
                 .sede(s.getSedeId())
                 .detalle("sesionId", s.getId())
@@ -324,6 +369,34 @@ public class SesionesServicio {
                 .detalle("apartadoId", d.apartadoId())
                 .detalle("motivo", motivo));
         return vista(m);
+    }
+
+    /**
+     * Pasa dinero del saldo general del fondo, o de un apartado, a la sesión: la salida y el ingreso van juntos y cada
+     * uno apunta al otro. Bloquea la sesión antes que el fondo, igual que la separación.
+     */
+    @Transactional
+    public PaseVista pasarDelFondo(PaseDatos d) {
+        if (d.sesionId() == null) {
+            throw ErrorNegocio.validacion("sesionId", "Indique la sesión de caja que recibe el dinero");
+        }
+        exigirSede(d.sesionId());
+        CajaSesion s = bloquearAbierta(d.sesionId());
+        FondoServicio.MovimientoVista salida = fondo.salidaACaja(s.getSedeId(), d.apartadoId(), d.monto(), s.getFecha(),
+                d.responsable(), d.motivo(), s.getId());
+        CajaMovimiento m = movimientos.save(new CajaMovimiento(s.getId(), CajaMovimiento.INGRESO,
+                CajaMovimiento.PASE_DEL_FONDO, CategoriasCaja.REPOSICION_FONDO, Naturaleza.TRASLADO.name(),
+                categorias.medioEfectivo(), true, salida.monto(), salida.id(), null, salida.motivo(),
+                UsuarioActual.requerido()));
+        auditoria.accion(Accion.de(Modulos.CAJA, "CAJA.FONDO_A_CAJA", "CAJA_MOVIMIENTO", m.getId())
+                .sede(s.getSedeId())
+                .detalle("sesionId", s.getId())
+                .detalle("fondoMovimientoId", salida.id())
+                .detalle("apartadoId", d.apartadoId())
+                .detalle("monto", salida.monto())
+                .detalle("responsable", salida.responsable())
+                .detalle("motivo", salida.motivo()));
+        return new PaseVista(salida, vista(m));
     }
 
     /** Auditoría de un movimiento manual de dinero en la sesión, con su sede. */
@@ -343,11 +416,11 @@ public class SesionesServicio {
 
     // ---------- Cierre ----------
 
-    private static BigDecimal contado(CierreDatos d) {
+    private static BigDecimal contado(BigDecimal declarado, List<Denominacion> desglose) {
         BigDecimal porDesglose = null;
-        if (d.desglose() != null && !d.desglose().isEmpty()) {
+        if (desglose != null && !desglose.isEmpty()) {
             porDesglose = BigDecimal.ZERO;
-            for (Denominacion x : d.desglose()) {
+            for (Denominacion x : desglose) {
                 if (x.denominacion() == null || x.denominacion().signum() <= 0 || x.cantidad() == null
                         || x.cantidad() < 0) {
                     throw ErrorNegocio.validacion("desglose", "Cada denominación requiere un valor positivo y una cantidad");
@@ -356,21 +429,21 @@ public class SesionesServicio {
             }
             porDesglose = dinero(porDesglose);
         }
-        if (porDesglose != null && d.contado() != null && dinero(d.contado()).compareTo(porDesglose) != 0) {
+        if (porDesglose != null && declarado != null && dinero(declarado).compareTo(porDesglose) != 0) {
             throw ErrorNegocio.validacion("contado", "El contado no coincide con el desglose ("
                     + porDesglose.toPlainString() + ")");
         }
-        BigDecimal c = porDesglose != null ? porDesglose : d.contado();
+        BigDecimal c = porDesglose != null ? porDesglose : declarado;
         if (c == null || c.signum() < 0) {
             throw ErrorNegocio.validacion("contado", "Declare el efectivo contado");
         }
         return dinero(c);
     }
 
-    private static Map<String, Integer> desglose(CierreDatos d) {
-        if (d.desglose() == null || d.desglose().isEmpty()) return null;
+    private static Map<String, Integer> desglose(List<Denominacion> desglose) {
+        if (desglose == null || desglose.isEmpty()) return null;
         Map<String, Integer> m = new LinkedHashMap<>();
-        d.desglose().forEach(x -> m.merge(x.denominacion().stripTrailingZeros().toPlainString(), x.cantidad(),
+        desglose.forEach(x -> m.merge(x.denominacion().stripTrailingZeros().toPlainString(), x.cantidad(),
                 Integer::sum));
         return m;
     }
@@ -391,18 +464,60 @@ public class SesionesServicio {
         return r;
     }
 
-    @Transactional
-    public SesionVista cerrar(UUID sesionId, CierreDatos d) {
+    /** Bloquea la sesión para contarla o cerrarla: solo su titular o quien supervisa. */
+    private CajaSesion bloquearParaArqueo(UUID sesionId) {
         exigirSede(sesionId);
         CajaSesion s = bloquearAbierta(sesionId);
-        UUID usuario = UsuarioActual.requerido();
-        if (!s.getUsuarioId().equals(usuario) && !supervisor()) {
-            throw ErrorNegocio.accesoDenegado("SESION_AJENA", "Solo el titular o un supervisor cierra la sesión");
+        if (!s.getUsuarioId().equals(UsuarioActual.requerido()) && !supervisor()) {
+            throw ErrorNegocio.accesoDenegado("SESION_AJENA", "Solo el titular o un supervisor cuenta o cierra la sesión");
         }
-        BigDecimal contado = contado(d);
+        return s;
+    }
+
+    /** Guarda el efectivo contado y recién entonces dice cuánto debía haber. */
+    @Transactional
+    public ConteoVista contar(UUID sesionId, ConteoDatos d) {
+        CajaSesion s = bloquearParaArqueo(sesionId);
+        if (!arqueo(s)) {
+            throw ErrorNegocio.regla("CONTEO_NO_APLICA",
+                    "La sede registra solo el total del día: el efectivo se cuenta al cerrar la caja");
+        }
+        BigDecimal contado = contado(d.contado(), d.desglose());
+        int orden = conteos.findFirstBySesionIdOrderByOrdenDesc(s.getId()).map(CajaConteo::getOrden).orElse(0) + 1;
+        CajaConteo c = conteos.save(new CajaConteo(s.getId(), orden, contado, desglose(d.desglose()), esperado(s),
+                UsuarioActual.requerido()));
+        auditoria.accion(Accion.de(Modulos.CAJA, "CAJA.CONTEO_REGISTRADO", "CAJA_SESION", s.getId())
+                .sede(s.getSedeId())
+                .detalle("orden", orden)
+                .detalle("contado", contado)
+                .detalle("esperado", c.getEsperado())
+                .detalle("diferencia", contado.subtract(c.getEsperado())));
+        return vista(c);
+    }
+
+    /** Sin supervisar se cierra con lo que uno mismo contó: el último conteo, con el mismo monto y sin cambios después. */
+    private void exigirConteoVigente(CajaSesion s, BigDecimal contado, BigDecimal esperado) {
+        boolean vigente = conteos.findFirstBySesionIdOrderByOrdenDesc(s.getId())
+                .filter(c -> c.getUsuarioId().equals(UsuarioActual.requerido()))
+                .filter(c -> c.getContado().compareTo(contado) == 0 && c.getEsperado().compareTo(esperado) == 0)
+                .isPresent();
+        if (!vigente) {
+            throw ErrorNegocio.regla("CONTEO_REQUERIDO", "Registre el conteo del efectivo antes de cerrar. Si hubo "
+                    + "movimientos después de contar o el monto es otro, cuente otra vez");
+        }
+    }
+
+    @Transactional
+    public SesionVista cerrar(UUID sesionId, CierreDatos d) {
+        CajaSesion s = bloquearParaArqueo(sesionId);
+        UUID usuario = UsuarioActual.requerido();
+        BigDecimal contado = contado(d.contado(), d.desglose());
         Map<String, BigDecimal> declarados = declarados(d);
         String modo = ventas.modo(s.getSedeId());
-        BigDecimal esperado = esperado(s, movimientos.findBySesionIdOrderByFechaHoraAsc(s.getId()));
+        BigDecimal esperado = esperado(s);
+        if (!REPORTE_DIARIO.equals(modo) && !supervisor()) {
+            exigirConteoVigente(s, contado, esperado);
+        }
 
         BigDecimal diferencia = null;
         BigDecimal ventaSinRegistro = null;
@@ -456,7 +571,7 @@ public class SesionesServicio {
         BigDecimal queda = contado.subtract(guardado);
 
         String estadoAntes = s.getEstado();
-        s.cerrar(new CajaSesion.Cierre(usuario, modo, esperado, contado, desglose(d), declarados, diferencia,
+        s.cerrar(new CajaSesion.Cierre(usuario, modo, esperado, contado, desglose(d.desglose()), declarados, diferencia,
                 blanco(d.justificacion()), ventaSinRegistro, calculadas, guardado, queda, blanco(d.observaciones())));
         sesiones.saveAndFlush(s);
         auditoria.accion(Accion.de(Modulos.CAJA, "CAJA.SESION_CERRADA", "CAJA_SESION", s.getId())
@@ -543,7 +658,7 @@ public class SesionesServicio {
                 v.abiertaEn(), v.cerradaEn(), v.cerradaPor(), v.modoVentas(), v.fondoPropuesto(), v.fondoInicial(),
                 v.diferenciaApertura(), v.esperado(), v.contado(), v.desglose(), v.declarados(), v.diferencia(),
                 v.justificacion(), v.ventaSinRegistro(), v.ventasEfectivoCalculadas(), v.guardado(), v.queda(),
-                v.observaciones(), v.deteccionFaltantes(), v.resumen(), null);
+                v.observaciones(), v.deteccionFaltantes(), v.resumen(), null, v.conteos());
     }
 
     private static MovimientoVista vista(CajaMovimiento m) {
@@ -551,6 +666,11 @@ public class SesionesServicio {
                 m.getMedioPago(), m.isEfectivo(), m.getMonto(), m.getReferenciaId(), m.getEmpleadoId(), m.getMotivo(),
                 m.getUsuarioId(), m.getFechaHora(), m.isReversion(), m.getProveedorId(), m.getProveedor(),
                 m.getCuentaId());
+    }
+
+    private static ConteoVista vista(CajaConteo c) {
+        return new ConteoVista(c.getId(), c.getOrden(), c.getContado(), c.getDesglose(), c.getEsperado(),
+                c.getContado().subtract(c.getEsperado()), c.getUsuarioId(), c.getFechaHora());
     }
 
     /** Aporte a los egresos: un egreso suma y un ingreso de reversión (que deshace un egreso) resta. */
@@ -567,8 +687,9 @@ public class SesionesServicio {
         return m.isReversion() ? m.getMonto().negate() : m.getMonto();
     }
 
-    private Resumen resumen(List<CajaMovimiento> ms) {
-        Map<String, BigDecimal> porMedio = ms.stream().filter(m -> m.getNaturaleza() == null)
+    private Resumen resumen(List<CajaMovimiento> ms, boolean sinEfectivo) {
+        Map<String, BigDecimal> porMedio = ms.stream()
+                .filter(m -> m.getNaturaleza() == null && !(sinEfectivo && m.isEfectivo()))
                 .collect(Collectors.groupingBy(CajaMovimiento::getMedioPago, TreeMap::new,
                         Collectors.reducing(BigDecimal.ZERO, CajaMovimiento::neto, BigDecimal::add)));
         // Un ingreso de reversión resta del egreso que deshace y no cuenta como ingreso que no es venta.
@@ -589,16 +710,25 @@ public class SesionesServicio {
         return new Resumen(porMedio, egresos, ingresos, totalEgresos, gasto);
     }
 
+    /** Mientras el esperado se oculta, tampoco se ven los conteos de otros: dirían cuánto debía haber. */
+    private List<ConteoVista> conteos(CajaSesion s, boolean soloPropios) {
+        return conteos.findBySesionIdOrderByOrdenAsc(s.getId()).stream()
+                .filter(c -> !soloPropios || c.getUsuarioId().equals(UsuarioActual.requerido()))
+                .map(SesionesServicio::vista).toList();
+    }
+
     private SesionVista vista(CajaSesion s) {
         List<CajaMovimiento> ms = movimientos.findBySesionIdOrderByFechaHoraAsc(s.getId());
         String codigo = cajas.findById(s.getCajaId()).map(Caja::getCodigo).orElse(null);
-        BigDecimal esperado = s.abierta() ? esperado(s, ms) : s.getEsperado();
+        boolean oculta = ocultaEsperado(s);
+        BigDecimal esperado = oculta ? null : s.abierta() ? esperado(s, ms) : s.getEsperado();
         Boolean deteccion = s.abierta() ? null : !REPORTE_DIARIO.equals(s.getModoVentas());
         return new SesionVista(s.getId(), s.getCajaId(), codigo, s.getSedeId(), s.getUsuarioId(), s.getEstado(),
                 s.getFecha(), s.getAbiertaEn(), s.getCerradaEn(), s.getCerradaPor(), s.getModoVentas(),
                 s.getFondoPropuesto(), s.getFondoInicial(), s.getDiferenciaApertura(), esperado, s.getContado(),
                 s.getDesglose(), s.getDeclarados(), s.getDiferencia(), s.getJustificacion(), s.getVentaSinRegistro(),
                 s.getVentasEfectivoCalculadas(), s.getGuardado(), s.getQueda(), s.getObservaciones(), deteccion,
-                resumen(ms), ms.stream().map(SesionesServicio::vista).toList());
+                resumen(ms, oculta), ms.stream().map(SesionesServicio::vista).toList(),
+                conteos(s, oculta));
     }
 }

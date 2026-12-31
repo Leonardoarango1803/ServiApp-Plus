@@ -15,12 +15,16 @@ En modo DETALLADO o AMBOS, mientras una sesión está abierta, el sistema MUST N
 - **WHEN** un cajero sin CAJA:SUPERVISAR intenta un egreso de 200.00 con efectivo esperado de 130.00
 - **THEN** el sistema lo rechaza con el código EFECTIVO_INSUFICIENTE, sin decir cuánto hay
 
+#### Scenario: Error que no depende del efectivo
+- **WHEN** un cajero sin CAJA:SUPERVISAR intenta separar dinero a un apartado que no existe, con un monto mayor y otro menor al efectivo esperado
+- **THEN** los dos intentos responden el mismo error, y nada cambia
+
 #### Scenario: Sede que registra solo el total del día
 - **WHEN** en modo REPORTE_DIARIO un cajero consulta su sesión abierta
 - **THEN** la respuesta trae el efectivo esperado como antes de este cambio
 
 ### Requirement: Conteo antes de cerrar
-En modo DETALLADO o AMBOS, el titular de una sesión abierta, o un usuario con CAJA:SUPERVISAR, SHALL poder registrar el efectivo contado, opcionalmente por denominación, sin cerrar la sesión. El sistema MUST guardar cada conteo con el efectivo esperado en ese momento, el usuario y la hora, y recién entonces responder con la diferencia. Un conteo MUST NOT editarse ni borrarse. Un conteo es vigente si es el último de la sesión y el efectivo esperado no cambió desde que se registró.
+En modo DETALLADO o AMBOS, el titular de una sesión abierta, o un usuario con CAJA:SUPERVISAR, SHALL poder registrar el efectivo contado, opcionalmente por denominación, sin cerrar la sesión. El sistema MUST guardar cada conteo con el efectivo esperado en ese momento, el usuario y la hora, y recién entonces responder con la diferencia. Un conteo MUST NOT editarse ni borrarse. Un conteo es vigente si es el último de la sesión, lo registró quien cierra y el efectivo esperado no cambió desde entonces. Mientras la sesión sigue abierta, quien no tiene CAJA:SUPERVISAR MUST ver solo sus propios conteos.
 
 #### Scenario: Primer conteo del cajero
 - **WHEN** un cajero cuenta 120.00 en una sesión con efectivo esperado de 130.00
@@ -33,6 +37,10 @@ En modo DETALLADO o AMBOS, el titular de una sesión abierta, o un usuario con C
 #### Scenario: Ventas después de contar
 - **WHEN** después de un conteo la sesión recibe otra venta en efectivo y el cajero la consulta
 - **THEN** ve lo que debía haber cuando contó, pero no el efectivo esperado actual
+
+#### Scenario: Conteo de control de la encargada
+- **WHEN** una encargada con CAJA:SUPERVISAR cuenta 130.00 en la sesión abierta de un cajero y el cajero la consulta
+- **THEN** el cajero no ve ese conteo, y para cerrar debe registrar el suyo
 
 #### Scenario: Conteo de una sesión ajena
 - **WHEN** un cajero sin CAJA:SUPERVISAR intenta registrar un conteo en la sesión de otro cajero

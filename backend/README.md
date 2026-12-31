@@ -512,9 +512,9 @@ El módulo `CAJA` depende de `VENTAS` y está en los planes PRUEBA y PRO. Sus pe
 | Permiso | Permite |
 |---|---|
 | `CAJA:VER` | Ver cajas, sus propias sesiones y el fondo de guardado |
-| `CAJA:OPERAR` | Abrir, registrar movimientos, separar al fondo, cerrar y registrar entradas, salidas y traspasos del fondo |
-| `CAJA:SUPERVISAR` | Ver y cerrar las sesiones de otros usuarios |
-| `CAJA:CONFIGURAR` | Crear y desactivar cajas, configurar la caja y crear o cerrar apartados |
+| `CAJA:OPERAR` | Abrir, registrar movimientos, separar al fondo, contar, cerrar, registrar entradas del fondo y sacar de él para gastos y mercadería |
+| `CAJA:SUPERVISAR` | Ver, contar y cerrar las sesiones de otros usuarios y ver el efectivo esperado de una sesión abierta. Junto con `CAJA:OPERAR`: las demás salidas del fondo, el retiro del dueño desde la caja y pasar dinero del fondo a una caja |
+| `CAJA:CONFIGURAR` | Crear y desactivar cajas, configurar la caja, crear o cerrar apartados y traspasar entre ellos |
 
 Parámetros (por empresa o por sede, con `PUT /api/v1/cajas/configuracion`):
 
@@ -528,6 +528,14 @@ El cierre depende del modo de ventas de la sede:
 
 - En DETALLADO o AMBOS se arquea el contado contra el esperado. El sobrante puede clasificarse como venta sin registro, que entra al resumen de ventas.
 - En REPORTE_DIARIO las ventas en efectivo se calculan como contado − esperado (contado + egresos − fondo − ingresos que no son venta). Ese monto y lo declarado por otros medios alimentan el reporte diario del día.
+
+**Arqueo a ciegas.** En DETALLADO o AMBOS, quien no tiene `CAJA:SUPERVISAR` cuenta sin saber cuánto debe haber:
+
+- Una sesión abierta llega sin `esperado` ni el efectivo de `resumen.porMedioPago`, y `EFECTIVO_INSUFICIENTE` no dice cuánto hay.
+- `POST /api/v1/cajas/sesiones/{id}/conteos` guarda lo contado, con el monto, el desglose o los dos, y recién entonces responde el esperado y la diferencia. Se puede contar otra vez. Los conteos no se editan ni se borran, y la sesión los muestra en orden. Mientras sigue abierta, cada quien ve solo los suyos; quien supervisa, todos.
+- Para cerrar, el último conteo debe ser de quien cierra y tener el mismo monto y el efectivo esperado no debe haber cambiado. Si no, responde 422 `CONTEO_REQUERIDO`. Quien supervisa cierra sin contar antes.
+
+En REPORTE_DIARIO no se oculta nada ni se cuenta antes: un conteo responde 422 `CONTEO_NO_APLICA`.
 
 En los dos casos se puede guardar parte del contado en el fondo de guardado. Lo que queda se propone como fondo en la siguiente apertura.
 
@@ -548,12 +556,15 @@ Las categorías de ingreso solo admiten `FINANCIAMIENTO` y `TRASLADO`. El medio 
 
 **Por sede.** Quien no tiene acceso a todas las sedes trabaja solo con la caja de las suyas:
 
-- Consultar una sesión de otra sede responde 404, aunque la persona sea su titular o supervise la caja. Editar una caja, abrirla, mover o separar dinero, cerrar la sesión o cerrar un apartado responde 403 `SEDE_NO_PERMITIDA`.
+- Consultar una sesión de otra sede responde 404, aunque la persona sea su titular o supervise la caja. Editar una caja, abrirla, mover o separar dinero, pasarle dinero del fondo, contar o cerrar la sesión y cerrar un apartado responde 403 `SEDE_NO_PERMITIDA`.
 - Un depósito no puede ir a la cuenta de otra sede, ni un pago o adelanto a un empleado de otra sede (403). Las cuentas sin sede sirven a todos.
 - Cambiar la configuración de caja sin indicar `sedeId`, que vale para toda la empresa, exige acceso a todas las sedes. Vale también para `MODO_CAJA`, `CAJA_OBLIGATORIA` y `TOLERANCIA_CAJA` en `PUT /api/v1/parametros/{codigo}`.
 - Si a un cajero le quitan la sede con la caja abierta, la cierra un supervisor de esa sede.
 
 El fondo de guardado (`/api/v1/fondo-guardado`) tiene un saldo general y apartados con meta y fecha objetivo opcionales; cada apartado informa su avance y el aporte sugerido por día. Los depósitos exigen el banco y el número de operación.
+
+- **Salidas:** con `CAJA:OPERAR` solo se saca para categorías de naturaleza `GASTO` o `COMPRA_MERCADERIA`. Las demás piden también `CAJA:SUPERVISAR`.
+- **Del fondo a la caja:** `POST /api/v1/fondo-guardado/pases-a-caja` registra en una sola operación la salida del fondo y el ingreso en una sesión abierta de la misma sede. No cuenta como venta ni como gasto. Para deshacerlo se separa el mismo monto.
 
 ## Asistencia y planilla (módulos `PERSONAL` y `PLANILLA`)
 

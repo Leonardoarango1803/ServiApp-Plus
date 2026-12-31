@@ -34,6 +34,8 @@ Descartado: ocultar también los movimientos. El cajero no podría revisar un eg
 
 `EFECTIVO_INSUFICIENTE` conserva su código, pero sin `disponible` ni la cifra en el mensaje para quien no supervisa. Se cambia en `exigirEfectivo`, que usan también compras, planilla y finanzas.
 
+El efectivo se compara al final, con lo demás ya validado. Si otro error saliera después, una operación que siempre falla permitiría averiguar el monto sin dejar rastro.
+
 Alguien podría probar montos hasta que uno pase. Cada intento que pasa registra un egreso con su nombre, que no se puede borrar.
 
 ### D3. Contar es una operación propia y siempre deja rastro
@@ -54,9 +56,11 @@ Descartado: guardar el conteo dentro de un cierre rechazado. Obliga a confirmar 
 
 ### D4. Sin supervisar, se cierra con un conteo vigente
 
-En modo DETALLADO o AMBOS, el conteo es vigente si es el último, si su monto es el que se declara y si el esperado no cambió desde entonces. Si falta algo de eso, responde 422 `CONTEO_REQUERIDO` antes de comparar, sin decir ningún monto. Así, `JUSTIFICACION_REQUERIDA` y el error del sobrante solo llegan a quien ya contó.
+En modo DETALLADO o AMBOS, el conteo es vigente si es el último, si lo hizo quien cierra, si su monto es el que se declara y si el esperado no cambió desde entonces. Si falta algo de eso, responde 422 `CONTEO_REQUERIDO` antes de comparar, sin decir ningún monto. Así, `JUSTIFICACION_REQUERIDA` y el error del sobrante solo llegan a quien ya contó.
 
 Que el esperado cambie después de contar pasa en una caja compartida, cuando otra persona vende. Hay que contar otra vez.
+
+Si quien supervisa cuenta en la caja del cajero, ese conteo no le sirve para cerrar ni se le muestra mientras la sesión sigue abierta: diría cuánto debía haber.
 
 Quien supervisa cierra como hoy, sin conteo previo: ya ve el monto. Si cierra una sesión con conteos, estos se conservan.
 
@@ -75,7 +79,7 @@ En la caja, un egreso manual `RETIRO_DUENO` pide también `CAJA:SUPERVISAR`. Los
 
 Las salidas que registran planilla, compras y finanzas no pasan por esta regla: ya exigen sus propios permisos.
 
-Si falta el permiso, responde 403 `ACCESO_DENEGADO` y no se mueve nada.
+Si falta el permiso, responde 403 `ACCESO_DENEGADO` y no se mueve nada. Las rutas que piden un permiso fijo (D6 y D7) responden 403 `PERMISO_DENEGADO`, como las demás del sistema.
 
 ### D6. Los apartados los mueve quien los configura
 

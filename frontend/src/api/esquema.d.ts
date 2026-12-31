@@ -3737,8 +3737,25 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Salida con categoría: depósito (banco y número de operación), mercadería, gasto o retiro del dueño */
+        /** Salida con categoría: depósito (banco y número de operación), mercadería, gasto o retiro del dueño. Las que no son gasto ni mercadería piden también CAJA:SUPERVISAR */
         post: operations["salida"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/fondo-guardado/pases-a-caja": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Pasa dinero del fondo a una sesión de caja abierta de la misma sede */
+        post: operations["pasarACaja"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4736,6 +4753,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/cajas/sesiones/{id}/conteos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Guarda el efectivo contado y responde cuánto debía haber; un conteo no se edita ni se borra */
+        post: operations["contar"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/cajas/sesiones/{id}/cierre": {
         parameters: {
             query?: never;
@@ -4745,7 +4779,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Cierra con arqueo (DETALLADO/AMBOS) o con cálculo de ventas en efectivo (REPORTE_DIARIO), guardado y monto que queda */
+        /** Cierra con arqueo (DETALLADO/AMBOS) o con cálculo de ventas en efectivo (REPORTE_DIARIO), guardado y monto que queda. Sin CAJA:SUPERVISAR, el arqueo exige antes un conteo del mismo monto */
         post: operations["cerrar_1"];
         delete?: never;
         options?: never;
@@ -12708,6 +12742,45 @@ export interface components {
             /** Format: uuid */
             cuentaId?: string;
         };
+        "pe.gestion.caja.servicio.SesionesServicio.PaseDatos": {
+            /** Format: uuid */
+            sesionId?: string;
+            /** Format: uuid */
+            apartadoId?: string;
+            monto?: number;
+            motivo?: string;
+            responsable?: string;
+        };
+        "pe.gestion.caja.servicio.SesionesServicio.MovimientoVista": {
+            /** Format: uuid */
+            id?: string;
+            tipo?: string;
+            origen?: string;
+            categoria?: string;
+            naturaleza?: string;
+            medioPago?: string;
+            efectivo?: boolean;
+            monto?: number;
+            /** Format: uuid */
+            referenciaId?: string;
+            /** Format: uuid */
+            empleadoId?: string;
+            motivo?: string;
+            /** Format: uuid */
+            usuarioId?: string;
+            /** Format: date-time */
+            fechaHora?: string;
+            reversion?: boolean;
+            /** Format: uuid */
+            proveedorId?: string;
+            proveedor?: string;
+            /** Format: uuid */
+            cuentaId?: string;
+        };
+        "pe.gestion.caja.servicio.SesionesServicio.PaseVista": {
+            salida?: components["schemas"]["pe.gestion.caja.servicio.FondoServicio.MovimientoVista"];
+            ingreso?: components["schemas"]["pe.gestion.caja.servicio.SesionesServicio.MovimientoVista"];
+        };
         "pe.gestion.caja.servicio.FondoServicio.EntradaDatos": {
             /** Format: uuid */
             sedeId?: string;
@@ -13316,31 +13389,21 @@ export interface components {
             cajaId: string;
             fondoInicial: number;
         };
-        "pe.gestion.caja.servicio.SesionesServicio.MovimientoVista": {
+        "pe.gestion.caja.servicio.SesionesServicio.ConteoVista": {
             /** Format: uuid */
             id?: string;
-            tipo?: string;
-            origen?: string;
-            categoria?: string;
-            naturaleza?: string;
-            medioPago?: string;
-            efectivo?: boolean;
-            monto?: number;
-            /** Format: uuid */
-            referenciaId?: string;
-            /** Format: uuid */
-            empleadoId?: string;
-            motivo?: string;
+            /** Format: int32 */
+            orden?: number;
+            contado?: number;
+            desglose?: {
+                [key: string]: number;
+            };
+            esperado?: number;
+            diferencia?: number;
             /** Format: uuid */
             usuarioId?: string;
             /** Format: date-time */
             fechaHora?: string;
-            reversion?: boolean;
-            /** Format: uuid */
-            proveedorId?: string;
-            proveedor?: string;
-            /** Format: uuid */
-            cuentaId?: string;
         };
         "pe.gestion.caja.servicio.SesionesServicio.Resumen": {
             porMedioPago?: {
@@ -13396,6 +13459,7 @@ export interface components {
             deteccionFaltantes?: boolean;
             resumen?: components["schemas"]["pe.gestion.caja.servicio.SesionesServicio.Resumen"];
             movimientos?: components["schemas"]["pe.gestion.caja.servicio.SesionesServicio.MovimientoVista"][];
+            conteos?: components["schemas"]["pe.gestion.caja.servicio.SesionesServicio.ConteoVista"][];
         };
         "pe.gestion.caja.servicio.SesionesServicio.SeparacionDatos": {
             monto?: number;
@@ -13413,6 +13477,15 @@ export interface components {
             /** Format: uuid */
             cuentaId?: string;
         };
+        "pe.gestion.caja.servicio.SesionesServicio.ConteoDatos": {
+            contado?: number;
+            desglose?: components["schemas"]["pe.gestion.caja.servicio.SesionesServicio.Denominacion"][];
+        };
+        "pe.gestion.caja.servicio.SesionesServicio.Denominacion": {
+            denominacion?: number;
+            /** Format: int32 */
+            cantidad?: number;
+        };
         "pe.gestion.caja.servicio.FondoServicio.Reparto": {
             /** Format: uuid */
             apartadoId?: string;
@@ -13429,11 +13502,6 @@ export interface components {
             ventaSinRegistro?: number;
             guardado?: number;
             apartados?: components["schemas"]["pe.gestion.caja.servicio.FondoServicio.Reparto"][];
-        };
-        "pe.gestion.caja.servicio.SesionesServicio.Denominacion": {
-            denominacion?: number;
-            /** Format: int32 */
-            cantidad?: number;
         };
         "pe.gestion.plataforma.web.DatosEmpresaController.SolicitudBaja": {
             motivo?: string;
@@ -23647,6 +23715,30 @@ export interface operations {
             };
         };
     };
+    pasarACaja: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["pe.gestion.caja.servicio.SesionesServicio.PaseDatos"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["pe.gestion.caja.servicio.SesionesServicio.PaseVista"];
+                };
+            };
+        };
+    };
     entrada: {
         parameters: {
             query?: never;
@@ -25557,6 +25649,32 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["pe.gestion.caja.servicio.SesionesServicio.MovimientoVista"];
+                };
+            };
+        };
+    };
+    contar: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["pe.gestion.caja.servicio.SesionesServicio.ConteoDatos"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["pe.gestion.caja.servicio.SesionesServicio.ConteoVista"];
                 };
             };
         };

@@ -28,6 +28,7 @@ import pe.gestion.caja.servicio.CajasServicio;
 import pe.gestion.caja.servicio.CajasServicio.CajaVista;
 import pe.gestion.caja.servicio.ConfiguracionCaja;
 import pe.gestion.caja.servicio.SesionesServicio;
+import pe.gestion.caja.servicio.SesionesServicio.ConteoVista;
 import pe.gestion.caja.servicio.SesionesServicio.MovimientoVista;
 import pe.gestion.caja.servicio.SesionesServicio.SesionVista;
 import pe.gestion.compartido.seguridad.Modulos;
@@ -143,10 +144,18 @@ class CajaController {
         return sesiones.separar(id, s);
     }
 
+    @PostMapping("/sesiones/{id}/conteos")
+    @ResponseStatus(HttpStatus.CREATED)
+    @PreAuthorize("hasAuthority('CAJA:OPERAR')")
+    @Operation(summary = "Guarda el efectivo contado y responde cuánto debía haber; un conteo no se edita ni se borra")
+    public ConteoVista contar(@PathVariable UUID id, @RequestBody SesionesServicio.ConteoDatos s) {
+        return sesiones.contar(id, s);
+    }
+
     @PostMapping("/sesiones/{id}/cierre")
     @PreAuthorize("hasAuthority('CAJA:OPERAR')")
     @Operation(summary = "Cierra con arqueo (DETALLADO/AMBOS) o con cálculo de ventas en efectivo (REPORTE_DIARIO), "
-            + "guardado y monto que queda")
+            + "guardado y monto que queda. Sin CAJA:SUPERVISAR, el arqueo exige antes un conteo del mismo monto")
     public SesionVista cerrar(@PathVariable UUID id, @RequestBody SesionesServicio.CierreDatos s) {
         return sesiones.cerrar(id, s);
     }

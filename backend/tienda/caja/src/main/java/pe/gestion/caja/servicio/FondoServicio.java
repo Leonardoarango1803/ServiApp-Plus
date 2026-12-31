@@ -6,8 +6,10 @@ import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeMap;
 import java.util.UUID;
 import java.util.function.Function;
@@ -73,6 +75,10 @@ public class FondoServicio {
     public static final String ORIGEN_ANULACION_PLANILLA = "ANULACION_PAGO_PLANILLA";
     public static final String ORIGEN_DEPOSITO = "DEPOSITO_FONDO";
 
+    /** Lo que se saca del fondo solo con CAJA:OPERAR; el resto pide también CAJA:SUPERVISAR. */
+    private static final Set<Naturaleza> SALIDAS_DE_QUIEN_OPERA = EnumSet.of(Naturaleza.GASTO,
+            Naturaleza.COMPRA_MERCADERIA);
+
     @PersistenceContext
     private EntityManager em;
 
@@ -97,11 +103,18 @@ public class FondoServicio {
         return v.setScale(2, RoundingMode.HALF_UP);
     }
 
-    private static BigDecimal positivo(BigDecimal monto, String campo) {
-        if (monto == null || monto.signum() <= 0) {
+    static BigDecimal positivo(BigDecimal monto, String campo) {
+        if (monto == null || dinero(monto).signum() <= 0) {
             throw ErrorNegocio.validacion(campo, "El monto debe ser mayor que cero");
         }
         return dinero(monto);
+    }
+
+    static String hasta(String valor, int largo, String campo) {
+        if (valor != null && valor.length() > largo) {
+            throw ErrorNegocio.validacion(campo, "Escriba " + largo + " caracteres como máximo");
+        }
+        return valor;
     }
 
     private static String obligatorio(String valor, String campo, String mensaje) {
@@ -206,6 +219,10 @@ public class FondoServicio {
         if (c.naturaleza() == Naturaleza.ADELANTO_PERSONAL) {
             throw ErrorNegocio.validacion("categoria", "Los adelantos al personal se entregan desde la caja");
         }
+        if (!SALIDAS_DE_QUIEN_OPERA.contains(c.naturaleza()) && !SesionesServicio.supervisor()) {
+            throw ErrorNegocio.accesoDenegado("ACCESO_DENEGADO",
+                    "Sin supervisar la caja, del fondo solo se saca para gastos y mercadería");
+        }
         String responsable = obligatorio(s.responsable(), "responsable", "Indique quién retira o lleva el dinero");
         String motivo = obligatorio(s.motivo(), "motivo", "El motivo es obligatorio");
         String banco = s.banco();
@@ -246,6 +263,27 @@ public class FondoServicio {
                     ORIGEN_DEPOSITO, m.getId(), "Depósito desde el fondo: " + motivo);
         }
         return vista(m, Map.of());
+    }
+
+    /** Salida hacia una sesión de caja de la misma sede, que registra el ingreso en la misma transacción. */
+    @Transactional
+    public MovimientoVista salidaACaja(UUID sede, UUID apartadoId, BigDecimal importe, LocalDate fecha,
+                                       String responsable, String motivo, UUID sesionId) {
+        BigDecimal monto = positivo(importe, "monto");
+        Detalle d = new Detalle(hasta(obligatorio(responsable, "responsable", "Indique quién lleva el dinero"), 120,
+                "responsable"), null, null, null, hasta(obligatorio(motivo, "motivo", "El motivo es obligatorio"), 300,
+                "motivo"), sesionId, null);
+        FondoGuardado fondo = bloquear(sede);
+        if (apartadoId != null) {
+            FondoApartado a = apartadoAbierto(apartadoId, sede, "apartadoId");
+            exigirSaldo(a.getSaldo(), monto);
+            a.sumar(monto.negate());
+        } else {
+            exigirSaldo(fondo.getSaldoGeneral(), monto);
+            fondo.sumar(monto.negate());
+        }
+        return vista(guardar(sede, apartadoId, FondoMovimiento.SALIDA, FondoMovimiento.PASE_A_CAJA, CategoriasCaja.GUARDADO,
+                Naturaleza.TRASLADO.name(), monto, fecha, d), Map.of());
     }
 
     /** Contrato de cuentas si el módulo FINANZAS está activo; nulo si no. */

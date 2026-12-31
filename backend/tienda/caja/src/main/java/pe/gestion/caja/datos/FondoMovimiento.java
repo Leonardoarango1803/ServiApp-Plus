@@ -25,6 +25,7 @@ public class FondoMovimiento {
     public static final String GUARDADO_CIERRE = "GUARDADO_CIERRE";
     public static final String MANUAL = "MANUAL";
     public static final String TRASPASO = "TRASPASO";
+    public static final String PASE_A_CAJA = "PASE_A_CAJA";
 
     /** Datos descriptivos opcionales del movimiento. */
     public record Detalle(String responsable, String banco, String numeroOperacion, String proveedor, String motivo,

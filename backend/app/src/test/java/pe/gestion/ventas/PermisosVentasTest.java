@@ -210,6 +210,7 @@ class PermisosVentasTest extends PruebaPrecios {
         String deLaEncargada = abrirOk(encargada, caja("CAJA-2"), 100);
         String cliente = deudor();
         String cobro = cobrar(cajero, cliente);
+        exigir(contar(cajero, delCajero, 140), 201);
 
         List<Respuesta> r = aLaVez(fila("caja_sesion", delCajero), List.of(),
                 () -> cerrar(cajero, delCajero, Map.of("contado", 140)),
@@ -229,6 +230,7 @@ class PermisosVentasTest extends PruebaPrecios {
         String delCajero = abrirOk(cajero, caja("CAJA-1"), 100);
         String deLaEncargada = abrirOk(encargada, caja("CAJA-2"), 100);
         String cobro = cobrar(cajero, deudor());
+        exigir(contar(cajero, delCajero, 140), 201);
         assertThat(cerrar(cajero, delCajero, Map.of("contado", 140)).estado()).isEqualTo(200);
         JsonNode cerrada = sesion(e.token(), delCajero);
 

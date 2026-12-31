@@ -56,6 +56,12 @@ public abstract class PruebaCaja extends PruebaIntegracion {
         return tokenEmpresa(correo, CLAVE, e.id());
     }
 
+    /** El plan de prueba solo admite tres usuarios. */
+    protected void planPro() {
+        assertThat(post_("/api/v1/plataforma/empresas/" + e.id() + "/plan", tokenOperador(), Map.of("plan", "PRO"))
+                .estado()).isEqualTo(200);
+    }
+
     protected String cajero(String nombre) {
         return usuario(nombre, Set.of("CAJA:VER", "CAJA:OPERAR", "VENTAS:VER", "VENTAS:CREAR", "VENTAS:ANULAR"));
     }
@@ -95,6 +101,10 @@ public abstract class PruebaCaja extends PruebaIntegracion {
         Map<String, Object> m = new HashMap<>(Map.of("monto", monto));
         if (apartado != null) m.put("apartadoId", apartado);
         return post_("/api/v1/cajas/sesiones/" + sesion + "/separaciones", token, m);
+    }
+
+    protected Respuesta contar(String token, String sesion, Object contado) {
+        return post_("/api/v1/cajas/sesiones/" + sesion + "/conteos", token, Map.of("contado", contado));
     }
 
     protected Respuesta cerrar(String token, String sesion, Map<String, Object> datos) {

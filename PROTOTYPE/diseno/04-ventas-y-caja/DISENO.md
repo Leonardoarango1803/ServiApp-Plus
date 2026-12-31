@@ -63,6 +63,7 @@ En celular, la venta queda resumida en una barra y se abre a pantalla completa. 
 - La cámara sigue abierta después de cada lectura y cada código agrega uno. Si no se puede leer, se escribe.
 - Solo el administrador agrega, renombra o desactiva cajas. Una caja abierta no se desactiva. El código no se repite en la sede ni se cambia después.
 - Del fondo guardado, el cajero saca para pagar mercadería o un gasto. Quien dirige la sede saca además para depositar, para la caja o para el dueño. Se anota quién lo lleva, la fecha y el motivo. Un depósito pide la cuenta y el número de operación.
+- Solo el administrador pasa dinero entre apartados.
 - Cuando el dueño retira un apartado que cumplió su meta, el apartado se cierra.
 - Una venta a cuenta con cobros no se anula hasta anular esos cobros. El aviso los muestra para abrirlos desde ahí.
 - Al cerrar se cuenta primero y se compara después, para no copiar el monto esperado.
@@ -94,11 +95,8 @@ Falta en el backend:
 - **Venta en espera:** no existe. Si se guardara solo en el equipo, otra caja no podría retomarla.
 - **Cambio de un producto:** no existe. Hoy serían una devolución y una venta aparte, sin unir, y la caja movería el importe completo en vez de la diferencia.
 - **Permiso para cambiar:** devolver exige el permiso de anular ventas, que el cajero no tiene. El cambio sin salida de dinero necesita uno propio.
-- **Permisos del fondo:** el retiro del dueño, el depósito y el paso a la caja deben pedir el permiso de supervisar cajas. Hoy basta con operar una.
-- **Monto esperado:** el servidor se lo envía al cajero. No debería hacerlo hasta que cuente, y debe guardar el primer conteo.
 - **Plazo y categorías del cambio:** faltan las dos reglas. El plazo se cuenta desde la venta original.
 - **Efectivo fuera de caja:** la venta se guarda sin caja, pero ninguna consulta suma ese efectivo.
-- **Del fondo a la caja:** hoy son dos registros sueltos, una salida del fondo y un ingreso en la caja.
 - **Prenda con falla:** la devolución siempre regresa el stock a un almacén. Falta poder apartarla.
 
 Necesita tu decisión:

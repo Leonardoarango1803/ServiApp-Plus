@@ -67,8 +67,10 @@ class IndicesConsultasTest extends PruebaPrecios {
         assertThat(antes.get(0).get("ventas")).isEqualTo(1L);
 
         DE_EMPRESA.keySet().forEach(indice -> sql(base, "DROP INDEX " + indice));
+        // Las posteriores a los índices también se deshacen: las migraciones se aplican en orden
+        sql(base, "DROP TABLE caja_conteo");
         sql(base, "DELETE FROM flyway_schema_history WHERE version IN ('1.67', '1.68', '1.69', '1.70',"
-                + " '1.71', '1.72', '1.73')");
+                + " '1.71', '1.72', '1.73', '1.74')");
         migrador.migrar(e.id(), base);
 
         comprobarPlanes(base);

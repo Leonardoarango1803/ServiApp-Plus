@@ -73,6 +73,12 @@ public final class RepositoriosCaja {
                                      String origenExcluido);
     }
 
+    public interface ConteoRepositorio extends JpaRepository<CajaConteo, UUID> {
+        List<CajaConteo> findBySesionIdOrderByOrdenAsc(UUID sesionId);
+
+        Optional<CajaConteo> findFirstBySesionIdOrderByOrdenDesc(UUID sesionId);
+    }
+
     public interface FondoRepositorio extends JpaRepository<FondoGuardado, UUID> {
         Optional<FondoGuardado> findBySedeId(UUID sedeId);
 

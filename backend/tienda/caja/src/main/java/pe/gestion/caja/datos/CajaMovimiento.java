@@ -21,6 +21,7 @@ public class CajaMovimiento {
     public static final String MANUAL = "MANUAL";
     public static final String SEPARACION = "SEPARACION";
     public static final String GUARDADO_CIERRE = "GUARDADO_CIERRE";
+    public static final String PASE_DEL_FONDO = "PASE_DEL_FONDO";
 
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)

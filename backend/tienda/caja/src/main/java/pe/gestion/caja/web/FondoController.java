@@ -20,6 +20,7 @@ import org.springframework.web.bind.annotation.RestController;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import pe.gestion.caja.servicio.FondoServicio;
+import pe.gestion.caja.servicio.SesionesServicio;
 import pe.gestion.caja.servicio.FondoServicio.ApartadoVista;
 import pe.gestion.caja.servicio.FondoServicio.MovimientoVista;
 import pe.gestion.compartido.seguridad.Modulos;
@@ -36,7 +37,10 @@ class FondoController {
 
     private final FondoServicio fondo;
 
-    FondoController(FondoServicio fondo) {
+    private final SesionesServicio sesiones;
+
+    FondoController(FondoServicio fondo, SesionesServicio sesiones) {
+        this.sesiones = sesiones;
         this.fondo = fondo;
     }
 
@@ -66,14 +70,23 @@ class FondoController {
     @PostMapping("/salidas")
     @ResponseStatus(HttpStatus.CREATED)
     @PreAuthorize("hasAuthority('CAJA:OPERAR')")
-    @Operation(summary = "Salida con categoría: depósito (banco y número de operación), mercadería, gasto o retiro del dueño")
+    @Operation(summary = "Salida con categoría: depósito (banco y número de operación), mercadería, gasto o retiro del dueño. "
+            + "Las que no son gasto ni mercadería piden también CAJA:SUPERVISAR")
     public MovimientoVista salida(@RequestBody FondoServicio.SalidaDatos s) {
         return fondo.salida(s);
     }
 
+    @PostMapping("/pases-a-caja")
+    @ResponseStatus(HttpStatus.CREATED)
+    @PreAuthorize("hasAuthority('CAJA:OPERAR') and hasAuthority('CAJA:SUPERVISAR')")
+    @Operation(summary = "Pasa dinero del fondo a una sesión de caja abierta de la misma sede")
+    public SesionesServicio.PaseVista pasarACaja(@RequestBody SesionesServicio.PaseDatos s) {
+        return sesiones.pasarDelFondo(s);
+    }
+
     @PostMapping("/traspasos")
     @ResponseStatus(HttpStatus.CREATED)
-    @PreAuthorize("hasAuthority('CAJA:OPERAR')")
+    @PreAuthorize("hasAuthority('CAJA:CONFIGURAR')")
     @Operation(summary = "Traspasa saldo entre el saldo general y los apartados (sin apartado = saldo general)")
     public List<MovimientoVista> traspasar(@RequestBody FondoServicio.TraspasoDatos s) {
         return fondo.traspasar(s);
