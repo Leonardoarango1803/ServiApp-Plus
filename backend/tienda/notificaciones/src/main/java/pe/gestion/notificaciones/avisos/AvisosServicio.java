@@ -164,6 +164,7 @@ public class AvisosServicio {
                 String titulo = recortar(v.titulo(), 300);
                 a.setTitulo(titulo == null ? "Vencimiento" : titulo);
                 a.setSedeId(v.sedeId());
+                a.setResponsableId(v.responsableId());
                 a.setContraparte(recortar(v.contraparte(), 200));
                 avisos.save(a);
             }
@@ -207,10 +208,28 @@ public class AvisosServicio {
         return r;
     }
 
+    /**
+     * Fuentes cuyos avisos con responsable el usuario ve aunque sean de otra persona. Un aviso con responsable lo ven
+     * solo esa persona y quien tiene el permiso de supervisar su fuente (cambio limitar-casos-por-responsable).
+     */
+    private Set<String> fuentesConTodos(Collection<String> permisos) {
+        Set<String> r = new HashSet<>();
+        fuentes.orderedStream().forEach(f -> {
+            if (f.permisoTodos() != null && permisos.contains(f.permisoTodos())) r.add(f.fuente());
+        });
+        return r;
+    }
+
+    private static boolean delResponsable(Aviso a, UUID usuario, Set<String> conTodos) {
+        return a.getResponsableId() == null || a.getResponsableId().equals(usuario)
+                || conTodos.contains(a.getFuente());
+    }
+
     /** Avisos activos visibles para un usuario, dentro de la anticipación de su fuente y no descartados. */
     public List<AvisoVista> visibles(UUID usuario, Collection<String> permisos, LocalDate hoy) {
         Set<String> visibles = fuentesVisibles(permisos);
         if (visibles.isEmpty()) return List.of();
+        Set<String> conTodos = fuentesConTodos(permisos);
         Map<String, Integer> anticipacion = configuracion.anticipacion();
         // Sedes del usuario: ve los avisos de sus sedes y, solo con acceso a todas, los de toda la empresa. Los tickets
         // de la mesa de ayuda, que es de toda la empresa, siguen solo sus permisos.
@@ -222,6 +241,7 @@ public class AvisosServicio {
                         ConfiguracionAvisos.defecto(a.getFuente())))))
                 .filter(a -> FuenteVencimientos.TICKET_ATENCION.equals(a.getFuente()) || alcance.isEmpty()
                         || (a.getSedeId() != null && alcance.get().contains(a.getSedeId())))
+                .filter(a -> delResponsable(a, usuario, conTodos))
                 .toList();
         Map<UUID, AvisoUsuario> propios = lista.isEmpty() ? Map.of()
                 : estados.findByUsuarioIdAndAvisoIdIn(usuario, lista.stream().map(Aviso::getId).toList()).stream()
@@ -286,7 +306,8 @@ public class AvisosServicio {
     public void descartar(UUID usuario, Collection<String> permisos, UUID avisoId) {
         tx.executeWithoutResult(s -> {
             Aviso a = avisos.findById(avisoId).orElseThrow(() -> ErrorNegocio.noEncontrado("Aviso no encontrado"));
-            if (!fuentesVisibles(permisos).contains(a.getFuente())) {
+            if (!fuentesVisibles(permisos).contains(a.getFuente())
+                    || !delResponsable(a, usuario, fuentesConTodos(permisos))) {
                 throw ErrorNegocio.noEncontrado("Aviso no encontrado");
             }
             AvisoUsuario e = estado(a.getId(), usuario);

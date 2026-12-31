@@ -61,7 +61,6 @@ Falta en el backend:
 - **Límite de crédito:** el mismo permiso sirve para crear clientes y para cambiar cuánto se les fía. El prototipo separa las dos cosas: el cajero crea clientes y solo el administrador cambia el límite.
 - **Texto de las plantillas:** el servidor guarda el nombre, el idioma, una descripción y cuántos datos lleva, pero no el texto ni qué va en cada dato. Sin eso no se puede mostrar cómo le llega al cliente.
 - **Estado de cuenta:** entrega identificadores internos. Faltan el número de la venta y del cobro, y el motivo de la anulación.
-- **Casos por persona:** hoy el servidor entrega los de todo el equipo. Debe limitarlos como las conversaciones, salvo con el permiso de supervisar.
 - **Comparar personas y categorías:** los tiempos se piden de una en una. Hace falta una consulta que los traiga juntos.
 - **Errores de Meta:** llegan en inglés, tal como los manda Meta.
 - **Quitar un número apagado:** no se puede, así que queda en la lista.
@@ -69,8 +68,8 @@ Falta en el backend:
 
 Ya decidido, el 25 de diciembre de 2026:
 
-- **Minutos de espera en rojo:** desde los 30. El sistema todavía no tiene ese valor para las conversaciones, solo para los casos.
-- **Quién ve los casos:** cada quien los suyos y los que nadie tomó. Quien supervisa, todos.
+- **Minutos de espera en rojo:** desde los 30. Lo configura la empresa y llega en la bandeja como `minutosEspera` ([limitar-casos-por-responsable](../../../openspec/changes/archive/2026-12-31-limitar-casos-por-responsable/proposal.md)).
+- **Quién ve los casos:** cada quien los suyos y los que nadie tomó. Quien supervisa, todos. Ya lo cumple el servidor, también en los avisos.
 
 ## Fuera de alcance
 

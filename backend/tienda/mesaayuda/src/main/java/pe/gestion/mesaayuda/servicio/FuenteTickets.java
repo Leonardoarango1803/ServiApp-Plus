@@ -35,6 +35,8 @@ class FuenteTickets implements FuenteVencimientos {
     @Override public String fuente() { return TICKET_ATENCION; }
     @Override public String modulo() { return Modulos.MESA_AYUDA; }
     @Override public Set<String> permisos() { return Set.of(Permisos.ATENDER, Permisos.SUPERVISAR); }
+    /** El aviso de un ticket con responsable llega a esa persona y a quien supervisa. */
+    @Override public String permisoTodos() { return Permisos.SUPERVISAR; }
 
     @Override
     @Transactional(readOnly = true)
@@ -51,7 +53,7 @@ class FuenteTickets implements FuenteVencimientos {
                     String contacto = nombres.computeIfAbsent(t.contactoId,
                             id -> contactos.findById(id).map((Contacto c) -> c.nombre).orElse(null));
                     return new Vencimiento(t.id, TicketsServicio.numero(t.numero) + " · " + t.asunto, contacto, null,
-                            (LocalDate) x[1]);
+                            (LocalDate) x[1], null, t.responsableId);
                 }).toList();
     }
 }

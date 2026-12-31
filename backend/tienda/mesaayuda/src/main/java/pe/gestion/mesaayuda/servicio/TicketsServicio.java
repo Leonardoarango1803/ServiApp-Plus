@@ -44,6 +44,9 @@ import pe.gestion.ventas.VentasApi;
  *   crear el ticket, o el primer paso a {@code EN_PROCESO}, lo que ocurra antes;</li>
  *   <li>un plazo incumplido queda incumplido aunque después se resuelva.</li>
  * </ul>
+ * Sin {@code MESA_AYUDA:SUPERVISAR}, cada quien ve y cambia sus tickets y los que no tienen responsable (cambio
+ * limitar-casos-por-responsable): la regla está en {@link #visible(Ticket)} y vale en la lista, en las operaciones por
+ * id, en la ficha del contacto y en la conversación.
  */
 @Service
 public class TicketsServicio {
@@ -124,8 +127,14 @@ public class TicketsServicio {
         UUID contactoId = s.contactoId();
         Conversacion conv = null;
         if (s.conversacionId() != null) {
-            conv = conversaciones.findById(s.conversacionId())
+            // Con la conversación bloqueada, para que no cambie de responsable entre la revisión y la creación.
+            conv = conversaciones.paraActualizar(s.conversacionId())
                     .orElseThrow(() -> ErrorNegocio.noEncontrado("No existe la conversación " + s.conversacionId()));
+            // Crear desde una conversación pide poder verla: la respuesta trae el nombre y el teléfono del contacto.
+            if (!Permisos.supervisa() && conv.asignadoA != null && !conv.asignadoA.equals(UsuarioActual.requerido())) {
+                throw ErrorNegocio.accesoDenegado("CONVERSACION_DE_OTRO_USUARIO",
+                        "La conversación está asignada a otro usuario");
+            }
             if (contactoId != null && !contactoId.equals(conv.contactoId)) {
                 throw ErrorNegocio.validacion("contactoId", "El contacto no es el de la conversación");
             }
@@ -167,8 +176,13 @@ public class TicketsServicio {
         String q = filtro.texto() == null || filtro.texto().isBlank() ? null
                 : filtro.texto().trim().toLowerCase(Locale.ROOT);
         Map<UUID, Contacto> cache = new HashMap<>();
-        List<Ticket> todos = em.createQuery("select t from MATicket t order by t.creadoEn desc", Ticket.class)
-                .setMaxResults(2000).getResultList();
+        // La regla de acceso va en la consulta: aplicada después del tope, a quien atiende le faltarían casos propios.
+        boolean todosLosCasos = Permisos.supervisa();
+        var consulta = em.createQuery("select t from MATicket t"
+                + (todosLosCasos ? "" : " where t.responsableId is null or t.responsableId = :yo")
+                + " order by t.creadoEn desc", Ticket.class);
+        if (!todosLosCasos) consulta.setParameter("yo", UsuarioActual.requerido());
+        List<Ticket> todos = consulta.setMaxResults(2000).getResultList();
         List<Ticket> r = new ArrayList<>();
         for (Ticket t : todos) {
             if (filtro.estado() != null && !filtro.estado().equals(t.estado)) continue;
@@ -195,7 +209,7 @@ public class TicketsServicio {
 
     @Transactional(readOnly = true)
     public TicketVista obtener(UUID id) {
-        return vista(requerido(id), true);
+        return vista(accesible(requerido(id)), true);
     }
 
     @Transactional
@@ -350,8 +364,14 @@ public class TicketsServicio {
     public List<TicketVista> deContacto(UUID contactoId) {
         Map<UUID, String> nombres = nombres();
         OffsetDateTime ahora = OffsetDateTime.now();
-        return tickets.findByContactoIdOrderByCreadoEnDesc(contactoId).stream()
+        return tickets.findByContactoIdOrderByCreadoEnDesc(contactoId).stream().filter(TicketsServicio::visible)
                 .map(t -> vista(t, false, nombres, ahora)).toList();
+    }
+
+    /** Lo ve su responsable, cualquiera que atienda si no tiene, y quien supervisa. Haberlo creado no cuenta. */
+    static boolean visible(Ticket t) {
+        return t.responsableId == null || Permisos.supervisa()
+                || t.responsableId.equals(UsuarioActual.id().orElse(null));
     }
 
     // ---------- Internos ----------
@@ -434,8 +454,17 @@ public class TicketsServicio {
         return tickets.findById(id).orElseThrow(() -> ErrorNegocio.noEncontrado("No existe el ticket " + id));
     }
 
+    /** Con la fila bloqueada: si dos toman a la vez un ticket libre, el segundo ya lo ve con responsable. */
     private Ticket paraActualizar(UUID id) {
-        return tickets.paraActualizar(id).orElseThrow(() -> ErrorNegocio.noEncontrado("No existe el ticket " + id));
+        return accesible(tickets.paraActualizar(id)
+                .orElseThrow(() -> ErrorNegocio.noEncontrado("No existe el ticket " + id)));
+    }
+
+    private static Ticket accesible(Ticket t) {
+        if (!visible(t)) {
+            throw ErrorNegocio.accesoDenegado("TICKET_DE_OTRO_USUARIO", "El ticket está a cargo de otro usuario");
+        }
+        return t;
     }
 
     private Map<UUID, String> nombres() {
