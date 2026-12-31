@@ -140,8 +140,15 @@ class ProteccionAdministradorTest extends PruebaIntegracion {
             Persona otra = persona("otra", administrador);
             Respuesta emp = empleado(otra.id());
             List<Respuesta> r = aLaVez(() -> cesar(emp), () -> desactivar(otra.token(), duena));
-            assertThat(r).as(r.toString()).filteredOn(x -> x.estado() < 300).hasSize(1);
-            assertThat(administradorasActivas()).isEqualTo(1);
+            // Si la desactivación llega primero, la dueña ya no es administradora al cesar: el cese se guarda sin
+            // quitar el acceso (cambio separar-cese-y-acceso). Nunca quedan las dos sin acceso.
+            Respuesta cese = r.get(0);
+            if (cese.estado() == 200 && r.get(1).estado() < 300) {
+                assertThat(cese.cuerpo().path("accesoPendiente").asBoolean()).as(r.toString()).isTrue();
+            } else {
+                assertThat(r).as(r.toString()).filteredOn(x -> x.estado() < 300).hasSize(1);
+            }
+            assertThat(administradorasActivas()).as(r.toString()).isEqualTo(1);
         }
     }
 
