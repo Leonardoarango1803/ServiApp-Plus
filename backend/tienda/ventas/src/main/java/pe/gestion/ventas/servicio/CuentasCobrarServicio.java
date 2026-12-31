@@ -315,8 +315,10 @@ public class CuentasCobrarServicio implements SaldosClientes {
     private void registrarEnCaja(UUID sede, UUID cajaId, String tipo, String origen, Cobro cobro, String motivo) {
         RegistroCaja registro = caja.getIfAvailable();
         if (registro != null) {
+            // La anulación sale de la sesión donde entró el cobro, si sigue abierta.
+            UUID original = RegistroCaja.EGRESO.equals(tipo) ? cobro.getId() : null;
             registro.registrar(new RegistroCaja.Operacion(sede, cajaId, tipo, origen, cobro.getId(), motivo,
-                    List.of(new RegistroCaja.Pago(cobro.getMedioPago(), cobro.getMonto()))));
+                    List.of(new RegistroCaja.Pago(cobro.getMedioPago(), cobro.getMonto())), original));
         }
     }
 

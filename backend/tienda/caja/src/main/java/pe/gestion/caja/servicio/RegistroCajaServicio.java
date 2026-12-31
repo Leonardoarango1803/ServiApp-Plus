@@ -65,7 +65,8 @@ class RegistroCajaServicio implements RegistroCaja {
         }
         UUID sede = sedes.resolverParaEscribir(op.sedeId());
         boolean hayEfectivo = op.pagos().stream().anyMatch(p -> categorias.esEfectivo(p.medioPago()));
-        Optional<CajaSesion> sesion = resolver(sede, op.cajaId(), hayEfectivo);
+        Optional<CajaSesion> sesion = original(sede, op.referenciaOriginal())
+                .or(() -> resolver(sede, op.cajaId(), hayEfectivo));
         if (sesion.isEmpty()) {
             return Optional.empty();
         }
@@ -95,6 +96,12 @@ class RegistroCajaServicio implements RegistroCaja {
                     .detalle("motivo", op.motivo()));
         }
         return Optional.of(s.getId());
+    }
+
+    /** Sesión abierta de la sede donde entró el dinero de la operación que se revierte. */
+    private Optional<CajaSesion> original(UUID sede, UUID referencia) {
+        return referencia == null ? Optional.empty()
+                : sesiones.abiertasConIngreso(sede, referencia).stream().findFirst();
     }
 
     /**

@@ -20,6 +20,12 @@ public interface CargosPersonal {
     UUID registrarCargo(String tipo, UUID empleadoId, LocalDate fecha, BigDecimal monto, String descripcion,
                         String origen, UUID referenciaId);
 
+    /**
+     * Verdadero si los cargos pendientes del empleado más el que se va a registrar superan su próximo pago estimado.
+     * Falso también cuando no se puede estimar. No entrega montos: quien vende no debe conocer el sueldo.
+     */
+    boolean superaProximoPago(UUID empleadoId, BigDecimal cargo);
+
     /** Anula un cargo sin descuentos; si alguna planilla ya lo descontó, lanza CONSUMO_DESCONTADO. */
     void anularCargo(UUID cargoId);
 }

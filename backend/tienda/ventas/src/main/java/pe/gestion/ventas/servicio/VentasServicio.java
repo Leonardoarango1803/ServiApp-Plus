@@ -92,11 +92,16 @@ public class VentasServicio {
                                BigDecimal precioBase, BigDecimal precioUnitario, BigDecimal descuento,
                                BigDecimal subtotal, String origenDescuento, UUID promocionId, String promocion) {}
 
+    /** Bajar el precio de una línea a mano, con un descuento o con un precio menor al vigente. */
+    private static final String PERMISO_DESCONTAR = "VENTAS:DESCONTAR";
+
     /** Resultado del cupón en el cálculo previo: si no es válido, el motivo y el descuento 0. */
     public record CuponCalculo(String codigo, boolean aplicado, String motivo, BigDecimal falta, BigDecimal descuento) {}
 
+    /** {@code superaProximoPago} solo viene cuando es verdadero: lo cargado al sueldo pasa del próximo pago estimado. */
     public record Calculo(UUID sedeId, List<LineaCalculo> lineas, BigDecimal subtotal, BigDecimal descuento,
-                          CuponCalculo cupon, BigDecimal descuentoCupon, BigDecimal total) {}
+                          CuponCalculo cupon, BigDecimal descuentoCupon, BigDecimal total,
+                          Boolean superaProximoPago) {}
 
     private record LineaCalculada(ProductoInfo producto, BigDecimal cantidad, BigDecimal precioBase,
                                   BigDecimal precioUnitario, BigDecimal descuento, BigDecimal subtotal, String origen,
@@ -113,13 +118,15 @@ public class VentasServicio {
                              String origenDescuento, UUID promocionId, String promocion, UUID id,
                              BigDecimal cantidadDevuelta) {}
 
+    /** {@code superaProximoPago} solo viene al registrar la venta y cuando es verdadero. */
     public record VentaVista(UUID id, UUID sedeId, long numero, OffsetDateTime fechaHora, UUID clienteId,
                              UUID almacenId, BigDecimal subtotal, BigDecimal descuento, BigDecimal total, String estado,
                              String motivoAnulacion, UUID anuladaPor, OffsetDateTime anuladaEn, UUID movimientoId,
                              List<LineaVista> lineas, List<Pago> pagos, UUID empleadoId, boolean descuentoPersonal,
                              UUID cargoId, UUID cuponId, String cupon, BigDecimal descuentoCupon,
                              BigDecimal cargoEnvio, String origen, Long pedidoWebNumero, String canal,
-                             String aviso, List<DevolucionesServicio.DevolucionVista> devoluciones) {}
+                             String aviso, List<DevolucionesServicio.DevolucionVista> devoluciones,
+                             Boolean superaProximoPago) {}
 
     /** Aviso al anular la venta de un pedido pagado en línea: el cobro no se reembolsa solo. */
     public static final String AVISO_REEMBOLSO_PENDIENTE =
@@ -303,7 +310,9 @@ public class VentasServicio {
         if (c.cupon() != null) {
             venta.cupon(c.cupon().cuponId(), c.cupon().codigo(), c.descuentoCupon());
         }
+        Boolean superaProximoPago = null;
         if (porPlanilla.signum() > 0) {
+            superaProximoPago = personal.superaProximoPago(s.empleadoId(), porPlanilla);
             venta.setCargoId(personal.disponible().registrarCargo(CargosPersonal.CONSUMO, s.empleadoId(), Fechas.hoy(),
                     porPlanilla, "Venta " + numero, "VENTA", venta.getId()));
         }
@@ -353,7 +362,7 @@ public class VentasServicio {
             cuentasCobrar.generar(cliente, venta, aCuenta);
         }
         avisarConfirmada(venta, comprobante);
-        return new Resultado(vista(venta), false);
+        return new Resultado(vista(venta, null, superaProximoPago), false);
     }
 
     /** Cálculo previo de una venta detallada: líneas, promociones, cupón y totales, sin guardar nada. */
@@ -366,7 +375,26 @@ public class VentasServicio {
         return new Calculo(sede, c.lineas().stream().map(l -> new LineaCalculo(l.producto().id(), l.producto().codigo(),
                         l.producto().nombre(), l.cantidad(), l.precioBase(), l.precioUnitario(), l.descuento(),
                         l.subtotal(), l.origen(), l.promocionId(), l.promocion())).toList(),
-                c.subtotal(), c.descuento(), cupon, c.descuentoCupon(), c.total());
+                c.subtotal(), c.descuento(), cupon, c.descuentoCupon(), c.total(), superaProximoPago(s, c.total()));
+    }
+
+    /** Aviso del cálculo previo con un pago de planilla. Se compara hasta el total: un pago mayor no se registraría. */
+    private Boolean superaProximoPago(Solicitud s, BigDecimal total) {
+        if (s.empleadoId() == null || s.pagos() == null) {
+            return null;
+        }
+        BigDecimal porPlanilla = s.pagos().stream()
+                .filter(p -> p != null && p.monto() != null && p.medioPago() != null && modo.esPlanilla(p.medioPago()))
+                .map(p -> dinero(p.monto())).reduce(BigDecimal.ZERO, BigDecimal::add).min(total);
+        return porPlanilla.signum() > 0 ? personal.superaProximoPago(s.empleadoId(), porPlanilla) : null;
+    }
+
+    private static void exigirDescontar(String campo) {
+        if (!UsuarioActual.permisos().contains(PERMISO_DESCONTAR)) {
+            String mensaje = "No tiene permiso para bajar el precio a mano";
+            throw ErrorNegocio.accesoDenegado("ACCESO_DENEGADO", mensaje)
+                    .con("errores", List.of(Map.of("campo", campo, "mensaje", mensaje)));
+        }
     }
 
     /**
@@ -421,10 +449,16 @@ public class VentasServicio {
             if (precio.signum() < 0) {
                 throw ErrorNegocio.validacion(campo + ".precioUnitario", "El precio no puede ser negativo");
             }
+            if (precio.compareTo(precioSede) < 0) {
+                exigirDescontar(campo + ".precioUnitario");
+            }
             BigDecimal bruto = dinero(l.cantidad().multiply(precio));
             BigDecimal manual = l.descuento() == null ? null : dinero(l.descuento());
             if (manual != null && (manual.signum() < 0 || manual.compareTo(bruto) > 0)) {
                 throw ErrorNegocio.validacion(campo + ".descuento", "El descuento debe estar entre 0 y el importe de la línea");
+            }
+            if (manual != null && manual.signum() > 0) {
+                exigirDescontar(campo + ".descuento");
             }
             BigDecimal dePersonal = s.aplicarDescuentoPersonal()
                     ? dinero(bruto.multiply(porcentajePersonal).divide(BigDecimal.valueOf(100), 6, RoundingMode.HALF_UP))
@@ -678,6 +712,10 @@ public class VentasServicio {
     }
 
     VentaVista vista(Venta v, String aviso) {
+        return vista(v, aviso, null);
+    }
+
+    private VentaVista vista(Venta v, String aviso, Boolean superaProximoPago) {
         List<VentaDetalle.Linea> ls = lineas.findByVentaId(v.getId());
         Map<UUID, ProductoInfo> productos = catalogo.productos(ls.stream().map(VentaDetalle.Linea::getProductoId).toList());
         Map<UUID, DevolucionesServicio.Devuelto> devuelto = devoluciones.devueltoPorLinea(ls);
@@ -695,7 +733,7 @@ public class VentasServicio {
                         .map(p -> new Pago(p.getMedioPago(), p.getMonto(), p.getReferencia())).toList(),
                 v.getEmpleadoId(), v.isDescuentoPersonal(), v.getCargoId(), v.getCuponId(), v.getCuponCodigo(),
                 v.getDescuentoCupon(), v.getCargoEnvio(), v.getOrigen(), v.getPedidoWebNumero(), v.getCanal(), aviso,
-                devoluciones.vistas(v));
+                devoluciones.vistas(v), superaProximoPago);
     }
 
     /**

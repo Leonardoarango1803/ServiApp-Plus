@@ -68,8 +68,9 @@ class CuentasCobrarController {
     }
 
     @PostMapping("/cobros/{id}/anulacion")
-    @PreAuthorize("hasAuthority('VENTAS:COBRAR')")
-    @Operation(summary = "Anula un cobro con motivo y devuelve el saldo a sus documentos")
+    @PreAuthorize("hasAuthority('VENTAS:ANULAR')")
+    @Operation(summary = "Anula un cobro con motivo y devuelve el saldo a sus documentos; el dinero sale de la sesión "
+            + "de caja donde entró, si sigue abierta")
     public CobroVista anular(@PathVariable UUID id, @Valid @RequestBody AnulacionCobro s) {
         return cuentas.anularCobro(id, s.motivo(), s.cajaId());
     }

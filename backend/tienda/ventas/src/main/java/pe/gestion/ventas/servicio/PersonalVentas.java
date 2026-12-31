@@ -1,5 +1,8 @@
 package pe.gestion.ventas.servicio;
 
+import java.math.BigDecimal;
+import java.util.UUID;
+
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Component;
 
@@ -27,5 +30,10 @@ class PersonalVentas {
                     "El módulo de personal no está activo: no se puede vender al personal");
         }
         return c;
+    }
+
+    /** Aviso para las respuestas: verdadero si el cargo haría que la deuda supere el próximo pago; si no, nulo. */
+    Boolean superaProximoPago(UUID empleadoId, BigDecimal cargo) {
+        return disponible().superaProximoPago(empleadoId, cargo) ? Boolean.TRUE : null;
     }
 }

@@ -23,8 +23,10 @@ public class ConsumosPersonalServicio {
 
     public record Datos(UUID sedeId, LocalDate fecha, UUID empleadoId, BigDecimal monto, String descripcion) {}
 
+    /** {@code superaProximoPago} solo viene al anotar el consumo y cuando es verdadero. */
     public record ConsumoVista(UUID id, UUID sedeId, LocalDate fecha, UUID empleadoId, BigDecimal monto,
-                               String descripcion, UUID cargoId, String estado, String motivoAnulacion) {}
+                               String descripcion, UUID cargoId, String estado, String motivoAnulacion,
+                               Boolean superaProximoPago) {}
 
     private final ConsumoPersonalRepositorio consumos;
     private final ReportesDiariosServicio reportes;
@@ -52,8 +54,12 @@ public class ConsumosPersonalServicio {
     }
 
     private static ConsumoVista vista(ConsumoPersonal c) {
+        return vista(c, null);
+    }
+
+    private static ConsumoVista vista(ConsumoPersonal c, Boolean superaProximoPago) {
         return new ConsumoVista(c.getId(), c.getSedeId(), c.getFecha(), c.getEmpleadoId(), c.getMonto(),
-                c.getDescripcion(), c.getCargoId(), c.getEstado(), c.getMotivoAnulacion());
+                c.getDescripcion(), c.getCargoId(), c.getEstado(), c.getMotivoAnulacion(), superaProximoPago);
     }
 
     @Transactional
@@ -77,12 +83,13 @@ public class ConsumosPersonalServicio {
         CargosPersonal cargos = personal.disponible();
         cargos.verificarActivo(d.empleadoId(), "empleadoId");
         String medio = medioPlanilla();
+        Boolean superaProximoPago = personal.superaProximoPago(d.empleadoId(), monto);
         ConsumoPersonal c = consumos.saveAndFlush(new ConsumoPersonal(sede, fecha, d.empleadoId(), monto,
                 d.descripcion().trim()));
         c.setCargoId(cargos.registrarCargo(CargosPersonal.CONSUMO, d.empleadoId(), fecha, monto, c.getDescripcion(),
                 "CONSUMO", c.getId()));
         reportes.aportarConsumo(sede, fecha, medio, monto);
-        return vista(c);
+        return vista(c, superaProximoPago);
     }
 
     @Transactional

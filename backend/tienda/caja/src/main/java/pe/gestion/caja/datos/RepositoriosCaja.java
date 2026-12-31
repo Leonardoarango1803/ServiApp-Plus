@@ -30,6 +30,11 @@ public final class RepositoriosCaja {
 
         List<CajaSesion> findBySedeIdAndEstado(UUID sedeId, String estado);
 
+        /** Sesiones abiertas de la sede que recibieron un ingreso de la operación indicada. */
+        @Query("select s from CajaSesion s where s.sedeId = ?1 and s.estado = 'ABIERTA' and exists (select 1 "
+                + "from CajaMovimiento m where m.sesionId = s.id and m.tipo = 'INGRESO' and m.referenciaId = ?2)")
+        List<CajaSesion> abiertasConIngreso(UUID sedeId, UUID referenciaId);
+
         long countBySedeIdAndEstado(UUID sedeId, String estado);
 
         /** Solo la sede, sin cargar la sesión: así la lectura con bloqueo que sigue trae su estado vigente. */

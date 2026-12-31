@@ -66,6 +66,7 @@ Al cerrar cada cambio se anota una fila. Al terminar cada etapa se recalculan la
 | `pantalla-de-invitacion` | 1. Entrar | Sin estimar aparte | Unos 20 min hasta las pruebas del navegador en verde, más la suite del backend | Mismo día | 1: la hora de los correos salía en UTC; corregido |
 | `marca-en-lista-de-empresas` | 1. Entrar | Sin estimar aparte | Unos 15 min hasta las pruebas del navegador en verde, más la suite del backend | Mismo día | 0 |
 | `entrada-a-gestion-de-empresas` | 1. Entrar | Sin estimar aparte | Unos 20 min hasta las pruebas del navegador en verde | Mismo día | 1: con la base de la tienda caída no se podía abrir Gestión ni salir; ahora se puede salir |
+| `permisos-ventas-y-aviso-deuda` | 2. Vender | Sin estimar aparte | Unos 25 min hasta la suite del backend en verde, más la revisión de seguridad | Aprobada el 25; programada el 31 | 1 abierto: el aviso de deuda permite averiguar un sueldo |
 
 ## Cuándo se da por terminada una pantalla
 

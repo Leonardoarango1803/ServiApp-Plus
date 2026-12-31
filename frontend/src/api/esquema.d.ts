@@ -3994,7 +3994,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Anula un cobro con motivo y devuelve el saldo a sus documentos */
+        /** Anula un cobro con motivo y devuelve el saldo a sus documentos; el dinero sale de la sesión de caja donde entró, si sigue abierta */
         post: operations["anular_6"];
         delete?: never;
         options?: never;
@@ -10858,6 +10858,7 @@ export interface components {
             canal?: string;
             aviso?: string;
             devoluciones?: components["schemas"]["pe.gestion.ventas.servicio.DevolucionesServicio.DevolucionVista"][];
+            superaProximoPago?: boolean;
         };
         "pe.gestion.facturacion.web.ComprobantesController.TipoSolicitud": {
             tipo?: string;
@@ -10941,6 +10942,7 @@ export interface components {
             cargoId?: string;
             estado?: string;
             motivoAnulacion?: string;
+            superaProximoPago?: boolean;
         };
         "pe.gestion.ventas.web.VentasController.CalculoSolicitud": {
             /** Format: uuid */
@@ -10968,6 +10970,7 @@ export interface components {
             cupon?: components["schemas"]["pe.gestion.ventas.servicio.VentasServicio.CuponCalculo"];
             descuentoCupon?: number;
             total?: number;
+            superaProximoPago?: boolean;
         };
         "pe.gestion.ventas.servicio.VentasServicio.CuponCalculo": {
             codigo?: string;

@@ -4,6 +4,7 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
@@ -11,14 +12,21 @@ import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import pe.gestion.compartido.api.AccesoModulo;
 import pe.gestion.compartido.api.CargosPersonal;
 import pe.gestion.compartido.error.ErrorNegocio;
+import pe.gestion.compartido.seguridad.Modulos;
+import pe.gestion.compartido.tiempo.Fechas;
 import pe.gestion.personal.datos.Cargo;
+import pe.gestion.personal.datos.CondicionPago;
 import pe.gestion.personal.datos.DetallePeriodo;
 import pe.gestion.personal.datos.Empleado;
+import pe.gestion.personal.datos.PeriodoPago;
 import pe.gestion.personal.datos.RepositoriosPersonal.CargoRepositorio;
+import pe.gestion.personal.datos.RepositoriosPersonal.CondicionPagoRepositorio;
 import pe.gestion.personal.datos.RepositoriosPersonal.DescuentoCargoRepositorio;
 import pe.gestion.personal.datos.RepositoriosPersonal.EmpleadoRepositorio;
+import pe.gestion.personal.datos.RepositoriosPersonal.PeriodoRepositorio;
 
 /** Cargos al personal: adelantos entregados desde la caja y consumos con descuento por planilla. */
 @Service
@@ -41,9 +49,16 @@ public class CargosServicio implements CargosPersonal {
     private final EmpleadoRepositorio empleados;
     private final DescuentoCargoRepositorio descuentos;
     private final AccesoPersonal acceso;
+    private final PeriodoRepositorio periodos;
+    private final CondicionPagoRepositorio condiciones;
+    private final AccesoModulo modulos;
 
     CargosServicio(CargoRepositorio cargos, EmpleadoRepositorio empleados, DescuentoCargoRepositorio descuentos,
-                   AccesoPersonal acceso) {
+                   AccesoPersonal acceso, PeriodoRepositorio periodos, CondicionPagoRepositorio condiciones,
+                   AccesoModulo modulos) {
+        this.periodos = periodos;
+        this.condiciones = condiciones;
+        this.modulos = modulos;
         this.acceso = acceso;
         this.cargos = cargos;
         this.empleados = empleados;
@@ -93,6 +108,33 @@ public class CargosServicio implements CargosPersonal {
                     .con("cargoId", cargoId);
         }
         c.anular();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public boolean superaProximoPago(UUID empleadoId, BigDecimal cargo) {
+        return proximoPago(empleadoId).map(pago -> pendiente(empleadoId).add(cargo).compareTo(pago) > 0).orElse(false);
+    }
+
+    /**
+     * Estimación del próximo pago: el sueldo vigente o, por día, los ingresos del último periodo regular confirmado.
+     * Vacío sin el módulo PLANILLA, con pago al término o si faltan esos datos.
+     */
+    private Optional<BigDecimal> proximoPago(UUID empleadoId) {
+        if (!modulos.activo(Modulos.PLANILLA) || empleados.findById(empleadoId)
+                .filter(e -> !CondicionesPagoServicio.AL_TERMINO.equals(e.getFrecuenciaPago())).isEmpty()) {
+            return Optional.empty();
+        }
+        Optional<CondicionPago> vigente = CondicionesPagoServicio.vigente(
+                condiciones.findByEmpleadoIdOrderByVigenteDesdeAsc(empleadoId), Fechas.hoy());
+        if (vigente.isEmpty()) {
+            return Optional.empty();
+        }
+        if (!vigente.get().porDia()) {
+            return Optional.ofNullable(vigente.get().getSueldo()).filter(s -> s.signum() > 0);
+        }
+        return periodos.vigentesDe(empleadoId).stream().filter(p -> !p.borrador() && !p.liquidacion()).findFirst()
+                .map(PeriodoPago::ingresos);
     }
 
     @Transactional(readOnly = true)

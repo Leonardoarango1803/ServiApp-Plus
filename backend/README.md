@@ -428,7 +428,8 @@ Cada venta con pago "a cuenta" genera un documento por cobrar con vencimiento. E
 
 | Permiso | Permite |
 |---|---|
-| `VENTAS:COBRAR` | Registrar cobros (a documentos elegidos o a los más antiguos; acepta `Idempotency-Key`) y anularlos con motivo |
+| `VENTAS:COBRAR` | Registrar cobros (a documentos elegidos o a los más antiguos; acepta `Idempotency-Key`) |
+| `VENTAS:ANULAR` | Anular un cobro con motivo. No hace falta tener también `VENTAS:COBRAR`, pero consultar el cobro pide `VENTAS:COBRAR` o `VENTAS:CUENTAS` |
 | `VENTAS:CUENTAS` | Ver documentos, el estado de cuenta de un cliente y la antigüedad de la deuda |
 
 | Parámetro | Por defecto | Uso |
@@ -437,7 +438,7 @@ Cada venta con pago "a cuenta" genera un documento por cobrar con vencimiento. E
 
 - **Límite de crédito:** el cliente puede tener un límite opcional (`limiteCredito` al crearlo o editarlo; `quitarLimiteCredito` lo quita). Una venta que lo supere se rechaza con `LIMITE_CREDITO`.
 - **Anulación de ventas:** una venta a cuenta con cobros vigentes no se anula (`VENTA_CON_COBROS`); primero hay que anular sus cobros.
-- **Caja:** los cobros en efectivo y sus anulaciones entran a la caja cuando el módulo `CAJA` está contratado. No cuentan como ventas en el cuadre de REPORTE_DIARIO.
+- **Caja:** los cobros en efectivo y sus anulaciones entran a la caja cuando el módulo `CAJA` está contratado. La anulación sale de la sesión donde entró el cobro, si sigue abierta, sin importar quién anula ni qué caja indique; si ya cerró, de la caja que corresponda a quien anula. No cuentan como ventas en el cuadre de REPORTE_DIARIO.
 - **Antigüedad:** saldo por cliente en tramos de por vencer, 1–30, 31–60, 61–90 y más de 90 días vencidos.
 - **Recálculo:** el operador puede recalcular los saldos de una empresa desde sus documentos con `POST /api/v1/plataforma/empresas/{empresaId}/recalculo-saldos`.
 
@@ -456,6 +457,14 @@ Al migrar la base de una empresa ya aprovisionada se vuelven a sincronizar sus m
 - Auditoría `VENTAS.VENTA_DEVUELTA`.
 
 **En los reportes.** Las devoluciones restan en su fecha: en el resumen de ventas (total, canal y medios, con `devoluciones` por día) y en `VENTAS_LINEAS` (filas con `tipo` `DEVOLUCION` y montos negativos). Hay una fuente nueva, `VENTAS_DEVOLUCIONES`, y `VENTAS` trae la columna `devuelto`. Una venta `DEVUELTA` sigue contando en su fecha y las devoluciones de una venta anulada no restan. `VENTAS_PAGOS` y el margen del comparativo de sedes no descuentan devoluciones.
+
+## Descuento a mano y aviso de deuda (módulo `VENTAS`)
+
+**Descuento a mano.** Una línea con `descuento` mayor que cero, o con un `precioUnitario` menor al vigente en la sede, pide el permiso `VENTAS:DESCONTAR`, además de `VENTAS:CREAR`. Rige en `POST /api/v1/ventas` y en `POST /api/v1/ventas/calculo`. Sin el permiso responde 403 `ACCESO_DENEGADO` con el campo de la línea en `errores`, y no se registra nada. Un precio igual o mayor, un descuento de 0, las promociones, los cupones y el descuento de personal no lo piden. El rol Administrador recibe el permiso; a los demás roles hay que dárselo.
+
+**Aviso de deuda.** `superaProximoPago` viene en `true` cuando lo cargado al sueldo de una persona, sumado a lo que tiene por descontar, pasa de su próximo pago estimado. Aparece en el cálculo previo con un pago de planilla (se compara hasta el total de la venta), al registrar la venta y al anotar un consumo del personal. Es solo un aviso: no impide la operación ni muestra el sueldo, el pago estimado o la deuda.
+- El próximo pago es el sueldo vigente, con sueldo fijo, o los ingresos del último periodo regular confirmado, si cobra por día.
+- Si el campo no viene, o no lo supera o no se pudo estimar: sin el módulo `PLANILLA`, sin periodos confirmados, sin sueldo o con pago al término.
 
 ## Ventas, caja y planilla a la vez
 

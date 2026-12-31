@@ -66,7 +66,7 @@ Descartado: una ruta que reciba a la persona y un monto. Serviría para averigua
 
 ## Risks / Trade-offs
 
-- [Con el cálculo previo todavía se puede aproximar un sueldo, cambiando productos y mirando cuándo aparece el aviso] → Se reduce, no se elimina. La única forma de cerrarlo es avisar recién al confirmar, cuando la compra ya está cargada.
+- [Con el cálculo previo todavía se puede averiguar un sueldo, mirando cuándo aparece el aviso. La revisión de seguridad mostró que puede llegar al monto exacto, no solo a uno aproximado] → Se reduce, no se elimina. La única forma de cerrarlo es avisar recién al confirmar, cuando la compra ya está cargada.
 - [Una empresa cuyos vendedores dan descuentos deja de poder hacerlo al actualizar] → El administrador da el permiso al rol. Rige en la siguiente solicitud.
 - [El precio sube entre el cálculo y la venta, y la pantalla envía el anterior] → Responde 403. La pantalla envía el precio solo si alguien lo cambió.
 - [Quien cobra por día y trabajó poco el último periodo recibe el aviso antes] → Solo avisa, y se corrige con el siguiente periodo.
