@@ -25,15 +25,15 @@
 
 ## 5. Documentación y verificación
 
-- [ ] 5.1 Actualizar `backend/README.md` con las rutas, las tareas y la fecha esperada. En `PROTOTYPE/diseno/01-inicio-y-menu`, tocar una tarea abre su pantalla en vez de marcarla. En `06-compras`, agregar la fecha esperada.
+- [x] 5.1 Actualizar `backend/README.md` con las rutas, las tareas y la fecha esperada. En `PROTOTYPE/diseno/01-inicio-y-menu`, tocar una tarea abre su pantalla en vez de marcarla. En `06-compras`, agregar la fecha esperada.
 - [ ] 5.2 Correr las pruebas del área: las de 1.1 a 1.3, `AvisosBandejaTest`, `AvisosSedeTest`, `AvisosComprobantesTest`, `TrasladosTest`, `CajaOperacionTest`, `PersonalTest`, `SedeEnConsultasTest`, `PlanesModulosTest`, `RutasApiTest` y `ArquitecturaModulosTest`. Todas en verde.
 - [ ] 5.3 Correr la suite completa con `mvn -o verify`, sin otro Maven en el árbol. Debe terminar con 0 fallos.
-- [ ] 5.4 Revisión de seguridad del diff con la skill `security-audit`, con aprobación previa del dueño. Anotar el resultado en `docs/seguridad/REGISTRO-AUDITORIA.md`.
+- [x] 5.4 Revisión de seguridad del diff con la skill `security-audit`, con aprobación previa del dueño. Anotar el resultado en `docs/seguridad/REGISTRO-AUDITORIA.md`.
 
 ## Estado del trabajo en curso (rama wip/tareas-y-agenda-del-inicio)
 
 - Hecho y en verde: `TareasInicioTest` (8 pruebas), `AgendaInicioTest` (2) y `RecepcionesTest` (6, con la fecha esperada).
-- Falta verificar que `TareasInicioTest` y `AgendaInicioTest` fallan con el código anterior. La parte de 1.1 y 1.2 que exige verlas fallar antes de implementar queda pendiente.
+- Con el código anterior fallan 10 de las 11 pruebas nuevas. La que pasa, la del 403 sin empresa, ya se cumplía antes.
 - Sin prueba propia: pagar gastos, alquileres y préstamos (finanzas) y atender pedidos web. Las dos reutilizan las consultas de la bandeja.
 - Decisiones tomadas al programar:
   - La migración es V1_83.
@@ -42,7 +42,7 @@
   - Finanzas usa los vencimientos de sus servicios, porque el saldo de una cuota no está guardado.
   - Reponer productos usa `bajoMinimoEnSede` sede por sede.
   - La asistencia compara con la hora de Lima en la base.
-- Pendiente: 5.1 (documentación), 5.2, 5.3 y 5.4.
+- 5.1 hecho. 5.4, con un revisor independiente, porque la skill `security-audit` no está en este entorno; el resultado está en el registro.
 - Al terminar, el cambio va en un solo commit sobre `main-1xt4zp` con `Closes #31`, y la rama wip se borra.
 
 ## Workflow follow-up

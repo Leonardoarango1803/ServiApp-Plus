@@ -26,6 +26,7 @@ import pe.gestion.compartido.api.FuenteAgenda;
 import pe.gestion.compartido.api.FuenteTareas;
 import pe.gestion.compartido.api.FuenteVencimientos;
 import pe.gestion.compartido.api.SedeConsulta;
+import pe.gestion.compartido.error.ErrorNegocio;
 import pe.gestion.compartido.seguridad.UsuarioActual;
 import pe.gestion.compartido.tiempo.Fechas;
 
@@ -46,6 +47,8 @@ public class TareasAgendaServicio {
     public static final String HECHA = "HECHA";
     /** Eventos que se entregan por día; el total del día va aparte. */
     public static final int MAX_EVENTOS_DIA = 50;
+    /** Años antes o después de hoy que acepta la agenda: más allá no hay nada que planear. */
+    static final int ANIOS_AGENDA = 5;
 
     /** Fuentes de vencimientos que entran en la agenda. Una fuente nueva no entra sola (D7). */
     static final List<String> VENCIMIENTOS_AGENDA = List.of(FuenteVencimientos.GASTO_FIJO,
@@ -143,6 +146,10 @@ public class TareasAgendaServicio {
         Optional<Set<UUID>> suyas = sedes.paraConsulta(sedeId);
         Set<String> permisos = UsuarioActual.permisos();
         LocalDate hoy = Fechas.hoy();
+        if (fecha != null && (fecha.isBefore(hoy.minusYears(ANIOS_AGENDA)) || fecha.isAfter(hoy.plusYears(ANIOS_AGENDA)))) {
+            throw ErrorNegocio.validacion("fecha", "La agenda se consulta hasta " + ANIOS_AGENDA
+                    + " años antes o después de hoy");
+        }
         LocalDate desde = (fecha == null ? hoy : fecha).with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
         LocalDate hasta = desde.plusDays(6);
         boolean conHoy = !hoy.isBefore(desde) && !hoy.isAfter(hasta);

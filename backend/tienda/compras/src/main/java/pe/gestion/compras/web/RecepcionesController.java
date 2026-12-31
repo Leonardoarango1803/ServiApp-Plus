@@ -62,8 +62,9 @@ class RecepcionesController {
     @PutMapping("/{id}/llegada-esperada")
     @PreAuthorize("hasAnyAuthority('COMPRAS:GESTIONAR', 'COMPRAS:RECIBIR')")
     @Operation(summary = "Cambia o quita la fecha esperada de llegada de una recepción en camino o en el terminal")
-    public RecepcionVista cambiarLlegadaEsperada(@PathVariable UUID id, @RequestBody LlegadaEsperada d) {
-        return recepciones.cambiarLlegadaEsperada(id, d.llegadaEsperada());
+    public RecepcionVista cambiarLlegadaEsperada(@PathVariable UUID id,
+                                                 @RequestBody(required = false) LlegadaEsperada d) {
+        return recepciones.cambiarLlegadaEsperada(id, d == null ? null : d.llegadaEsperada());
     }
 
     @PostMapping("/{id}/contenido")

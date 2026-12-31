@@ -41,6 +41,10 @@ class AgendaInicioTest extends PruebaInicioTareas {
         assertThat(lunes).isBeforeOrEqualTo(hoy()).isAfter(hoy().minusDays(7));
         assertThat(semana.path("hasta").asText()).isEqualTo(lunes.plusDays(6).toString());
         assertThat(semana.path("dias")).hasSize(7);
+        Respuesta lejana = get_(AGENDA + "?fecha=" + hoy().plusYears(6), e.token());
+        assertThat(lejana.estado()).isEqualTo(400);
+        assertThat(lejana.cuerpo().path("errores").get(0).path("campo").asText()).isEqualTo("fecha");
+        assertThat(get_(AGENDA + "?fecha=+999999999-12-31", e.token()).estado()).isEqualTo(400);
 
         // Un crédito vencido la semana pasada aparece hoy, marcado como vencido, y no la semana siguiente.
         cuentaCobrar(sede, hoy().minusDays(8), 40);

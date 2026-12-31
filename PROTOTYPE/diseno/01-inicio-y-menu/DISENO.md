@@ -100,7 +100,10 @@ La campana reúne lo que vence: por cobrar, proveedores, gastos fijos, alquilere
 - El menú muestra solo los módulos con acceso efectivo. El backend los da en `modulos/disponibles`. Un área con un solo módulo entra directo.
 - Una tarjeta nueva se ofrece solo a quien le sirve. "Esperan tu visto bueno", por ejemplo, es para quien administra.
 - Quien trabaja en una sola sede ve esa sede y no la puede cambiar.
-- Las tareas y la agenda se calculan de los otros módulos. No hay una lista aparte.
+- Las tareas y la agenda se calculan de los otros módulos. No hay una lista aparte (`GET /api/v1/inicio/tareas` y `/api/v1/inicio/agenda`).
+- Tocar una tarea abre su pantalla; no la marca. La tarea queda hecha cuando se hace el trabajo: la de abrir la caja, al abrirla. Una tarea cuyo módulo no guarda cuándo se terminó desaparece al terminarla en vez de quedar hecha.
+- Cada persona ve las tareas que sus permisos le dejan hacer, en sus sedes. El paisaje se enciende en proporción a las hechas sobre el total.
+- La agenda va de lunes a domingo. Lo vencido aparece hoy, marcado como vencido.
 - El cajero no ve cuánto debe haber en su cajón. La encargada de sede sí.
 - Todos los roles, menos Administrador, son ejemplos: el sistema solo crea el rol Administrador, y cada empresa define los demás.
 - El menú flotante pasa a barra inferior desde 860 px de ancho.
@@ -109,5 +112,4 @@ La campana reúne lo que vence: por cobrar, proveedores, gastos fijos, alquilere
 ## Por definir
 
 - **Logo y nombre de la empresa:** el backend ya los guarda (`GET /api/v1/marca` y `GET /api/v1/marca/logo`). Falta conectarlos al construir la aplicación.
-- **Tareas de hoy y agenda:** ya está decidido que salen de los otros módulos. Falta una consulta que las junte, porque hoy están repartidas.
 - **Pantallas de cada módulo:** Ventas y Caja abren [su diseño](../04-ventas-y-caja/DISENO.md); Inventario, Almacenes y Precios, [el suyo](../05-productos-y-almacen/DISENO.md); Compras, [el suyo](../06-compras/DISENO.md); Mesa de ayuda, [el suyo](../07-clientes-y-mesa-de-ayuda/DISENO.md); Finanzas, [el suyo](../08-finanzas/DISENO.md); Personal y Planilla, [el suyo](../09-personal-y-planilla/DISENO.md); Reportes, [el suyo](../10-reportes/DISENO.md); Facturación, [el suyo](../11-facturacion/DISENO.md); Tienda web, [el suyo](../13-tienda-web/DISENO.md); Simuladores, [el suyo](../14-simuladores/DISENO.md); Promociones, [el suyo](../15-promociones/DISENO.md); Pagos en línea, [el suyo](../16-pagos-en-linea/DISENO.md); y Ajustes, [el suyo](../12-ajustes/DISENO.md), que abre quien administra. El círculo del perfil abre los ajustes personales: el paisaje y las tarjetas del inicio. Quien está en Personal también ve ahí sus turnos, días y pagos. En los demás aparece un aviso de que aún no están diseñados.

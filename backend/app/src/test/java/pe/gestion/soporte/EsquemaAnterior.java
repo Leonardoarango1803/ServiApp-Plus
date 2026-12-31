@@ -8,17 +8,24 @@ public final class EsquemaAnterior {
     /** Deshace V1_22 a V1_24 (precios y promociones). Va antes de SIN_NOTIFICACIONES. */
     /** Deshace V1_25 (simuladores). Va antes de SIN_PRECIOS. */
     /** Última versión de las migraciones de empresa. */
-    public static final String ULTIMA = "1.82";
+    public static final String ULTIMA = "1.83";
 
-    /** Deshace V1_81 y V1_82 (orden de los roles e inicio por rol y persona) y deja la base en la versión 1.80. */
-    public static final String HASTA_1_80 = """
+    /** Deshace V1_83 (fecha esperada de llegada de las recepciones) y deja la base en la versión 1.82. */
+    public static final String HASTA_1_82 = """
+            ALTER TABLE recepcion DROP COLUMN llegada_esperada;
+            DELETE FROM flyway_schema_history WHERE version = '1.83';
+            """;
+
+    /** Deshace V1_81 a V1_83 (orden de los roles, inicio por rol y persona, y fecha esperada) y deja la base en la
+     * versión 1.80. */
+    public static final String HASTA_1_80 = HASTA_1_82 + """
             DROP TABLE inicio_usuario, inicio_rol;
             DELETE FROM flyway_schema_history WHERE version = '1.82';
             ALTER TABLE usuario_rol DROP COLUMN orden;
             DELETE FROM flyway_schema_history WHERE version = '1.81';
             """;
 
-    /** Deshace V1_74 a V1_82 y deja la base en la versión 1.73. Va al comienzo de SIN_MULTI_SEDE. */
+    /** Deshace V1_74 a V1_83 y deja la base en la versión 1.73. Va al comienzo de SIN_MULTI_SEDE. */
     public static final String HASTA_1_73 = HASTA_1_80 + """
             ALTER TABLE alquiler_cuota DROP COLUMN renta_completa, DROP COLUMN renta_devuelta;
             DELETE FROM lista_valor_item WHERE codigo IN ('DEVOLUCION_ALQUILER', 'ALQUILER_DEVUELTO');
