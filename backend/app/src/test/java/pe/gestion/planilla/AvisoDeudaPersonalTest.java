@@ -5,13 +5,14 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 
 import com.fasterxml.jackson.databind.JsonNode;
 
@@ -53,15 +54,15 @@ class AvisoDeudaPersonalTest extends PruebaPlanilla {
     }
 
     /** Por día con un periodo semanal confirmado de 5 días completos y 1 medio: 220 de ingresos. */
-    private String[] porDiaConfirmado() {
+    private String porDiaConfirmado(String nombres) {
         LocalDate w = pasado(DayOfWeek.WEDNESDAY);
-        String empleado = porDia("Anyi", w, 40, 20, 0, DayOfWeek.TUESDAY);
+        String empleado = porDia(nombres, w, 40, 20, 0, DayOfWeek.TUESDAY);
         marcarOk(empleado, w, "COMPLETO", "COMPLETO", "COMPLETO", "COMPLETO", "COMPLETO", "MEDIO_DIA", "DESCANSO");
         String periodo = post_("/api/v1/planillas/periodos", e.token(), Map.of("empleadoId", empleado)).cuerpo()
                 .get(0).path("id").asText();
         Respuesta r = post_("/api/v1/planillas/periodos/" + periodo + "/confirmacion", e.token(), Map.of());
         assertThat(r.estado()).as(r.cuerpo().toString()).isEqualTo(200);
-        return new String[] {empleado, periodo};
+        return empleado;
     }
 
     private static List<String> campos(JsonNode n) {
@@ -78,27 +79,41 @@ class AvisoDeudaPersonalTest extends PruebaPlanilla {
     }
 
     @Test
-    void avisaAntesYDespuesDeConfirmarSinMostrarMontos() {
+    void avisaAlRegistrarSinMostrarMontosYNoEnElCalculoPrevio() {
         String melany = conSueldo("Melany", 240);
         assertThat(vender(melany, 200).has(AVISO)).isFalse();
 
-        assertThat(calculo(solicitud(melany, 40, 40)).has(AVISO)).isFalse();
-        JsonNode previo = calculo(solicitud(melany, 60, 60));
-        assertThat(previo.path(AVISO).asBoolean()).isTrue();
-        // Lo único nuevo es el aviso: ni el sueldo, ni el pago estimado, ni la deuda
-        JsonNode sinAviso = calculo(solicitud(melany, 40, 40));
-        assertThat(campos(previo)).containsExactlyInAnyOrderElementsOf(conAviso(sinAviso));
+        // El cálculo previo es idéntico para quien supera su próximo pago y para quien no debe nada
+        String rosa = conSueldo("Rosa", 240);
+        assertThat(calculo(solicitud(melany, 60, 60))).isEqualTo(calculo(solicitud(rosa, 60, 60)));
         // El cálculo previo no guarda nada
         assertThat(d(cargos(melany).path("totalPendiente"))).isEqualByComparingTo("200");
 
-        JsonNode ventaSinAviso = vender(conSueldo("Rosa", 240), 60);
+        JsonNode ventaSinAviso = vender(rosa, 60);
         JsonNode venta = vender(melany, 60);
         assertThat(venta.path(AVISO).asBoolean()).isTrue();
         assertThat(venta.path("estado").asText()).isNotEqualTo("ANULADA");
+        // Lo único nuevo es el aviso: ni el sueldo, ni el pago estimado, ni la deuda
         assertThat(campos(venta)).containsExactlyInAnyOrderElementsOf(conAviso(ventaSinAviso));
         assertThat(d(cargos(melany).path("totalPendiente"))).isEqualByComparingTo("260");
         // Es un aviso del momento: al consultarla después ya no viene
         assertThat(get_("/api/v1/ventas/" + venta.path("id").asText(), e.token()).cuerpo().has(AVISO)).isFalse();
+    }
+
+    @Test
+    void repetirLaVentaConLaMismaClaveNoTraeElAviso() {
+        String melany = conSueldo("Melany", 240);
+        Respuesta primera = conClave("venta-1", solicitud(melany, 300, 300));
+        assertThat(primera.estado()).as(primera.cuerpo().toString()).isEqualTo(201);
+        assertThat(primera.cuerpo().path(AVISO).asBoolean()).isTrue();
+        Respuesta repetida = conClave("venta-1", solicitud(melany, 300, 300));
+        assertThat(repetida.estado()).isEqualTo(200);
+        assertThat(repetida.texto("id")).isEqualTo(primera.texto("id"));
+        assertThat(repetida.cuerpo().has(AVISO)).isFalse();
+    }
+
+    private Respuesta conClave(String clave, Map<String, Object> venta) {
+        return ejecutar(MockMvcRequestBuilders.post("/api/v1/ventas").header("Idempotency-Key", clave), e.token(), venta);
     }
 
     @Test
@@ -109,26 +124,9 @@ class AvisoDeudaPersonalTest extends PruebaPlanilla {
     }
 
     @Test
-    void elCalculoPrevioComparaHastaElTotalYSoloConMedioDePlanilla() {
-        String melany = conSueldo("Melany", 240);
-        // Un pago mayor que la venta no se registraría
-        assertThat(calculo(solicitud(melany, 10, 9999)).has(AVISO)).isFalse();
-        Map<String, Object> enEfectivo = solicitud(melany, 300, 300);
-        enEfectivo.put("pagos", List.of(pago("EFECTIVO", 300)));
-        assertThat(calculo(enEfectivo).has(AVISO)).isFalse();
-        enEfectivo.remove("pagos");
-        assertThat(calculo(enEfectivo).has(AVISO)).isFalse();
-        assertThat(calculo(solicitud(melany, 300, 300)).path(AVISO).asBoolean()).isTrue();
-        // Un pago vacío se ignora, como antes
-        enEfectivo.put("pagos", Arrays.asList((Object) null));
-        assertThat(calculo(enEfectivo).has(AVISO)).isFalse();
-    }
-
-    @Test
     void porDiaSeComparaConElUltimoPeriodoConfirmado() {
-        String[] anyi = porDiaConfirmado();
-        assertThat(calculo(solicitud(anyi[0], 220, 220)).has(AVISO)).isFalse();
-        assertThat(vender(anyi[0], 230).path(AVISO).asBoolean()).isTrue();
+        assertThat(vender(porDiaConfirmado("Anyi"), 230).path(AVISO).asBoolean()).isTrue();
+        assertThat(vender(porDiaConfirmado("Rosa"), 220).has(AVISO)).isFalse();
     }
 
     @Test

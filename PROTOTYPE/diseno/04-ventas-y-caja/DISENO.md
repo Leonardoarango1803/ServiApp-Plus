@@ -51,7 +51,7 @@ En celular, la venta queda resumida en una barra y se abre a pantalla completa. 
 - Lo que se vende por peso no se cambia. Se puede devolver.
 - Cada empresa pone en [Ajustes](../12-ajustes/DISENO.md) cuántos días hay para cambiar y qué categorías no se cambian. Empieza en 7 días. El plazo se cuenta desde la primera venta, aunque ya haya habido otro cambio.
 - El descuento a mano pide un permiso aparte. El de personal lo sigue dando el cajero.
-- Si lo cargado al sueldo pasa del próximo pago, la pantalla lo avisa y deja seguir. No dice cuánto gana la persona.
+- Si lo cargado al sueldo pasa del próximo pago, la pantalla lo avisa al terminar la venta o al anotar lo que se llevó, y no la impide. Antes de confirmar no lo dice, para que nadie averigüe cuánto gana la persona.
 - Lo que vuelve con una falla queda aparte y no regresa a la venta. En ese caso se puede entregar una igual.
 - El cambio queda como una venta nueva unida a la anterior, y no cuenta como otra venta del día. Solo suma o resta la diferencia.
 - Una venta con cambios no se anula. Se puede devolver lo que queda o volver a cambiarlo.

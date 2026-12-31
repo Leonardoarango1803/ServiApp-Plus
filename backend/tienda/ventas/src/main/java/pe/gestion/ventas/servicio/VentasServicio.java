@@ -98,10 +98,8 @@ public class VentasServicio {
     /** Resultado del cupón en el cálculo previo: si no es válido, el motivo y el descuento 0. */
     public record CuponCalculo(String codigo, boolean aplicado, String motivo, BigDecimal falta, BigDecimal descuento) {}
 
-    /** {@code superaProximoPago} solo viene cuando es verdadero: lo cargado al sueldo pasa del próximo pago estimado. */
     public record Calculo(UUID sedeId, List<LineaCalculo> lineas, BigDecimal subtotal, BigDecimal descuento,
-                          CuponCalculo cupon, BigDecimal descuentoCupon, BigDecimal total,
-                          Boolean superaProximoPago) {}
+                          CuponCalculo cupon, BigDecimal descuentoCupon, BigDecimal total) {}
 
     private record LineaCalculada(ProductoInfo producto, BigDecimal cantidad, BigDecimal precioBase,
                                   BigDecimal precioUnitario, BigDecimal descuento, BigDecimal subtotal, String origen,
@@ -118,7 +116,10 @@ public class VentasServicio {
                              String origenDescuento, UUID promocionId, String promocion, UUID id,
                              BigDecimal cantidadDevuelta) {}
 
-    /** {@code superaProximoPago} solo viene al registrar la venta y cuando es verdadero. */
+    /**
+     * {@code superaProximoPago} solo viene al registrar la venta y cuando es verdadero. El cálculo previo no lo trae:
+     * repetido con distintos montos, permitiría averiguar el sueldo.
+     */
     public record VentaVista(UUID id, UUID sedeId, long numero, OffsetDateTime fechaHora, UUID clienteId,
                              UUID almacenId, BigDecimal subtotal, BigDecimal descuento, BigDecimal total, String estado,
                              String motivoAnulacion, UUID anuladaPor, OffsetDateTime anuladaEn, UUID movimientoId,
@@ -375,18 +376,7 @@ public class VentasServicio {
         return new Calculo(sede, c.lineas().stream().map(l -> new LineaCalculo(l.producto().id(), l.producto().codigo(),
                         l.producto().nombre(), l.cantidad(), l.precioBase(), l.precioUnitario(), l.descuento(),
                         l.subtotal(), l.origen(), l.promocionId(), l.promocion())).toList(),
-                c.subtotal(), c.descuento(), cupon, c.descuentoCupon(), c.total(), superaProximoPago(s, c.total()));
-    }
-
-    /** Aviso del cálculo previo con un pago de planilla. Se compara hasta el total: un pago mayor no se registraría. */
-    private Boolean superaProximoPago(Solicitud s, BigDecimal total) {
-        if (s.empleadoId() == null || s.pagos() == null) {
-            return null;
-        }
-        BigDecimal porPlanilla = s.pagos().stream()
-                .filter(p -> p != null && p.monto() != null && p.medioPago() != null && modo.esPlanilla(p.medioPago()))
-                .map(p -> dinero(p.monto())).reduce(BigDecimal.ZERO, BigDecimal::add).min(total);
-        return porPlanilla.signum() > 0 ? personal.superaProximoPago(s.empleadoId(), porPlanilla) : null;
+                c.subtotal(), c.descuento(), cupon, c.descuentoCupon(), c.total());
     }
 
     private static void exigirDescontar(String campo) {

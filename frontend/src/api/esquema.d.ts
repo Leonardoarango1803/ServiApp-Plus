@@ -10970,7 +10970,6 @@ export interface components {
             cupon?: components["schemas"]["pe.gestion.ventas.servicio.VentasServicio.CuponCalculo"];
             descuentoCupon?: number;
             total?: number;
-            superaProximoPago?: boolean;
         };
         "pe.gestion.ventas.servicio.VentasServicio.CuponCalculo": {
             codigo?: string;
