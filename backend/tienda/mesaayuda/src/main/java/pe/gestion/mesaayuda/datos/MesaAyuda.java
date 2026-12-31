@@ -347,6 +347,8 @@ public final class MesaAyuda {
         public int diasCierre = 3;
         public boolean chatHabilitado;
         public String chatSaludo;
+        /** Minutos sin respuesta desde los que la pantalla destaca una conversación. */
+        public int minutosEspera = 30;
         /** Por prioridad: {@code primeraRespuesta} y {@code resolucion} en horas. */
         @JdbcTypeCode(SqlTypes.JSON)
         public Map<String, Map<String, Integer>> sla = new LinkedHashMap<>();

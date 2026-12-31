@@ -48,10 +48,10 @@ public class ConfiguracionAtencion {
     public record Tramo(int dia, String desde, String hasta) {}
 
     public record Datos(String mensajeBienvenida, String mensajeFuera, Integer diasCierre, Boolean chatHabilitado,
-                        String chatSaludo, Map<String, Plazo> sla) {}
+                        String chatSaludo, Map<String, Plazo> sla, Integer minutosEspera) {}
 
     public record ConfigVista(String mensajeBienvenida, String mensajeFuera, int diasCierre, boolean chatHabilitado,
-                              String chatSaludo, Map<String, Plazo> sla, List<Tramo> horario) {}
+                              String chatSaludo, Map<String, Plazo> sla, List<Tramo> horario, int minutosEspera) {}
 
     public record EtiquetaDatos(String nombre, String color, Boolean activa) {}
 
@@ -101,6 +101,12 @@ public class ConfiguracionAtencion {
                 throw ErrorNegocio.validacion("diasCierre", "Los días para el cierre automático van de 1 a 30");
             }
             c.diasCierre = d.diasCierre();
+        }
+        if (d.minutosEspera() != null) {
+            if (d.minutosEspera() < 1 || d.minutosEspera() > 1440) {
+                throw ErrorNegocio.validacion("minutosEspera", "Los minutos de espera van de 1 a 1440");
+            }
+            c.minutosEspera = d.minutosEspera();
         }
         if (d.sla() != null) {
             Map<String, Map<String, Integer>> nuevo = new LinkedHashMap<>(c.sla);
@@ -338,7 +344,7 @@ public class ConfiguracionAtencion {
         List<Tramo> tramos = horarios.findAllByOrderByDiaAscTramoAsc().stream()
                 .map(h -> new Tramo(h.dia, h.desde.toString(), h.hasta.toString())).toList();
         return new ConfigVista(c.mensajeBienvenida, c.mensajeFuera, c.diasCierre, c.chatHabilitado, c.chatSaludo, sla,
-                tramos);
+                tramos, c.minutosEspera);
     }
 
     private static EtiquetaVista vista(Etiqueta e) {

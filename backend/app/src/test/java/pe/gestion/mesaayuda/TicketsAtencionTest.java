@@ -152,13 +152,14 @@ class TicketsAtencionTest extends PruebaMesaAyuda {
         procesar(OffsetDateTime.now());
         assertThat(exigir(get_(TK + "/" + tardeId, luis.token()), 200).path("estado").asText()).isEqualTo("CERRADO");
 
-        // Historial de responsable y comentarios.
+        // Historial de responsable y comentarios. Al pasarlo a Carmen, Luis lo ve por última vez en la respuesta
+        // (cambio limitar-casos-por-responsable).
         exigir(patch_(TK + "/" + altaId, luis.token(), Map.of("responsableId", luis.id())), 200);
-        exigir(patch_(TK + "/" + altaId, luis.token(), Map.of("responsableId", carmen.id())), 200);
-        JsonNode comentado = exigir(post_(TK + "/" + altaId + "/comentarios", luis.token(),
-                Map.of("texto", "El cliente mandó fotos")), 201);
+        exigir(post_(TK + "/" + altaId + "/comentarios", luis.token(), Map.of("texto", "El cliente mandó fotos")), 201);
+        JsonNode pasado = exigir(patch_(TK + "/" + altaId, luis.token(), Map.of("responsableId", carmen.id())), 200);
+        assertThat(get_(TK + "/" + altaId, luis.token()).codigo()).isEqualTo("TICKET_DE_OTRO_USUARIO");
         List<JsonNode> eventos = new ArrayList<>();
-        comentado.path("eventos").forEach(eventos::add);
+        pasado.path("eventos").forEach(eventos::add);
         assertThat(eventos).anyMatch(ev -> ev.path("tipo").asText().equals("RESPONSABLE")
                 && ev.path("anterior").asText().equals("Luis") && ev.path("nuevo").asText().equals("Carmen")
                 && ev.path("usuario").asText().equals("Luis") && !ev.path("fecha").isNull());
@@ -189,7 +190,8 @@ class TicketsAtencionTest extends PruebaMesaAyuda {
         JsonNode avisos = exigir(get_("/api/v1/avisos?fuente=TICKET_ATENCION", luis.token()), 200).path("avisos");
         List<String> titulos = new ArrayList<>();
         avisos.forEach(a -> titulos.add(a.path("titulo").asText()));
-        assertThat(titulos).hasSize(2).anyMatch(t -> t.endsWith("Cambio de talla") && t.startsWith("TK-"));
+        // El aviso del ticket de Carmen le llega a ella, no a Luis (cambio limitar-casos-por-responsable).
+        assertThat(titulos).singleElement().matches(t -> t.endsWith("Cambio de talla") && t.startsWith("TK-"));
         assertThat(avisos.get(0).path("vencido").asBoolean()).isTrue();
         assertThat(avisos.get(0).path("contraparte").asText()).isEqualTo("Ana");
         Usuario cajero = usuarioCon("Cajero", "VENTAS:VER", "NOTIFICACIONES:VER");
@@ -201,10 +203,12 @@ class TicketsAtencionTest extends PruebaMesaAyuda {
         assertThat(misVencidos.get(0).path("id").asText()).isEqualTo(mio);
         assertThat(misVencidos.get(0).path("vencido").asBoolean()).isTrue();
         JsonNode todos = exigir(get_(TK, luis.token()), 200);
-        assertThat(todos).hasSize(3);
-        assertThat(todos.get(2).path("id").asText()).isEqualTo(alDia);
+        assertThat(todos).hasSize(2);
+        assertThat(todos.get(1).path("id").asText()).isEqualTo(alDia);
         assertThat(exigir(get_(TK + "?texto=talla", luis.token()), 200)).hasSize(1);
-        assertThat(exigir(get_(TK + "?categoria=RECLAMO", luis.token()), 200)).hasSize(1);
+        assertThat(exigir(get_(TK + "?categoria=RECLAMO", luis.token()), 200)).isEmpty();
+        assertThat(exigir(get_(TK + "?categoria=RECLAMO", carmen.token()), 200)).hasSize(1);
+        assertThat(exigir(get_(TK, e.token()), 200)).hasSize(3);
         assertThat(exigir(get_(TK + "?contactoId=" + ana + "&estado=EN_PROCESO", luis.token()), 200)).hasSize(1);
     }
 }

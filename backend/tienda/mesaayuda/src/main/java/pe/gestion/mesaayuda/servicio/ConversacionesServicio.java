@@ -77,7 +77,8 @@ public class ConversacionesServicio {
                                       List<String> etiquetas, boolean fueraDeHorario, OffsetDateTime primerMensajeEn,
                                       OffsetDateTime actualizadoEn) {}
 
-    public record Bandeja(List<ConversacionResumen> conversaciones, OffsetDateTime hasta) {}
+    /** {@code minutosEspera}: desde cuántos minutos sin respuesta se destaca una conversación (de la configuración). */
+    public record Bandeja(List<ConversacionResumen> conversaciones, OffsetDateTime hasta, int minutosEspera) {}
 
     public record AdjuntoVista(UUID id, String tipo, String nombre, Long tamano, String estado, String error) {}
 
@@ -198,7 +199,9 @@ public class ConversacionesServicio {
         Map<UUID, Conversacion> porId = conversaciones.findAllById(ids).stream()
                 .collect(Collectors.toMap(c -> c.id, Function.identity()));
         List<Conversacion> orden = ids.stream().map(porId::get).toList();
-        return new Bandeja(resumenes(orden), hasta);
+        int minutos = em.createQuery("select c.minutosEspera from MAConfig c", Integer.class).getResultStream()
+                .findFirst().orElse(30);
+        return new Bandeja(resumenes(orden), hasta, minutos);
     }
 
     @Transactional(readOnly = true)
@@ -214,6 +217,7 @@ public class ConversacionesServicio {
                         e.usuarioId == null ? null : nombres.get(e.usuarioId), e.creadoEn)).toList();
         List<TicketBreve> tk = em.createQuery("select t from MATicket t where t.conversacionId = ?1 order by t.creadoEn",
                         MesaAyuda.Ticket.class).setParameter(1, c.id).getResultList().stream()
+                .filter(TicketsServicio::visible)
                 .map(t -> new TicketBreve(t.id, TicketsServicio.numero(t.numero), t.asunto, t.estado, t.prioridad))
                 .toList();
         return new ConversacionDetalle(resumenes(List.of(c)).get(0), mv, ev, tk, c.primeraRespuestaEn, c.resueltaEn,

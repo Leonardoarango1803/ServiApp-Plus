@@ -32,11 +32,17 @@ public interface FuenteVencimientos {
     String COMPROBANTE = "COMPROBANTE";
 
     /**
-     * Lo pendiente con un vencimiento: referencia a su origen, título legible, monto (nulo si no aplica) y sede del
-     * origen (nula si es de toda la empresa).
+     * Lo pendiente con un vencimiento: referencia a su origen, título legible, monto (nulo si no aplica), sede del
+     * origen (nula si es de toda la empresa) y responsable (nulo si no tiene). Con responsable, el aviso lo ven solo
+     * esa persona y quien tiene el permiso {@link FuenteVencimientos#permisoTodos()}.
      */
     record Vencimiento(UUID referenciaId, String titulo, String contraparte, BigDecimal monto, LocalDate vencimiento,
-                       UUID sedeId) {
+                       UUID sedeId, UUID responsableId) {
+
+        public Vencimiento(UUID referenciaId, String titulo, String contraparte, BigDecimal monto,
+                           LocalDate vencimiento, UUID sedeId) {
+            this(referenciaId, titulo, contraparte, monto, vencimiento, sedeId, null);
+        }
 
         public Vencimiento(UUID referenciaId, String titulo, String contraparte, BigDecimal monto,
                            LocalDate vencimiento) {
@@ -51,6 +57,11 @@ public interface FuenteVencimientos {
 
     /** Basta uno de estos permisos para ver los avisos de la fuente. */
     Set<String> permisos();
+
+    /** Permiso que ve también los avisos con responsable de otra persona; nulo si nadie los ve todos. */
+    default String permisoTodos() {
+        return null;
+    }
 
     /** Todo lo pendiente que vence hasta la fecha indicada, incluido lo ya vencido. */
     List<Vencimiento> pendientes(LocalDate hasta);

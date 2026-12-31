@@ -27,10 +27,13 @@ public class Aviso {
     private OffsetDateTime creadoEn = OffsetDateTime.now();
     private OffsetDateTime resueltoEn;
     private UUID sedeId;
+    private UUID responsableId;
 
     public UUID getId() { return id; }
     public UUID getSedeId() { return sedeId; }
     public void setSedeId(UUID sedeId) { this.sedeId = sedeId; }
+    public UUID getResponsableId() { return responsableId; }
+    public void setResponsableId(UUID responsableId) { this.responsableId = responsableId; }
     public String getFuente() { return fuente; }
     public void setFuente(String fuente) { this.fuente = fuente; }
     public UUID getReferenciaId() { return referenciaId; }

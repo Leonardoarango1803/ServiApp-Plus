@@ -10,7 +10,7 @@ Permite que el negocio conecte sus canales de atención, empezando por su propio
 El sistema SHALL ofrecer el módulo contratable `MESA_AYUDA`, que depende de `VENTAS` y se incluye en los planes PRUEBA y PRO. Sus permisos son:
 - `MESA_AYUDA:CONFIGURAR`: canales, horario, respuestas rápidas, etiquetas, categorías y SLA;
 - `MESA_AYUDA:ATENDER`: bandeja, respuestas y tickets;
-- `MESA_AYUDA:SUPERVISAR`: todas las conversaciones, reasignación y métricas.
+- `MESA_AYUDA:SUPERVISAR`: todas las conversaciones y tickets, reasignación de conversaciones y métricas.
 
 Con el módulo inactivo, sus rutas MUST responder 403 y sus canales MUST dejar de recibir.
 
