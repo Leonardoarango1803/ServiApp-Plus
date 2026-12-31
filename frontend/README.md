@@ -1,0 +1,57 @@
+# ServiApp Plus: aplicación web
+
+React con TypeScript y Vite. Hoy permite entrar, crear o recuperar la contraseña, aceptar una invitación, elegir empresa, cambiarla, salir y ver el menú según los permisos. Los módulos todavía no tienen pantalla.
+
+## Desarrollo
+
+Requiere Node 22 y el backend en `http://localhost:8080` (ver [backend/README.md](../backend/README.md)).
+
+```bash
+npm install
+npm run dev        # http://localhost:5173
+```
+
+La web y la API salen por la misma dirección: Vite reenvía `/api` al backend. Para usar otro, `API=http://localhost:18080 npm run dev`.
+
+La cookie de sesión solo viaja por HTTPS. Los navegadores aceptan `localhost` como excepción; para entrar por HTTP desde otro equipo, arranque el backend con `SESION_COOKIE_SEGURA=false`, solo en desarrollo.
+
+## Órdenes
+
+| Orden | Qué hace |
+|---|---|
+| `npm run tipos` | Revisa los tipos |
+| `npm test` | Pruebas de la sesión, la contraseña, el menú y el tema |
+| `npm run build` | Revisa los tipos y genera `dist/` |
+| `npm run contrato` | Regenera `src/api/esquema.d.ts` desde el backend en marcha (`API=…` para otra dirección) |
+| `npm run e2e -- --trace off` | Pruebas en un navegador contra el backend real |
+
+Las pruebas de navegador levantan su propio PostgreSQL y el backend de `backend/app/target/gestion.jar`, y borran los datos al terminar. Hace falta compilarlo antes (`mvn -o -DskipTests package` en `backend/`) y tener PostgreSQL instalado (`PG_BIN` si no está en `/usr/lib/postgresql`) y Chromium para Playwright. Una de ellas falla si el contrato guardado ya no coincide con el backend.
+
+## Carpetas
+
+```
+src/
+├── api/        sesión, cliente y errores
+├── base/       colores, paisaje y piezas compartidas
+├── marco/      cabecera, menú y cuenta
+└── modulos/    una carpeta por módulo
+```
+
+## Reglas al agregar una pantalla
+
+- **Llamar al backend con `datos(api.GET(...))`**, nunca con `fetch`. Así lleva la sesión, la renueva y convierte los fallos en un texto que la persona entiende (`mensajeDe`).
+- **Lo que se pide sin haber entrado va con `datos(publico.POST(...))`**, que nunca lleva la sesión de quien esté dentro.
+- **Los tokens no se guardan.** El de acceso vive en la memoria de la página y el de renovación en una cookie que la página no puede leer. En `localStorage` solo queda quién entró y en qué empresa.
+- **Hay una empresa abierta por navegador.** Si otra pestaña cambia de empresa, de persona o sale, las demás se recargan antes de enviar nada.
+- **Tras un corte solo se repiten solas las consultas.** Lo que registra algo espera a que la persona lo pida, y debe llevar `Idempotency-Key`.
+- **El menú no es la seguridad.** Ocultar un módulo solo ordena la pantalla; quien decide es el backend.
+- Probar a 360 px de ancho, con teclado y con los cuatro momentos del día.
+
+## Publicación
+
+`dist/` son archivos fijos. El servidor web debe servir la web y `/api` bajo el mismo dominio y por HTTPS, y responder `index.html` a las direcciones que no sean un archivo.
+
+- Enviar con las páginas una `Content-Security-Policy` que solo admita lo propio, por ejemplo `default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'`. Es la defensa principal del token de acceso, que vive en la memoria de la página.
+- Indicar al backend sus proxies en `PROXIES_CONFIABLES`. Sin eso todas las personas comparten el límite de 30 solicitudes de sesión por minuto, que también cuenta las renovaciones.
+- Configurar en el backend `CONTRASENA_URL_ENLACE=https://<dominio>/contrasena#` e `INVITACIONES_URL_ACEPTACION=https://<dominio>/invitacion#`, después de publicar la web. Con el `#` al final, el token del enlace no pasa por los registros del servidor web. La página lo quita de la dirección al abrirse.
+- Publicar las tiendas de los clientes en otro dominio, no en un subdominio de la aplicación.

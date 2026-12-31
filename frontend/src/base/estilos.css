@@ -1,0 +1,361 @@
+/* Colores de cada momento del día. El atardecer usa los del mediodía: solo baja el sol. */
+@property --s1 { syntax: '<color>'; inherits: true; initial-value: #fff }
+@property --s2 { syntax: '<color>'; inherits: true; initial-value: #fff }
+@property --s3 { syntax: '<color>'; inherits: true; initial-value: #fff }
+@property --h1 { syntax: '<color>'; inherits: true; initial-value: #fff }
+@property --h2 { syntax: '<color>'; inherits: true; initial-value: #fff }
+@property --h3 { syntax: '<color>'; inherits: true; initial-value: #fff }
+@property --suelo { syntax: '<color>'; inherits: true; initial-value: #fff }
+@property --charco { syntax: '<color>'; inherits: true; initial-value: #fff }
+@property --astro { syntax: '<color>'; inherits: true; initial-value: #fff }
+@property --radio { syntax: '<length>'; inherits: false; initial-value: 0px }
+
+:root {
+  color-scheme: light;
+  --vidrio: rgba(255, 255, 255, .56); --borde: rgba(255, 255, 255, .85); --sobre: #fff; --alerta: #a83512;
+  --ink: #10243b; --tenue: #44576d; --pri: #1d4f9a;
+  --s1: #7fc0ec; --s2: #bfe2f6; --s3: #eef8fc; --h1: #aed3e8; --h2: #7fb1d3; --h3: #4f8ab6;
+  --astro: #fff3bd; --suelo: #e6f0f7; --charco: #cbe1f0; --off: #3f77a2; --off2: #33658c;
+  --solido: rgba(250, 252, 254, .95); --suave: rgba(16, 36, 59, .08); --papel: #f6fafd;
+  --sombra: 0 1px 1px rgba(16, 36, 59, .04), 0 18px 44px rgba(16, 36, 59, .14);
+  --c1: #1f56a3; --c2: #0a2149;
+  transition: --s1 1.2s, --s2 1.2s, --s3 1.2s, --h1 1.2s, --h2 1.2s, --h3 1.2s, --suelo 1.2s, --charco 1.2s, --astro 1.2s;
+}
+:root[data-m='manana'] {
+  --ink: #12271f; --tenue: #465950; --pri: #1f6847;
+  --s1: #a9d5ee; --s2: #d9ecec; --s3: #fdeccf; --h1: #b4d5bd; --h2: #8bbb9c; --h3: #5f9b7c;
+  --astro: #ffe08a; --suelo: #e4f0e4; --charco: #cfe6d3; --off: #4d8569; --off2: #3f745a;
+  --solido: rgba(250, 253, 250, .95); --suave: rgba(20, 50, 38, .08); --papel: #f5faf6;
+  --sombra: 0 1px 1px rgba(20, 50, 38, .04), 0 18px 44px rgba(20, 50, 38, .13);
+  --c1: #1d5a40; --c2: #0a2419;
+}
+:root[data-m='atardecer'] { --astro: #ffdf94 }
+:root[data-m='noche'] {
+  color-scheme: dark;
+  --ink: #fff; --tenue: #bcc6ea; --pri: #b7c4ff; --sobre: #111a45; --alerta: #ffb09a;
+  --vidrio: rgba(255, 255, 255, .1); --borde: rgba(255, 255, 255, .2); --suave: rgba(255, 255, 255, .12);
+  --s1: #080d2b; --s2: #1a2560; --s3: #3c4b9a; --h1: #2b3878; --h2: #1f2a61; --h3: #151e4a;
+  --astro: #f3f0dc; --suelo: #0c1230; --charco: #1e2a62; --off: #1f2a5c; --off2: #18224e;
+  --solido: rgba(26, 35, 80, .97); --papel: #1a2350;
+  --sombra: 0 1px 1px rgba(0, 0, 0, .1), 0 20px 50px rgba(5, 5, 25, .36);
+  --c1: #27357f; --c2: #070b26;
+}
+
+* { box-sizing: border-box; min-width: 0 }
+body {
+  margin: 0; min-height: 100vh; background: var(--suelo); color: var(--ink); overflow-x: clip;
+  font: 400 16px/1.5 'Figtree Variable', 'Segoe UI', system-ui, sans-serif;
+}
+h1, h2, p, ul { margin: 0 }
+ul { padding: 0; list-style: none }
+h2 { font-size: 17px; font-weight: 600 }
+button, input { font: inherit; color: inherit }
+button { cursor: pointer; border: 0; background: none; text-align: start; padding: 0 }
+a { color: inherit; text-decoration: none }
+:focus-visible { outline: 3px solid var(--pri); outline-offset: 2px }
+h1:focus, main:focus { outline: 0 }
+.i {
+  width: 22px; height: 22px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.7;
+  stroke-linecap: round; stroke-linejoin: round;
+}
+.tenue { color: var(--tenue) }
+.chico { font-size: 14px }
+.vidrio {
+  background: var(--vidrio); backdrop-filter: blur(26px) saturate(1.5);
+  border: 1px solid var(--borde); box-shadow: var(--sombra);
+}
+
+/* Botones */
+.boton, .linea {
+  display: inline-flex; align-items: center; justify-content: center; gap: 9px; min-height: 50px;
+  padding: 0 22px; border-radius: 99px; font-weight: 600;
+}
+.boton { background: var(--pri); color: var(--sobre) }
+.boton:disabled { opacity: .7; cursor: default }
+.linea { box-shadow: inset 0 0 0 1.5px var(--suave) }
+.linea:hover { background: var(--suave) }
+.enlace {
+  min-height: 44px; font-weight: 500; text-decoration: underline; text-underline-offset: 4px; justify-self: start;
+}
+.redondo { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50% }
+.redondo:hover { background: var(--suave) }
+
+/* Paisaje */
+.escena {
+  position: absolute; inset: 0 0 auto; height: 590px; overflow: hidden;
+  background: linear-gradient(var(--s1), var(--s2) 55%, var(--s3));
+}
+.escena > svg { position: absolute; left: -2%; width: 104%; bottom: 0 }
+.lejos { height: 62% }
+.cerca { height: 52% }
+.escena > .calle { left: auto; right: 4.5vw; width: min(46vw, 720px); bottom: 178px }
+.escena::after {
+  content: ''; position: absolute; inset: auto 0 0; height: 90px; background: linear-gradient(transparent, var(--suelo));
+}
+.estrellas { opacity: 0; transition: opacity 1.2s }
+:root[data-m='noche'] .estrellas { opacity: 1 }
+.local * { transition: fill .5s, opacity .5s }
+.sol {
+  position: absolute; left: 0; top: 0; width: 58px; height: 58px; border-radius: 50%; background: var(--astro);
+  transform: translate(56vw, 236px); transition: transform 1.8s cubic-bezier(.4, 0, .2, 1);
+}
+:root[data-m='tarde'] .sol { transform: translate(74vw, 104px) }
+:root[data-m='atardecer'] .sol { transform: translate(80vw, 262px) scale(1.7) }
+:root[data-m='noche'] .sol { transform: translate(88vw, 112px) }
+
+/* Portada: el paisaje ocupa todo y la hoja líquida lleva el formulario */
+.portada { position: relative; min-height: 100vh; min-height: 100dvh; overflow: clip; background: var(--h3) }
+.portada .escena { height: 100%; inset: 0 }
+.portada .escena::after { display: none }
+.portada .cerca { height: 46% }
+.portada .lejos { height: 58% }
+.portada .escena > .calle { width: min(46vw, 760px); right: 4vw; bottom: 19%; overflow: visible; transition: transform 1.15s cubic-bezier(.5, 0, .2, 1) }
+.portada.der .escena > .calle { transform: translateX(calc(-92vw + 100%)) }
+.hoja, .agua { position: absolute; inset: 0; pointer-events: none }
+.hoja { background: var(--papel) }
+.agua { background: var(--vidrio) }
+.lado {
+  position: relative; width: var(--ancho, 46vw); min-height: 100vh; min-height: 100dvh; display: grid;
+  align-content: center; padding: 34px 74px 70px 6vw; transition: opacity .3s;
+}
+.der .lado { margin-inline-start: auto; padding: 34px 6vw 70px 74px }
+.lado[data-fluye] { opacity: 0; transition: none }
+.lado > * { width: 100%; max-width: 400px; justify-self: center }
+.firma { display: flex; align-items: center; gap: 12px; font-size: 20px; font-weight: 600; margin-bottom: 44px }
+.firma svg { width: 46px; height: 46px; flex: none }
+.lado h1 { font-size: clamp(34px, 3.2vw, 44px); font-weight: 500; letter-spacing: -.035em; line-height: 1.08 }
+.lado h1 + p { margin-top: 10px; color: var(--tenue) }
+.formulario { display: grid; gap: 16px; margin-top: 26px }
+.formulario .boton, .formulario .linea { min-height: 54px; width: 100% }
+.campo { display: grid; gap: 6px; font-weight: 500 }
+.campo input {
+  border: 0; background: var(--suave); min-height: 54px; border-radius: 18px; padding: 0 18px; width: 100%; font-weight: 400;
+}
+.campo input[aria-invalid='true'] { box-shadow: inset 0 0 0 2px var(--alerta) }
+.clave { position: relative; display: block }
+.clave input { padding-inline-end: 92px }
+.clave button {
+  position: absolute; right: 5px; top: 5px; min-height: 44px; padding: 0 14px; border-radius: 14px; font-weight: 600;
+  font-size: 15px;
+}
+.clave button:hover { background: var(--suave) }
+.error { color: var(--alerta); font-weight: 500 }
+.error:empty { display: none }
+.sobre { display: block; width: 92px; height: 70px; margin-bottom: 22px }
+.sobre rect { fill: var(--pri) }
+.sobre path { fill: none; stroke: var(--sobre); stroke-width: 3.5; stroke-linecap: round; stroke-linejoin: round }
+.campo small { font-weight: 400 }
+a.enlace { display: inline-flex; align-items: center }
+.linea:disabled { opacity: .7; cursor: default }
+.linea:disabled:hover { background: none }
+.nota { border-radius: 18px; background: var(--suave); padding: 13px 17px; margin-top: 20px }
+
+/* Fotocheck de una invitación: cuelga sobre el paisaje */
+.fotocheck {
+  --cinta: var(--tenue); --caida: min(15vh, 130px);
+  position: absolute; top: 0; left: calc(var(--ancho, 46vw) + (100% - var(--ancho, 46vw)) / 2); translate: -50% 0;
+  width: 264px; padding-top: var(--caida); transform-origin: 50% 0; perspective: 1000px; line-height: 1.3;
+  text-align: center; animation: cuelga 1.3s ease-out;
+}
+.fotocheck::before, .fotocheck::after {
+  content: ''; position: absolute; top: -20px; width: 12px; height: calc(var(--caida) + 32px); z-index: 1;
+  background: var(--cinta); transform-origin: 50% 100%; transition: background .4s;
+}
+.fotocheck::before { left: calc(50% - 13px); transform: rotate(-8deg) }
+.fotocheck::after { left: calc(50% + 1px); transform: rotate(8deg) }
+.fotocheck > div {
+  position: relative; display: grid; justify-items: center; gap: 5px; padding: 46px 18px 24px; border-radius: 30px;
+  border: 2.5px dashed var(--tenue); background: var(--vidrio); backdrop-filter: blur(14px); overflow-wrap: anywhere;
+}
+.fotocheck > div::before {
+  content: ''; position: absolute; top: 15px; width: 58px; height: 11px; border-radius: 9px; background: var(--tenue);
+  opacity: .6;
+}
+.fotocheck .retrato {
+  display: grid; place-items: center; width: 98px; height: 98px; border-radius: 32px; margin-bottom: 8px;
+  background: var(--suave); color: var(--tenue); font-size: 34px; font-weight: 600;
+}
+.fotocheck b { font-size: 21px; font-weight: 600; letter-spacing: -.015em }
+.fotocheck .rol { padding: 4px 15px; border-radius: 99px; background: var(--suave); font-weight: 600; font-size: 15px }
+.fotocheck .empresa { font-weight: 500; font-size: 15px; margin-top: 12px }
+.fotocheck.impreso { --cinta: #1d4f9a }
+.fotocheck.impreso > div {
+  border: 2.5px solid #fff; background: #fff; color: #16243a; backdrop-filter: none;
+  box-shadow: 0 24px 60px rgba(10, 20, 45, .28); animation: gira .62s ease-out;
+}
+.fotocheck.impreso > div::before { background: #c4cfdb; opacity: 1 }
+.fotocheck.impreso .retrato { background: var(--cinta); color: #fff }
+.fotocheck.impreso .rol { background: #e6edf5 }
+@keyframes cuelga {
+  0% { transform: translateY(-105%) rotate(9deg) }
+  50% { transform: rotate(-6deg) }
+  74% { transform: rotate(3deg) }
+  90% { transform: rotate(-1.2deg) }
+}
+@keyframes gira {
+  0% { transform: rotateY(-90deg) }
+  70% { transform: rotateY(12deg) }
+}
+
+/* Lista de empresas */
+.empresas { display: grid; gap: 9px; margin-top: 24px }
+.empresas button {
+  display: flex; align-items: center; gap: 14px; width: 100%; min-height: 74px; border-radius: 24px;
+  padding: 10px 16px 10px 12px; background: var(--suave); transition: transform .15s;
+}
+.empresas button:not(:disabled):hover { transform: translateX(4px); box-shadow: inset 0 0 0 1.6px var(--pri) }
+.empresas button:disabled { cursor: default; color: var(--tenue) }
+.empresas b { display: block; font-weight: 600; overflow-wrap: anywhere }
+.empresas .nombre { flex: 1; line-height: 1.35 }
+.iniciales {
+  width: 50px; height: 50px; border-radius: 16px; flex: none; display: grid; place-items: center; font-weight: 600;
+  background: var(--suave);
+}
+
+/* Marco de la aplicación */
+.charco {
+  position: absolute; inset: 560px 0 0; pointer-events: none;
+  background: radial-gradient(circle at 22% 30%, var(--charco), transparent 42%),
+    radial-gradient(circle at 82% 62%, var(--charco), transparent 40%);
+}
+.marco { position: relative; min-height: 100vh; min-height: 100dvh }
+.contenido { position: relative; padding: 20px 5vw 96px 140px; max-width: 1640px; margin: auto }
+.arriba { display: grid; grid-template-columns: 1fr minmax(0, auto) 1fr; align-items: center; gap: 10px }
+.marca {
+  font-size: 21px; font-weight: 600; letter-spacing: -.015em; line-height: 1.4; grid-column: 2; text-align: center;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.marca img { height: 34px; max-width: 120px; object-fit: contain; vertical-align: middle; margin-inline-end: 10px }
+.pastilla { justify-self: end; border-radius: 99px; padding: 4px; grid-column: 3 }
+.pastilla > .redondo { background: var(--pri); color: var(--sobre); font-weight: 600; font-size: 15px }
+.pie { display: flex; justify-content: flex-end; align-items: center; gap: 7px; margin-top: 34px; font-size: 15px }
+.pie svg { width: 24px; height: 24px }
+
+.menu {
+  position: fixed; z-index: 4; left: 20px; top: 50%; translate: 0 -50%; width: 92px; border-radius: 34px; padding: 9px;
+}
+.menu > ul { display: grid; gap: 3px }
+.menu > ul > li > :is(a, button) {
+  display: grid; justify-items: center; align-content: center; gap: 3px; min-height: 62px; width: 100%;
+  border-radius: 26px; font-size: 13px; font-weight: 500; text-align: center;
+}
+.menu > ul > li > :is(a, button):hover, .menu [aria-expanded='true'] { background: var(--suave) }
+.menu > ul > li > .aqui, .menu > ul > li > .aqui:hover { background: var(--pri); color: var(--sobre) }
+.menu .solo-movil { display: none }
+.area {
+  position: absolute; left: calc(100% + 12px); width: 252px; border-radius: 28px; padding: 10px;
+  background: var(--papel); border: 1px solid var(--borde); box-shadow: var(--sombra);
+}
+.area a {
+  display: flex; gap: 13px; align-items: center; min-height: 50px; padding: 0 14px; border-radius: 19px; font-weight: 500;
+}
+.area a:hover, .area .aqui { background: var(--suave) }
+
+.saludo { padding-top: 34px; min-height: 340px; max-width: 540px }
+.saludo h1 { font-size: clamp(36px, 4.6vw, 64px); font-weight: 500; line-height: 1.03; letter-spacing: -.035em }
+.saludo p { margin-top: 14px; font-size: 17px; max-width: 34ch }
+.panel { border-radius: 34px; padding: 24px }
+.fichas { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; margin-top: 14px }
+.fichas a {
+  display: grid; gap: 10px; align-content: center; min-height: 96px; padding: 14px 18px; border-radius: 22px;
+  background: var(--suave); font-weight: 500; line-height: 1.3;
+}
+.fichas a:hover { box-shadow: inset 0 0 0 1.6px var(--pri) }
+.mensaje {
+  margin-top: 60px; max-width: 560px; border-radius: 34px; padding: 34px; display: grid; gap: 14px; justify-items: start;
+}
+.mensaje h1 { font-size: clamp(30px, 4vw, 40px); font-weight: 500; letter-spacing: -.03em; line-height: 1.1 }
+.centro { min-height: 100vh; display: grid; place-content: center; padding: 20px }
+.centro .mensaje { margin: 0 }
+.aviso {
+  position: relative; display: flex; align-items: center; gap: 10px; justify-content: space-between; margin-top: 14px;
+  border-radius: 22px; padding: 8px 8px 8px 20px;
+}
+
+.dialogo {
+  border: 0; padding: 0; margin: auto; width: min(480px, calc(100vw - 24px)); max-height: calc(100dvh - 24px);
+  border-radius: 34px; background: var(--papel); color: var(--ink); box-shadow: var(--sombra);
+}
+.dialogo::backdrop { background: rgba(5, 10, 30, .4) }
+.dialogo-caja { padding: 20px 22px 24px }
+.cabeza { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 44px; margin-bottom: 8px }
+.cabeza h2 { font-size: 20px }
+.dialogo .acciones { display: grid; gap: 9px; margin-top: 18px }
+.dialogo .fichas { grid-template-columns: repeat(auto-fill, minmax(125px, 1fr)) }
+.correo { overflow-wrap: anywhere }
+
+/* Carga inicial: nombre de la empresa y apertura en círculo */
+.carga { position: fixed; inset: 0; z-index: 20; display: grid; place-items: center }
+.velo {
+  position: absolute; inset: 0; --radio: 0px; background: radial-gradient(circle at 50% 46%, var(--c1), var(--c2) 62%);
+  mask: radial-gradient(circle at 50% 48px, transparent var(--radio), #000 calc(var(--radio) + 1px));
+  transition: --radio .95s cubic-bezier(.6, 0, .25, 1);
+}
+.carga p { position: relative; color: #fff; font-size: 30px; font-weight: 600; text-align: center; padding: 0 24px; transition: opacity .3s }
+.carga.abre { pointer-events: none }
+.carga.abre .velo { --radio: 150vmax }
+.carga.abre p { opacity: 0 }
+
+@media (max-width: 860px) {
+  .contenido { padding: 10px 16px 132px }
+  .escena { height: 520px }
+  .escena > .calle { right: 3%; width: 94%; max-width: 560px; bottom: 108px }
+  .lejos { height: 56% }
+  .cerca { height: 42% }
+  .charco { inset: 500px 0 0 }
+  .sol { transform: translate(58vw, 206px) }
+  :root[data-m='tarde'] .sol { transform: translate(80vw, 130px) }
+  :root[data-m='atardecer'] .sol { transform: translate(70vw, 268px) scale(1.5) }
+  :root[data-m='noche'] .sol { transform: translate(80vw, 140px) }
+  .arriba { grid-template-columns: minmax(0, 1fr) auto }
+  .marca { grid-column: 1; text-align: start; font-size: 19px }
+  .pastilla { grid-column: 2 }
+  .saludo { padding-top: 20px; min-height: 322px }
+  .saludo h1 { font-size: 40px }
+  .saludo p { font-size: 16px }
+  .panel { border-radius: 30px; padding: 20px }
+  .fichas { grid-template-columns: repeat(2, minmax(0, 1fr)) }
+  .pie { justify-content: center }
+  .mensaje { margin-top: 30px; padding: 26px }
+
+  .menu {
+    left: 12px; right: 12px; top: auto; translate: none; width: auto; border-radius: 36px; padding: 7px;
+    bottom: max(12px, env(safe-area-inset-bottom, 0px)); background: var(--solido);
+  }
+  .menu > ul { grid-auto-flow: column; grid-auto-columns: 1fr }
+  .menu > ul > li > :is(a, button) { min-height: 54px }
+  .menu .solo-escritorio { display: none }
+  .menu .solo-movil { display: block }
+  .menu > ul > li > .aqui, .menu > ul > li > .aqui:hover { background: none; color: var(--pri); font-weight: 600 }
+  .area { left: 0; right: 0; width: auto; top: auto !important; bottom: calc(100% + 10px) }
+  .dialogo { margin: auto auto 12px }
+
+  .portada .escena { height: calc(var(--tope, 240px) + 90px); inset: 0 0 auto }
+  .portada .escena > .calle, .portada.der .escena > .calle {
+    width: 88%; max-width: 420px; right: 50%; transform: translateX(50%); bottom: 74px;
+  }
+  .portada .cerca { height: 52% }
+  .portada .sol { scale: .7 }
+  .lado, .der .lado { width: 100%; margin: 0; padding: calc(var(--tope, 240px) + 34px) 24px 40px; align-content: start }
+  .firma { position: absolute; top: 20px; left: 0; right: 0; justify-content: center; margin: 0; max-width: none }
+  .firma svg { width: 36px; height: 36px }
+  .lado h1 { font-size: 33px }
+
+  .fotocheck { --caida: 26px; left: 50%; width: 190px }
+  .fotocheck::before, .fotocheck::after { height: 42px; width: 9px }
+  .fotocheck > div { padding: 25px 10px 12px; gap: 2px; border-radius: 24px }
+  .fotocheck > div::before { top: 9px; width: 42px; height: 8px }
+  .fotocheck .retrato { width: 52px; height: 52px; font-size: 19px; border-radius: 18px; margin-bottom: 2px }
+  .fotocheck b { font-size: 17px; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden }
+  .fotocheck .rol { font-size: 14px; padding: 2px 12px; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+  .fotocheck .empresa, .portada:has(.fotocheck) .firma { display: none }
+  .portada:has(.fotocheck) .sol { opacity: 0 }
+  .portada:has(.fotocheck) .escena > .calle { opacity: .45 }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, :root { transition: none !important; animation: none !important }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .vidrio { background: var(--solido); backdrop-filter: none }
+}

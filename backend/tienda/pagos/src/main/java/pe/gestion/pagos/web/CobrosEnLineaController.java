@@ -33,6 +33,8 @@ import pe.gestion.pagos.servicio.ReembolsosServicio;
 @Tag(name = "Pagos en línea")
 class CobrosEnLineaController {
 
+    record ResolucionSolicitud(Boolean devuelto, String referencia, String motivo) {}
+
     record ReembolsoSolicitud(BigDecimal monto, String motivo, String referencia) {}
 
     private final ConciliacionServicio conciliacion;
@@ -66,8 +68,18 @@ class CobrosEnLineaController {
     @ResponseStatus(HttpStatus.CREATED)
     @PreAuthorize("hasAuthority('PAGOS_EN_LINEA:REEMBOLSAR')")
     @Operation(summary = "Reembolso total (sin monto) o parcial con motivo; manual con referencia si la pasarela no "
-            + "lo hace; 422 REEMBOLSO_EXCEDIDO, 502 REEMBOLSO_RECHAZADO")
+            + "lo hace; 422 REEMBOLSO_EXCEDIDO, 502 REEMBOLSO_RECHAZADO, 409 REEMBOLSO_PENDIENTE si la pasarela no "
+            + "confirma o ya hay uno sin confirmar")
     public Reembolsado reembolsar(@PathVariable UUID cobroId, @RequestBody ReembolsoSolicitud s) {
         return reembolsos.reembolsar(cobroId, s.monto(), s.motivo(), s.referencia());
+    }
+
+    @PostMapping("/{cobroId}/reembolsos/{reembolsoId}/resolucion")
+    @PreAuthorize("hasAuthority('PAGOS_EN_LINEA:REEMBOLSAR')")
+    @Operation(summary = "Cierra a mano un reembolso sin confirmar por más de 10 minutos: devuelto con su referencia, "
+            + "o no devuelto con el motivo; si la pasarela tiene la respuesta, vale esa")
+    public Reembolsado resolver(@PathVariable UUID cobroId, @PathVariable UUID reembolsoId,
+                                @RequestBody ResolucionSolicitud s) {
+        return reembolsos.resolver(cobroId, reembolsoId, s.devuelto(), s.referencia(), s.motivo());
     }
 }

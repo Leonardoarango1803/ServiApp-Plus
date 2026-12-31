@@ -51,12 +51,14 @@ Cada módulo expone su API en el paquete raíz. Los subpaquetes (`datos`, `servi
    | `BD_URL_PLANTILLA` | `jdbc:postgresql://localhost:5432/{bd}` | `{bd}` se reemplaza por la base de control o la de cada empresa |
    | `BD_USUARIO` / `BD_CLAVE` | `postgres` / vacío | Credenciales de PostgreSQL |
    | `BD_CONTROL` | `plataforma_control` | Nombre de la base de control |
-   | `OPERADOR_CORREO` / `OPERADOR_CLAVE` | vacío | Operador de la plataforma que se crea al arrancar |
+   | `BD_ESPERA_BLOQUEO` | `10s` | Tiempo máximo que una operación de una empresa espera a otra; `0s` lo quita (ver [Tiempo máximo de espera](#tiempo-máximo-de-espera)) |
+   | `OPERADOR_CORREO` / `OPERADOR_CLAVE` | vacío | Operador de la plataforma que se crea al arrancar. Con una clave de más de 72 bytes, la aplicación no arranca |
    | `JWT_CLAVE_PRIVADA` / `JWT_CLAVE_PUBLICA` | vacío | Claves RSA en PEM. Vacías: se generan al arrancar (solo desarrollo; los tokens no sobreviven reinicios) |
    | `PUERTO` | `8080` | Puerto HTTP |
    | `PUERTO_GESTION` / `GESTION_DIRECCION` | `8081` / `127.0.0.1` | Puerto de sondas y métricas, y su dirección (ver [Observabilidad](#observabilidad)) |
    | `LOG_FORMATO` | vacío | Formato de los logs: texto, o `ecs`, `logstash` o `gelf` para JSON |
-   | `INVITACIONES_URL_ACEPTACION` | vacío | Página del frontend que recibe el enlace de invitación (se le añade `?token=...`). Vacía, o sin correo saliente (`spring.mail.*` y `app.notificaciones.correo.remitente`), invitar usuarios responde 422 `CORREO_NO_CONFIGURADO` |
+   | `INVITACIONES_URL_ACEPTACION` | vacío | Página del frontend que recibe el enlace de invitación (se le añade `?token=...`). Escríbala terminada en `#`, por ejemplo `https://app.ejemplo.pe/invitacion#`, por la misma razón que la siguiente. Vacía, o sin correo saliente (`spring.mail.*` y `app.notificaciones.correo.remitente`), invitar usuarios responde 422 `CORREO_NO_CONFIGURADO` |
+   | `CONTRASENA_URL_ENLACE` | vacío | Página del frontend que recibe el enlace para crear la contraseña (se le añade `?token=...`). Escríbala terminada en `#`, por ejemplo `https://app.ejemplo.pe/contrasena#`: lo que va después de `#` no llega al servidor web, y así el token no queda en sus registros. Vacía, o sin correo saliente, el primer acceso solo se puede entregar en pantalla (ver [Primer acceso](#primer-acceso)) |
    | `PROXIES_CONFIABLES` | vacío | Redes de los proxies o balanceadores delante de la aplicación, separadas por comas (`10.0.0.0/8,2001:db8::/48`). **Obligatoria detrás de un proxy** |
    | `TURNSTILE_SITE_KEY` / `TURNSTILE_SECRET` | vacío | Captcha de Cloudflare Turnstile para el registro público, la tienda web y el chat web |
    | `FACTURACION_CLAVE_CIFRADO` | vacío | Clave AES-256 en Base64 (32 bytes) de las credenciales del proveedor de facturación electrónica. Vacía: no se pueden conectar cuentas ni emitir (ver [Facturación electrónica](#facturación-electrónica-módulo-facturacion)); respaldarla como secreto |
@@ -104,9 +106,43 @@ Algunos campos tienen un máximo menor en su servicio: posición y medidas de al
    - Tope global: el parámetro protegido `REGISTROS_PUBLICOS_POR_DIA` (50 por defecto) limita las empresas registradas por esta ruta en las últimas 24 horas. Al llegar al tope responde 429 `DEMASIADOS_REGISTROS` con `Retry-After`. Las empresas que registra un operador en `/api/v1/plataforma/empresas` no cuentan ni se limitan.
    - Tope por fuente, antes del global: el parámetro protegido `REGISTROS_PUBLICOS_POR_FUENTE_DIA` (3 por defecto, de 1 a 50) limita los registros públicos de las últimas 24 horas desde una misma IP (una IPv6 cuenta por su red /64, y la IP es la que queda después de los proxies confiables) y para un mismo correo de administrador, sin distinguir mayúsculas. Al alcanzarlo responde el mismo 429 `DEMASIADOS_REGISTROS` con `Retry-After`, sin decir cuál tope fue. La empresa guarda solo la huella SHA-256 de la IP y del correo, y las huellas de más de 24 horas se borran en el siguiente registro público. Varias tiendas detrás de una misma IP pueden necesitar que un operador las registre desde la plataforma.
 2. El aprovisionador (cada 5 s) crea la base `emp_<id sin guiones>`, la migra, siembra parámetros y listas del rubro, sincroniza los módulos del plan de prueba (30 días) y crea el rol Administrador. Se consulta con `GET /api/v1/registro/{id}/estado` y el `tokenEstado`.
-3. `POST /api/v1/auth/sesiones {correo, clave}` inicia la sesión y `PUT /api/v1/auth/sesiones/actual/empresa {empresaId}` devuelve el token de la empresa, que se envía como `Authorization: Bearer ...`. La sesión se renueva con `POST /auth/sesiones/renovacion {tokenRenovacion}`, se cierra con `POST /auth/sesiones/cierre {tokenRenovacion}` y se consulta con `GET /auth/sesiones/actual`.
+3. `POST /api/v1/auth/sesiones {correo, clave}` inicia la sesión y `PUT /api/v1/auth/sesiones/actual/empresa {empresaId}` devuelve el token de la empresa, que se envía como `Authorization: Bearer ...`. La sesión se renueva con `POST /auth/sesiones/renovacion`, se cierra con `POST /auth/sesiones/cierre` y se consulta con `GET /auth/sesiones/actual`.
+   - **Cambio incompatible:** el token de renovación ya no viene en la respuesta ni se acepta en el cuerpo. Viaja en la cookie `serviapp_renovacion` (`HttpOnly`, `Secure`, `SameSite=Strict`, `Path=/api/v1/auth/sesiones`), que dura lo mismo que el token. Renovar y cerrar no llevan cuerpo. Sin cookie, renovar responde 401. Cerrar la sesión o un 401 al renovar borran la cookie.
+   - Elegir empresa pide las dos cosas: el token de acceso y la cookie de la misma persona. La cookie se gasta como al renovar y la sesión sigue siendo la misma, así que cerrarla cierra todo. El token de acceso solo no alcanza para abrir otra sesión. Entrar de nuevo cierra la sesión de la cookie que se reemplaza.
+   - Lo que se hace con la cuenta de una misma persona va en orden: entrar, elegir empresa, renovar, cambiar la contraseña o el rol y quitar el acceso esperan su turno, que es la fila de su cuenta (`SesionesPersona`). Así ninguna sesión anterior sobrevive a un cambio de contraseña, aunque se estuviera renovando. Una operación nueva toma primero la cuenta y después la familia de tokens, y cierra las sesiones de una persona solo con `SesionesPersona`. Tras cambiar la contraseña, un token de acceso ya entregado sigue sirviendo hasta que vence, 15 minutos como máximo; al quitar el acceso o cambiar el rol deja de servir en la siguiente solicitud.
+   - Renovar y cerrar responden 403 `ORIGEN_NO_PERMITIDO` si el navegador indica (`Sec-Fetch-Site`) que lo pide otra página, aunque sea de un subdominio.
+   - Cada token de renovación sirve una sola vez, también si llega dos veces a la vez: la segunda recibe 401 `TOKEN_REUTILIZADO` y se cierran las sesiones derivadas. Cerrar la sesión mientras se renueva deja sin efecto también el token nuevo.
+   - `SESION_COOKIE_SEGURA=false` permite la cookie por HTTP. Solo para desarrollo.
 
 El operador gestiona módulos, planes, contrataciones, suspensiones, reintentos, migraciones y parámetros globales en `/api/v1/plataforma/**`. El backoffice completo (empresas, cobros, implementación y soporte) se describe en [Backoffice de la plataforma](#backoffice-de-la-plataforma).
+
+## Primer acceso
+
+El equipo de la plataforma no fija la contraseña de nadie. Cuando registra una empresa o crea un operador con un correo sin cuenta, la persona recibe un acceso que solo sirve para crear la suya y vence a las 72 horas (`app.auth.contrasena.vigencia`). **Cambio incompatible:** `POST /api/v1/plataforma/empresas` y `POST /api/v1/plataforma/operadores` ya no usan una clave; si llega, se ignora.
+
+| `entrega` | Qué recibe la persona | Qué ve el equipo (`accesoNuevo`) |
+|---|---|---|
+| `CORREO` (por defecto) | Un enlace de un solo uso | `{entrega, vence, correoEnviado}` |
+| `PANTALLA` | La clave temporal que le dicte el equipo | `{entrega, vence, claveTemporal}`, solo en esa respuesta |
+
+- `POST /api/v1/auth/contrasena {token, clave}` (pública) crea la contraseña desde el enlace. Verifica el correo, cierra las sesiones y responde 204, sin abrir una sesión. Un enlace vencido, usado, reemplazado o desconocido responde 410 `ENLACE_NO_VIGENTE`.
+- `POST /api/v1/auth/clave-inicial {correo, claveTemporal, clave}` (pública) cambia la clave temporal por la contraseña y devuelve la misma sesión que `POST /auth/sesiones`. Con cualquier otra clave responde el 401 genérico y cuenta el fallo en el mismo bloqueo.
+- Con una clave temporal, `POST /auth/sesiones` no entrega tokens: 403 `CLAVE_POR_CAMBIAR`, o 403 `CLAVE_TEMPORAL_VENCIDA`. En el registro público responde 409 `CLAVE_POR_CAMBIAR`.
+- `POST /api/v1/plataforma/empresas/{empresaId}/administrador/acceso {entrega}` y `POST /api/v1/plataforma/operadores/{operadorId}/acceso {entrega}` (solo ADMIN) generan otro acceso y anulan el anterior. Si la persona ya creó su contraseña, 409 `CLAVE_YA_CREADA`; un operador desactivado, 409 `OPERADOR_INACTIVO`; una empresa dada de baja o eliminada, 409.
+- Sin correo saliente o sin `CONTRASENA_URL_ENLACE`, la entrega `CORREO` responde 422 `CORREO_NO_CONFIGURADO` y no crea nada. Si el envío falla, la cuenta queda creada con `correoEnviado: false` y un ADMIN genera otro acceso.
+- Si el correo del administrador ya tiene cuenta, no recibe otro acceso y `accesoNuevo` no viene. Una cuenta del registro público sin verificar responde 409 `CORREO_NO_VERIFICADO`, y una desactivada, 409 `CUENTA_INACTIVA`.
+- La ficha de la empresa trae `accesoAdministrador` y la lista de operadores, `acceso`: `{estado, entrega, vence}` con `PENDIENTE`, `VENCIDO` o `CREADO`. El historial registra `ACCESO` con la forma de entrega y quién la hizo.
+- Una contraseña tiene de 8 caracteres a 72 bytes. Fuera de eso, 400 en `clave`, también en el registro y en las invitaciones.
+
+## Recuperar la contraseña
+
+Quien olvidó su contraseña pide un enlace, que llega al correo de su cuenta, vence en 1 hora (`app.auth.recuperacion.vigencia`) y sirve una sola vez. Lo recibe la misma página que el primer acceso (`CONTRASENA_URL_ENLACE`) y se usa con `POST /api/v1/auth/contrasena`.
+
+- `POST /api/v1/auth/recuperacion {correo}` (pública, dentro del límite por IP) responde el mismo 202 exista o no la cuenta. Buscarla y enviar el correo ocurre después de responder. Pedir el enlace no cambia la contraseña, no cierra sesiones y no anula un primer acceso pendiente.
+- `POST /api/v1/plataforma/empresas/{empresaId}/administrador/recuperacion {motivo}` y `POST /api/v1/plataforma/operadores/{operadorId}/recuperacion {motivo}` (solo ADMIN) lo envían al administrador inicial de una empresa o a un operador activo. Responden 202 `{correo, vence, correoEnviado}`, nunca el enlace. El historial de cada empresa que administra esa cuenta registra `RECUPERACION` con el motivo; en la base de control, `auth.enlace_contrasena` guarda quién lo pidió y por qué, también para los operadores.
+- **Máximo:** 3 enlaces por cuenta en una hora (`app.auth.recuperacion.maximo-por-hora`), sin importar quién los pida. En la ruta pública, el siguiente responde igual y no envía nada; a un operador le responde 429 `DEMASIADOS_ENVIOS`. Cuentan los que salieron: si el envío falla, ese enlace se descarta y el anterior sigue sirviendo. Cada enlace enviado anula el de recuperación anterior.
+- **Al usarlo** se guarda la contraseña nueva, se quita el bloqueo por intentos, se cierran todas las sesiones y los accesos de soporte del operador, el correo queda verificado, se anulan los demás enlaces de la cuenta y sale un aviso por correo. Si el aviso falla, el cambio se mantiene. Un token de acceso ya entregado sirve hasta que vence, 15 minutos como máximo; en ese rato, el de un operador todavía podría abrir otro acceso de soporte. Ante una sesión robada, conviene desactivar al operador y reactivarlo después de que cambie su contraseña.
+- **Otros errores:** 409 `ACCESO_PENDIENTE` si la persona aún no creó su contraseña (le corresponde otro [primer acceso](#primer-acceso)), 409 `CUENTA_INACTIVA` u `OPERADOR_INACTIVO`, 409 si la empresa está dada de baja o eliminada, y 422 `CORREO_NO_CONFIGURADO` sin correo saliente.
 
 ## Usuarios de la empresa e invitaciones
 
@@ -115,7 +151,8 @@ Quien invita nunca fija la clave de nadie. **Cambio incompatible:** `POST /api/v
 - `POST /api/v1/usuarios {correo, nombre, roles}` (`CONFIGURACION:USUARIOS`) crea la membresía `PENDIENTE` y envía al correo un enlace de un solo uso que vence a las 72 horas (`app.auth.invitaciones.vigencia`). Un correo sin cuenta recibe una cuenta sin clave utilizable. El límite de usuarios del plan cuenta las activas más las pendientes, también al reactivar a un usuario. Este y los límites de sedes, almacenes y productos se comprueban con un bloqueo dentro de la transacción que crea, así que varias solicitudes simultáneas no superan el límite. Sin correo saliente configurado responde 422 `CORREO_NO_CONFIGURADO` y no crea nada.
 - `GET /api/v1/usuarios` muestra `estado`: `ACTIVO`, `INACTIVO` o `PENDIENTE`. Mientras la invitación está pendiente, el nombre es el que escribió quien invitó (también en el reenvío y en el correo), nunca el que la persona guardó en una cuenta que ya existía; al aceptar se ve el nombre de la cuenta. Activar con `PATCH .../estado` a un usuario pendiente responde 409 `INVITACION_NO_ACEPTADA`, y desactivarlo responde 409 `INVITACION_PENDIENTE`: para que no entre, se cancela su invitación.
 - `POST /api/v1/usuarios/{usuarioId}/invitacion` reenvía con un enlace nuevo; el anterior deja de servir. `DELETE /api/v1/usuarios/{usuarioId}/invitacion` cancela la invitación y quita al usuario de la empresa.
-- `POST /api/v1/auth/invitaciones/aceptacion {token, clave}` (pública, dentro del límite por IP) activa la membresía y deja al usuario en la sede principal. Si el correo de la cuenta nunca se verificó (cuentas nuevas, las creadas en el registro público y todas las anteriores a este cambio), exige `clave` (400 sin ella), reemplaza la anterior, cierra todas las sesiones y marca el correo como verificado. Un token vencido, usado, reemplazado, cancelado o desconocido responde 410 `INVITACION_NO_VIGENTE`.
+- `POST /api/v1/auth/invitaciones/consulta {token}` (pública, dentro del límite por IP) muestra la invitación antes de aceptarla: `empresa`, `nombre` (el que escribió quien invitó), `correo`, `roles`, `vence` y `requiereClave`. No la gasta ni la cambia, y responde el mismo 410 `INVITACION_NO_VIGENTE` que la aceptación. Si no se pueden leer los roles, `roles` va vacío.
+- `POST /api/v1/auth/invitaciones/aceptacion {token, clave}` (pública, dentro del límite por IP) activa la membresía y deja al usuario en la sede principal. Si el correo de la cuenta nunca se verificó (cuentas nuevas, las creadas en el registro público y todas las anteriores a este cambio), exige `clave` (400 sin ella), reemplaza la anterior, cierra todas las sesiones y marca el correo como verificado. La respuesta dice en `claveCreada` si guardó esa clave: con el correo ya verificado se ignora. Un token vencido, usado, reemplazado, cancelado o desconocido responde 410 `INVITACION_NO_VIGENTE`.
 
 **Fuerza bruta.** Registrar una empresa con el correo de una cuenta existente exige su clave y cuenta los fallos en el mismo bloqueo que el inicio de sesión: tras 5 fallos (`app.auth.max-intentos`), la cuenta queda bloqueada durante `app.auth.bloqueo`. El registro responde 423 `CUENTA_BLOQUEADA`. **Cambio incompatible:** el inicio de sesión de una cuenta bloqueada ya no responde 423 sino el mismo 401 `Credenciales inválidas` que un correo sin cuenta, aun con la clave correcta, para no revelar qué correos existen. El límite por IP (`app.auth.solicitudes-por-minuto-ip`, 429 `DEMASIADAS_SOLICITUDES`) cubre `/api/v1/auth/**` y `POST /api/v1/registro`, y decide sobre la ruta decodificada, así que una ruta con `%xx` no lo evita.
 
@@ -145,9 +182,9 @@ API de los operadores de la plataforma en `/api/v1/plataforma/**`. El portal gr�
 | `VENTAS` | Ver empresas, registrarlas, asignar plan, registrar pagos, ver lo cobrado, extender pruebas, suspender y reactivar, notas, implementación y su responsable, marca de la empresa |
 | `SOPORTE` | Ver empresas e historial, notas, implementación, accesos de soporte, reintentar aprovisionamientos, inconsistencias de módulos, recálculo de saldos, ver respaldos y restauraciones, pedir respaldos manuales |
 
-Los operadores se gestionan en `/operadores` (solo ADMIN): `GET`, `POST {correo, nombre, rol, clave}`, `PUT /{id}/rol` y `PATCH /{operadorId}/estado {activo}`. Desactivar o cambiar el rol revoca sus sesiones. Siempre debe quedar un ADMIN activo (409 `ULTIMO_ADMINISTRADOR`).
+Los operadores se gestionan en `/operadores` (solo ADMIN): `GET`, `POST {correo, nombre, rol, entrega}`, `POST /{operadorId}/acceso {entrega}` (ver [Primer acceso](#primer-acceso)), `PUT /{id}/rol` y `PATCH /{operadorId}/estado {activo}`. Desactivar o cambiar el rol revoca sus sesiones. Siempre debe quedar un ADMIN activo (409 `ULTIMO_ADMINISTRADOR`).
 
-- Una cuenta que ya es usuaria de una empresa puede ser también operador solo si su correo está verificado: conserva su clave (la `clave` enviada se ignora) y se cierran todas sus sesiones. Con el correo sin verificar responde 409 `CORREO_NO_VERIFICADO`; la persona debe verificarlo antes (aceptando una invitación, por ejemplo).
+- Una cuenta que ya es usuaria de una empresa puede ser también operador solo si su correo está verificado: conserva su clave y se cierran todas sus sesiones. Con el correo sin verificar responde 409 `CORREO_NO_VERIFICADO`; la persona debe verificarlo antes (aceptando una invitación, por ejemplo).
 - Si la cuenta de `OPERADOR_CORREO` ya existía sin verificar, al arrancar se le pone `OPERADOR_CLAVE` y se cierran sus sesiones.
 - Cada solicitud con un token de operador comprueba que la cuenta siga activa, siga siendo operador y tenga el mismo rol; si no, responde 401. El estado se guarda 10 segundos por nodo y se limpia al cambiarlo en ese nodo: con varios nodos, un operador desactivado o degradado pierde su autoridad en todos en 10 segundos como máximo.
 
@@ -160,7 +197,7 @@ Los operadores se gestionan en `/operadores` (solo ADMIN): `GET`, `POST {correo,
 - `POST /empresas/{empresaId}/suspension {motivo}` y `POST /empresas/{empresaId}/reactivacion {motivo}`. Al reactivar, la empresa queda `VENCIDA` si su período y su gracia ya terminaron.
 - `POST /empresas/{empresaId}/extension-prueba {dias, motivo}`: de 1 a 30 días, hasta 60 en total. Una prueba vencida se reabre desde hoy. Una empresa con plan pagado responde 409 `NO_ESTA_EN_PRUEBA`.
 - `GET|POST /empresas/{empresaId}/notas` y `DELETE /empresas/{empresaId}/notas/{notaId}` (solo el autor o un ADMIN).
-- `GET /empresas/{empresaId}/historial?tipo&pagina&tamano`: registro, activación, estados, planes, pagos (`PAGO` incluye los anulados), extensiones, módulos, notas, implementación, soporte y marca, con el operador (nulo en los procesos nocturnos).
+- `GET /empresas/{empresaId}/historial?tipo&pagina&tamano`: registro, activación, estados, planes, pagos (`PAGO` incluye los anulados), extensiones, módulos, notas, implementación, soporte, marca, accesos entregados al administrador y enlaces de recuperación, con el operador (nulo en los procesos nocturnos).
 
 **Marca de la empresa.** El nombre comercial y el logo con que la empresa ve la aplicación. Solo se muestran con un plan pagado; con el plan de prueba se ve la marca de ServiApp Plus.
 
@@ -231,6 +268,18 @@ Cada usuario opera en las sedes que tiene asignadas, y una de ellas es su sede p
 - `POST /ventas/{id}/anulacion` exige la sede de la venta, como la devolución. Responde 403 `SEDE_NO_PERMITIDA` sin acceso y 409 `SEDE_INACTIVA` con la sede cerrada, antes de revertir nada.
 - `GET /promociones/uso` sin `sedeId` suma solo los usos de las sedes del usuario.
 - Los reportes personalizados traen solo las filas de las sedes del usuario: ver [Reportes personalizados](#reportes-personalizados-módulo-reportes).
+
+**Ventas, cobros, precios y simuladores por sede** (cambio `limitar-ventas-por-sede`). Quien no tiene acceso a todas las sedes trabaja solo con lo de las suyas:
+- corregir un reporte diario, anular un consumo del personal o cancelar un precio programado de otra sede da 403 `SEDE_NO_PERMITIDA`, igual que repetir una `Idempotency-Key` usada en una venta o un cobro de otra sede;
+- **Deuda de un cliente:** su saldo y su estado de cuenta cuentan solo los documentos de las sedes del usuario, y los cobros por la parte que pagó esos documentos. Dos personas pueden ver saldos distintos del mismo cliente. El límite de crédito se comprueba con la deuda total, y el 422 `LIMITE_CREDITO` trae `saldo` solo con acceso a todas las sedes;
+- **Cobrar:** solo documentos de sus sedes. Leer un cobro de otra sede da 404. En el detalle de un cobro, lo aplicado a otra sede muestra solo el monto. Anularlo exige la sede del cobro y las de sus documentos;
+- **Promociones:** ve las que no tienen sede y las que incluyen alguna de las suyas; las demás dan 404. Cambiarlas exige acceso a todas sus sedes, y crear o cambiar una sin sede, a todas las de la empresa;
+- **Campañas:** ve solo las promociones que puede ver, y al editar se conservan las demás. Vincular, quitar o cancelar exige poder cambiar las promociones afectadas. Los resultados cuentan las ventas de sus sedes;
+- **Simuladores:** parten de las ventas de sus sedes. Un escenario recuerda con qué sedes se calculó, se compara con lo vendido en ellas y solo existe para quien las tiene todas. Los guardados antes de este cambio cuentan como de todas las sedes;
+- **Modo de ventas:** cambiarlo sin `sedeId` exige acceso a todas las sedes, también por `/parametros/MODO_VENTAS`;
+- «acceso a todas las sedes» es el permiso `CONFIGURACION:TODAS_LAS_SEDES`. Para las promociones sin sede y el modo de ventas de la empresa no basta con tener asignadas todas, tampoco en una empresa de una sola sede;
+- el cupo restante de una promoción y los usos de un cupón son de toda la empresa, porque hacen falta para vender: se ven sin detalle de sede;
+- en la mesa de ayuda, la ficha del contacto trae las últimas ventas y el saldo del cliente en sus sedes.
 
 **Cambiar almacenes y mover stock.** Con un almacén de una sede sin acceso responden 403 `SEDE_NO_PERMITIDA`, sin guardar nada:
 
@@ -409,6 +458,45 @@ Al migrar la base de una empresa ya aprovisionada se vuelven a sincronizar sus m
 
 **En los reportes.** Las devoluciones restan en su fecha: en el resumen de ventas (total, canal y medios, con `devoluciones` por día) y en `VENTAS_LINEAS` (filas con `tipo` `DEVOLUCION` y montos negativos). Hay una fuente nueva, `VENTAS_DEVOLUCIONES`, y `VENTAS` trae la columna `devuelto`. Una venta `DEVUELTA` sigue contando en su fecha y las devoluciones de una venta anulada no restan. `VENTAS_PAGOS` y el margen del comparativo de sedes no descuentan devoluciones.
 
+## Ventas, caja y planilla a la vez
+
+Cuando dos personas tocan a la vez el mismo cliente, cargo, caja o reporte del día, la segunda espera a la primera y parte de lo que esta dejó:
+
+- editar un cliente no cambia su saldo, aunque se le esté cobrando;
+- un consumo del personal queda anulado o descontado, nunca las dos cosas. Si la planilla lo descontó primero, la anulación recibe `CONSUMO_DESCONTADO`; si se anuló primero, el periodo recibe `PERIODO_DESACTUALIZADO`, salvo que otros cargos pendientes cubran el descuento;
+- una sesión de caja cerrada no recibe movimientos. Si una operación coincide con el cierre, la que llega primero manda: o el cierre la cuenta en el arqueo, o la operación recibe un 409 (`CONFLICTO` en ventas, entregas de pedidos web, anulaciones, devoluciones y cobros; `SESION_CERRADA` en las demás) y no deja nada registrado. Al repetirla se busca de nuevo la caja, así que en una sede sin caja obligatoria una venta o un cobro puede quedar sin caja;
+- el reporte del día conserva todos los consumos y cierres de caja, también si se registran a la vez en un día sin reporte. Corregirlo reemplaza los montos declarados y conserva los consumos.
+
+**Orden de bloqueos.** Ventas, devoluciones, anulaciones, cobros, consumos y cierres de caja bloquean lo que usan en este orden: cargo del personal, promociones con cupo, cliente, correlativo de la sede, sesión de caja, fondo de guardado, reporte del día, cuentas de dinero y productos. Una operación nueva debe seguirlo; con otro orden, dos operaciones pueden esperarse entre sí y PostgreSQL cancela una. Clientes, cargos, sesiones de caja y reportes del día se leen por primera vez ya bloqueados o se recargan después de bloquearlos.
+
+Las operaciones de gastos fijos y alquileres piden su turno antes que la caja, el fondo y las cuentas de dinero.
+
+Todavía no lo siguen los depósitos y retiros entre la caja y una cuenta de dinero, los pedidos web con cupo o cupón y las cuentas de una misma venta entre sí.
+
+### Tiempo máximo de espera
+
+Una operación que espera datos ocupados por otra ocupa una de las 5 conexiones de su empresa. Para que una operación detenida no frene a todos, cada espera dura como máximo 10 segundos (`BD_ESPERA_BLOQUEO`). El límite cuenta por espera, no por operación, y solo vale para las bases de empresa: la de control, las migraciones y las restauraciones no lo llevan.
+
+| Respuesta | Cuándo |
+|---|---|
+| 409 `OPERACION_OCUPADA` | Se cumplió la espera, o la base canceló una de dos operaciones que se esperaban entre sí |
+| 503 `EMPRESA_OCUPADA` | Ninguna conexión de la empresa se liberó en 30 segundos |
+
+Las dos traen `Retry-After`. En la primera la transacción se deshace entera y se puede repetir, también con la misma `Idempotency-Key`.
+
+**Servicios externos.** Lo que ya hizo una pasarela, el proveedor de comprobantes o un canal de mensajes se guarda aunque pase el límite: si se cortara, alguien podría devolver el dinero dos veces. Quien llame a un servicio externo debe usar `EsperaBloqueos.sinLimite(em)` antes de la llamada si guarda el resultado en la misma transacción, o al empezar la transacción que lo guarda. `EsperaPasarelaTest` lo revisa en pagos y facturación. No se usa al guardar una consulta que se puede repetir: los procesos programados comparten un hilo entre todas las empresas, y una espera sin fin los detendría.
+
+**Avisos.** En cada instancia, una sola consulta por empresa actualiza los avisos; las demás muestran los guardados. Si una fuente está ocupada, conserva los suyos y el resumen diario espera a su próxima vuelta para salir completo.
+
+**Procesos por lotes.** Cada elemento va en su transacción: uno ocupado queda para la próxima vuelta sin deshacer los demás.
+
+### Índices de las consultas diarias
+
+PostgreSQL no crea índices para las claves foráneas. Estas consultas crecerían con la tienda y tienen el suyo: líneas y pagos de una venta, líneas de una devolución, ventas de un cliente, kárdex de un movimiento, códigos de barras de un producto, compras de una recepción y sesiones vigentes de una persona.
+
+- **Cuándo agregar otro:** si una consulta de todos los días busca por una columna sin índice en una tabla que crece con las ventas. No hace falta en tablas de decenas de filas, y cada índice encarece registrar. `IndicesConsultasTest` comprueba con el plan de PostgreSQL que cada consulta use el suyo; ahí se agrega la nueva.
+- **Al actualizar:** crear un índice detiene las escrituras de esa tabla mientras dura. Con 100 000 ventas tardó menos de medio segundo por empresa. Conviene actualizar fuera del horario de venta.
+
 ## Caja y fondo de guardado (módulo `CAJA`)
 
 El módulo `CAJA` depende de `VENTAS` y está en los planes PRUEBA y PRO. Sus permisos son:
@@ -514,21 +602,13 @@ Cargos al personal:
 - El encargado puede reducir el descuento.
 - Los egresos `PAGO_PERSONAL` de la caja cuentan como pagos a cuenta del periodo.
 
-Los pagos salen de la caja, del fondo de guardado o de un medio externo, con idempotencia. Al anular un pago:
+Los pagos salen de la caja, del fondo de guardado o de un medio externo, y aceptan `Idempotency-Key` de hasta 100 caracteres. Repetir la misma clave con el mismo origen y los mismos periodos devuelve el pago ya hecho, aunque después se haya anulado. La misma clave con otros periodos u otro origen responde 409 `CONFLICTO` y no paga nada. Si todos los netos eran 0.00 no se movió dinero ni queda guardada la clave: repetirla responde 409 porque el periodo ya está pagado.
+
+Un pago se anula una sola vez, aunque lo pidan dos personas a la vez: la segunda recibe 409. Al anular un pago:
 - si salió de la caja, se registra un ingreso de reversión en la caja;
 - si salió del fondo, se registra una entrada en el fondo.
 
 En ambos casos la reversión resta del gasto y de la naturaleza que deshace.
-
-Un pago se anula una sola vez: si dos personas lo anulan a la vez, la segunda recibe 409 y el dinero vuelve una vez.
-
-**Idempotencia del pago** (`Idempotency-Key`, cambio `corregir-planilla-simultanea`, #36). **Cambio incompatible:**
-- La clave admite hasta 100 caracteres, sin contar los espacios alrededor. Una más larga responde 400.
-- Es repetición solo si la clave es idéntica y pide lo mismo: el mismo origen y los periodos ya pagados con ella. Un periodo pedido de más vale solo si quedó PAGADO con neto 0.00, que no registra pago. Responde 200 con el pago anterior, aunque después se haya anulado.
-- La misma clave con otros periodos u otro origen responde 409 `CONFLICTO` y no paga nada. Antes devolvía el pago anterior como si el nuevo se hubiera hecho.
-- El mismo pago enviado dos veces a la vez: el segundo espera y recibe el mismo pago.
-
-Pagar varios periodos confirma primero todos los borradores, por empleado, y después mueve el dinero por sede, porque la caja y el fondo se bloquean por sede. La respuesta conserva el orden pedido. Así dos pagos de los mismos empleados, pedidos en orden contrario, se esperan en vez de cancelarse.
 
 La **boleta interna** (`GET /api/v1/planillas/periodos/{id}/boleta`) es un comprobante interno del pago. No es la boleta de pago electrónica ni reemplaza a la planilla electrónica (PLAME). El régimen laboral y el sistema de pensión se registran como datos del empleado; el cálculo de aportes y retenciones queda para un cambio posterior.
 
@@ -626,12 +706,72 @@ Lista nueva: `ENTIDAD_FINANCIERA` (BCP, BBVA, Interbank, Scotiabank, Banco de la
 
 - Tipos `BANCO`, `BILLETERA`, `TARJETA` y `OTRA`, todas en soles, con saldo inicial a una fecha. Una cuenta `TARJETA` indica su comisión (%), sus días de abono y la cuenta `BANCO` donde abona. Solo se desactiva con saldo y monto por liquidar en cero (`CUENTA_CON_SALDO`).
 - `PUT /medios` asocia un medio de pago (Yape, Plin, Transferencia, Tarjeta…) a una cuenta para la empresa o para una sede; la de la sede manda. Efectivo, a cuenta y planilla no se asocian. `GET /medios/sin-cuenta?sedeId=` lista los que faltan.
-- Con el módulo activo, cada pago de una venta o de un cobro con un medio asociado entra a su cuenta, y la anulación lo revierte en la misma cuenta. Si la venta tuvo devoluciones reembolsadas en efectivo, cada cuenta revierte solo lo que queda de su medio, con el mismo reparto que la caja (primero el efectivo, luego los demás medios en el orden de los pagos). El ingreso original queda marcado como revertido aunque la reversión sea menor. Las anulaciones anteriores a este comportamiento no se corrigen solas: se ajustan con el ajuste al saldo del extracto. El reporte diario aporta su monto por medio y, al corregirse o recibir un cierre de caja, solo la diferencia.
+- Con el módulo activo, cada pago de una venta o de un cobro con un medio asociado entra a su cuenta, y la anulación lo revierte en la misma cuenta. Si la cuenta se desactiva justo entonces, la venta se registra como si el medio no tuviera cuenta. Si la venta tuvo devoluciones reembolsadas en efectivo, cada cuenta revierte solo lo que queda de su medio, con el mismo reparto que la caja (primero el efectivo, luego los demás medios en el orden de los pagos). El ingreso original queda marcado como revertido aunque la reversión sea menor. Las anulaciones anteriores a este comportamiento no se corrigen solas: se ajustan con el ajuste al saldo del extracto. El reporte diario aporta su monto por medio y, al corregirse o recibir un cierre de caja, solo la diferencia.
 - Un egreso de caja o una salida del fondo con la categoría `DEPOSITO_BANCO` pide `cuentaId` y sube esa cuenta. `POST /retiros` lleva dinero de una cuenta a la sesión abierta como ingreso `RETIRO_BANCO`.
 - `POST /{id}/movimientos` registra ingresos y egresos manuales con una categoría de caja, `POST /traslados` mueve dinero entre cuentas y `POST /{id}/ajustes` cuadra el saldo con el extracto a una fecha (nota obligatoria). Ningún egreso supera el saldo (`SALDO_CUENTA_INSUFICIENTE`).
 - `GET /{id}/movimientos?desde&hasta` devuelve saldo inicial, saldo acumulado por movimiento y resumen por naturaleza. `GET /posicion?sedeId=` suma el efectivo esperado de las cajas abiertas, el fondo, las cuentas y lo que falta liquidar de las tarjetas.
 
 **Liquidación de tarjeta.** Lo cobrado con un medio asociado a una cuenta `TARJETA` queda por liquidar, agrupado por fecha de venta. `GET /liquidaciones` propone el abono neto (bruto menos la comisión) y su fecha esperada, y marca los vencidos. `POST /liquidaciones/{id}/confirmacion` registra lo recibido: el POS baja en el bruto, la cuenta de abono sube en lo recibido y la diferencia queda como comisión (GASTO_FINANCIERO).
+
+**Operaciones a la vez.** Quien mueve dinero de una cuenta, confirma un abono o cambia un préstamo espera a la operación anterior y vuelve a leer los datos antes de cambiarlos. El saldo suma todos los cobros aunque lleguen juntos. Confirmar un abono, anular un movimiento manual o anular un pago de préstamo se aplica una sola vez; la segunda petición recibe un 409.
+
+Antes de `cuadrar-finanzas-simultaneas` no era así y alguna cuenta pudo quedar descuadrada. Estas consultas solo leen y se ejecutan en la base de cada empresa. La primera lista las cuentas cuyo saldo no coincide con sus movimientos:
+
+```sql
+SELECT c.id, c.nombre, c.saldo + c.por_liquidar AS guardado,
+       coalesce(sum(CASE m.tipo WHEN 'INGRESO' THEN m.monto ELSE -m.monto END), 0) AS segun_movimientos
+  FROM cuenta_dinero c LEFT JOIN cuenta_movimiento m ON m.cuenta_id = c.id
+ GROUP BY c.id
+HAVING c.saldo + c.por_liquidar
+       <> coalesce(sum(CASE m.tipo WHEN 'INGRESO' THEN m.monto ELSE -m.monto END), 0);
+```
+
+El ajuste al extracto **no** corrige estas cuentas: compara el extracto con los movimientos, que están completos, y no encuentra diferencia. Una vez revisada la cuenta, quien administra la base iguala el saldo a sus movimientos:
+
+```sql
+BEGIN;
+SELECT saldo, por_liquidar FROM cuenta_dinero WHERE id = '<cuenta>' FOR UPDATE;
+UPDATE cuenta_dinero c
+   SET saldo = CASE WHEN c.tipo = 'TARJETA' THEN c.saldo ELSE t.total END,
+       por_liquidar = CASE WHEN c.tipo = 'TARJETA' THEN t.total ELSE c.por_liquidar END
+  FROM (SELECT coalesce(sum(CASE tipo WHEN 'INGRESO' THEN monto ELSE -monto END), 0) AS total
+          FROM cuenta_movimiento WHERE cuenta_id = '<cuenta>') t
+ WHERE c.id = '<cuenta>';
+COMMIT;
+```
+
+La segunda lista lo que se anuló o confirmó dos veces, si el dinero pasó por una cuenta. En las cuentas de tipo `BANCO`, `BILLETERA` y `OTRA` el ajuste al extracto quita lo que sobra. Una cuenta `TARJETA` no admite ajuste: si un abono se confirmó dos veces, le queda menos por liquidar de lo que debe y su comisión cuenta dos veces como gasto. Hay que revisarla a mano.
+
+```sql
+SELECT c.nombre, 'anulado dos veces' AS caso, m.revierte_id AS id
+  FROM cuenta_movimiento m JOIN cuenta_dinero c ON c.id = m.cuenta_id
+ WHERE m.revierte_id IS NOT NULL GROUP BY c.nombre, m.revierte_id HAVING count(*) > 1
+UNION ALL
+SELECT c.nombre, 'abono confirmado dos veces', m.liquidacion_id
+  FROM cuenta_movimiento m JOIN cuenta_dinero c ON c.id = m.cuenta_id
+ WHERE m.origen = 'LIQUIDACION_TARJETA' AND m.tipo = 'INGRESO'
+ GROUP BY c.nombre, m.liquidacion_id HAVING count(*) > 1;
+```
+
+La tercera lista las cuentas de tarjeta con dinero por liquidar que no está en ningún grupo pendiente. Pasaba si una venta entraba mientras se confirmaba el abono de ese día, o si el abono se confirmó dos veces:
+
+```sql
+SELECT c.id, c.nombre, c.por_liquidar, coalesce(sum(l.bruto), 0) AS en_grupos
+  FROM cuenta_dinero c
+  LEFT JOIN liquidacion_tarjeta l ON l.cuenta_id = c.id AND l.estado = 'PENDIENTE'
+ WHERE c.tipo = 'TARJETA'
+ GROUP BY c.id HAVING c.por_liquidar <> coalesce(sum(l.bruto), 0);
+```
+
+La cuarta lista los préstamos cuya deuda no coincide con sus pagos, como pasaba al anular dos veces el mismo pago. Ajustar la cuenta no corrige la deuda ni las cuotas: también hay que revisarlos a mano.
+
+```sql
+SELECT p.numero, p.contraparte, p.capital_pendiente,
+       p.capital - coalesce(sum(x.capital), 0) AS segun_pagos
+  FROM prestamo p
+  LEFT JOIN prestamo_pago x ON x.prestamo_id = p.id AND x.estado = 'VIGENTE'
+ GROUP BY p.id HAVING p.capital_pendiente <> p.capital - coalesce(sum(x.capital), 0);
+```
 
 **Préstamos** (`/api/v1/prestamos`, registro y pagos aceptan `Idempotency-Key`):
 
@@ -694,6 +834,49 @@ Naturaleza nueva de caja: `OTRO_INGRESO`, solo de ingreso, que no es venta. En e
   - La renta pagada de más se usa después de la garantía: cubre la deuda con un cobro o pago compensado (referencia "Renta pagada de más", que no se anula), luego los daños que la garantía no alcanzó, y el resto se devuelve. Va aparte de la garantía: en un COBRADO sale como `DEVOLUCION_ALQUILER` (GASTO) y en un PAGADO entra como `ALQUILER_DEVUELTO` (OTRO_INGRESO), con la referencia al contrato. También vale para un contrato sin garantía, y pide `origen`.
   - Si los daños superan lo que queda de las dos fuentes, 400 en `danos`. Todo va en una transacción: si falta efectivo, no cambia nada.
 - `POST /{id}/anulacion` anula un contrato sin cobros ni garantía (`CONTRATO_CON_MOVIMIENTOS`). `GET /?direccion&estado&contraparte` lista los contratos con su deuda, lo vencido y el próximo vencimiento. `GET /{id}` muestra cuotas, cobros, garantía, servicios, rentas e historial. `GET /vencimientos?dias=7` incluye cobrados y pagados. `GET /{id}/neto?desde&hasta` compara la renta y los cargos del local con los de sus subarriendos, mes a mes.
+
+**Gastos fijos y alquileres a la vez.** Todas sus operaciones, también las consultas, pasan de una en una dentro de cada empresa: se cruzan entre sí, porque un recibo se reparte entre contratos y cobrar un contrato cambia lo repartido. La segunda espera y parte de lo que dejó la primera. Una operación nueva debe pedir el turno (`SoporteFinanzas.tomarTurno`) antes de leer nada; `GastosYAlquileresSimultaneosTest` lo revisa.
+
+Antes de `no-perder-pagos-de-gastos-y-alquileres` un pago podía perderse. Estas consultas solo leen y se ejecutan en la base de cada empresa. La primera lista las obligaciones cuyo pagado no coincide con sus pagos vigentes:
+
+```sql
+SELECT g.nombre, o.periodo_inicio, o.pagado, coalesce(sum(p.monto), 0) AS segun_pagos
+  FROM gasto_obligacion o
+  JOIN gasto_fijo g ON g.id = o.gasto_id
+  LEFT JOIN gasto_pago p ON p.obligacion_id = o.id AND p.estado = 'VIGENTE'
+ GROUP BY g.nombre, o.id HAVING o.pagado <> coalesce(sum(p.monto), 0);
+```
+
+La segunda lista las cuotas y los cargos de alquiler cuyo pagado no coincide con lo que aplicaron sus cobros vigentes:
+
+```sql
+WITH aplicado AS (
+  SELECT a.cuota_id, a.cargo_id, a.concepto, a.monto
+    FROM alquiler_aplicacion a JOIN alquiler_pago p ON p.id = a.pago_id AND p.estado = 'VIGENTE'
+), partes AS (
+  SELECT q.contrato_id, q.mes, 'RENTA' AS parte, q.pagado_renta AS pagado,
+         (SELECT coalesce(sum(monto), 0) FROM aplicado WHERE cuota_id = q.id AND concepto = 'RENTA') AS segun_cobros
+    FROM alquiler_cuota q
+  UNION ALL
+  SELECT q.contrato_id, q.mes, 'MORA', q.pagado_mora,
+         (SELECT coalesce(sum(monto), 0) FROM aplicado WHERE cuota_id = q.id AND concepto = 'MORA')
+    FROM alquiler_cuota q
+  UNION ALL
+  SELECT x.contrato_id, q.mes, x.concepto, x.pagado,
+         (SELECT coalesce(sum(monto), 0) FROM aplicado WHERE cargo_id = x.id)
+    FROM alquiler_cargo x JOIN alquiler_cuota q ON q.id = x.cuota_id
+)
+SELECT c.numero, c.contraparte, t.mes, t.parte, t.pagado, t.segun_cobros
+  FROM partes t JOIN alquiler_contrato c ON c.id = t.contrato_id
+ WHERE t.pagado <> t.segun_cobros ORDER BY c.numero, t.mes;
+```
+
+Lo que aparezca se revisa a mano, en este orden:
+
+1. **No anule el pago que falta**, porque el pagado quedaría en negativo. Si después se cobró o pagó otra vez, anule solo el repetido. Uno hecho con la garantía al finalizar el contrato no se puede anular.
+2. Quien administra la base iguala el pagado a la última columna de la consulta, con un respaldo previo.
+
+Las consultas no encuentran un recibo que se corrigió mientras se cobraba su parte: ahí el cargo quedó con el monto anterior, sin que se perdiera ningún pago.
 
 ## Notificaciones y tributos (módulo `NOTIFICACIONES`)
 
@@ -1066,17 +1249,19 @@ El negocio conecta su propia cuenta de una pasarela de pago y la tienda web cobr
 - Un pedido `ESPERANDO_PAGO` no se confirma ni se ajusta. La pasarela devuelve al cliente a `GET /api/v1/publico/tiendas/{slug}/pedidos/{numero}/pago?codigo=`, que consulta el cobro y muestra el pedido con su pago. A la pasarela se le pregunta a lo sumo una vez cada 30 segundos por cobro; entre medio, la respuesta usa el estado conocido.
 - Con el pago aprobado, el pedido pasa a `PAGADO`, su reserva pasa a `horasReserva` y la tienda recibe el aviso de pedido nuevo. Un pedido `PAGADO` sigue el ciclo de uno confirmado: listo, entrega y cancelación.
 - Si el cobro expira, el pedido pasa a `EXPIRADO` y libera la reserva, el cupón y el cupo. Si después se aprueba el pago, se vuelve a reservar. Si el stock no alcanza, el pedido queda `PAGADO_SIN_STOCK` y aparece en la bandeja: la tienda lo entrega cuando tenga stock (`renovacion-reserva` lo vuelve a `PAGADO` con su reserva) o lo cancela con reembolso.
-- Cancelar un pedido `PAGADO` o `PAGADO_SIN_STOCK` (`POST /pedidos-web/{pedidoId}/cancelacion {motivo, referencia?}`) exige `PAGOS_EN_LINEA:REEMBOLSAR` (403) y reembolsa lo que queda del cobro. Si la pasarela rechaza el reembolso, el pedido no se cancela.
+- Cancelar un pedido `PAGADO` o `PAGADO_SIN_STOCK`, también si ya se marcó `LISTO` (`POST /pedidos-web/{pedidoId}/cancelacion {motivo, referencia?}`) exige `PAGOS_EN_LINEA:REEMBOLSAR` (403) y reembolsa lo que queda del cobro. Si la pasarela rechaza el reembolso, el pedido no se cancela. Si no responde, tampoco: mientras el reembolso siga pendiente, cancelar, entregar o renovar la reserva responde 409 `REEMBOLSO_PENDIENTE`. Cuando se confirma, se vuelve a cancelar y ya no se pide otra devolución.
 - La venta de la entrega lleva fijo un pago `PAGO_EN_LINEA` por el neto cobrado (cobrado menos reembolsado), con la referencia del cobro. Los `pagos` de la entrega solo cubren el saldo, si queda. Ese pago no pasa por la caja ni suma al efectivo.
 - Una venta manual, un reporte diario o un cobro de cuentas por cobrar no aceptan `PAGO_EN_LINEA` (400). Anular la venta de un pedido pagado en línea no reembolsa el cobro: la respuesta trae un `aviso` de que el reembolso se hace aparte.
 
 **Consulta, reembolsos y conciliación** (`/api/v1/cobros-en-linea`).
 - `GET /{cobroId}` (VER) muestra el cobro con su historial y sus reembolsos.
-- `POST /{cobroId}/reembolsos {monto?, motivo, referencia?}` (REEMBOLSAR) reembolsa un cobro aprobado, total (sin monto) o parcial. La suma no puede pasar de lo cobrado (422 `REEMBOLSO_EXCEDIDO` con `disponible`), y un cobro sin pago aprobado da 422 `COBRO_NO_REEMBOLSABLE`. Si la pasarela admite el reembolso, se le pide y se registra su resultado; un rechazo queda registrado y responde 502 `REEMBOLSO_RECHAZADO`. Si no lo admite, es un reembolso manual que exige la `referencia` de la devolución.
+- `POST /{cobroId}/reembolsos {monto?, motivo, referencia?}` (REEMBOLSAR) reembolsa un cobro aprobado, total (sin monto) o parcial. La suma no puede pasar de lo cobrado (422 `REEMBOLSO_EXCEDIDO` con `disponible`), y un cobro sin pago aprobado da 422 `COBRO_NO_REEMBOLSABLE`. Si la pasarela admite el reembolso, primero se anota como `PENDIENTE`, luego se le pide y al final se guarda su resultado; un rechazo queda registrado y responde 502 `REEMBOLSO_RECHAZADO`. Si no lo admite, es un reembolso manual que exige la `referencia` de la devolución.
+- **Reembolso sin confirmar.** Si la pasarela no responde, el reembolso sigue `PENDIENTE` y responde 409 `REEMBOLSO_PENDIENTE` con `reembolsoId`: pudo haberlo hecho, así que no se vuelve a pedir. Un cobro tiene a lo sumo uno; mientras exista, otro reembolso responde lo mismo, y la cuenta no se puede eliminar ni cambiar de credenciales o ambiente, porque con ellas se consulta. Cada minuto un proceso pregunta a la pasarela por los pendientes de más de un minuto y los cierra. Si ella dice que no lo tiene, se cierra como rechazado recién a los 10 minutos.
+- `POST /{cobroId}/reembolsos/{reembolsoId}/resolucion {devuelto, referencia?, motivo?}` (REEMBOLSAR) cierra a mano uno pendiente por más de 10 minutos: devuelto con la `referencia` de la operación, o no devuelto con el `motivo`. Antes pregunta a la pasarela: si dice que lo devolvió o que lo rechazó, vale eso (el rechazo responde 502 `REEMBOLSO_RECHAZADO`). Si no responde, «no devuelto» da 503 `PASARELA_NO_DISPONIBLE`. Queda quién lo cerró (`resueltoPor`). Desde los 10 minutos aparece en los avisos, fuente `COBRO_EN_LINEA`. Uno ya cerrado da 409 `REEMBOLSO_CERRADO`.
 - `GET /conciliacion?desde&hasta&estado&pasarela&modo` (VER) lista los cobros del período con el pedido, el monto, la comisión, lo reembolsado y el neto, más los totales cobrado, reembolsado, comisión y neto (cobrado − reembolsado − comisión). Solo cuentan los cobros aprobados o reembolsados.
 
 **Agregar una pasarela.**
-1. Implementar `PasarelaPago` (paquete `pe.gestion.pagos.pasarelas`) como un bean de Spring: credenciales que pide, verificación, creación del cobro con checkout alojado, consulta, verificación de la firma de la notificación y reembolso. Lanzar `PasarelaNoDisponible` cuando la pasarela no responda.
+1. Implementar `PasarelaPago` (paquete `pe.gestion.pagos.pasarelas`) como un bean de Spring: credenciales que pide, verificación, creación del cobro con checkout alojado, consulta, verificación de la firma de la notificación, reembolso y consulta de un reembolso. Lanzar `PasarelaNoDisponible` cuando la pasarela no responda o su respuesta no sea clara. El reembolso recibe una clave: enviarla como clave de idempotencia y usarla en la consulta. Si la pasarela no permite consultar, devolver `SIN_DEFINIR`: los pendientes se cerrarán a mano.
 2. Agregar la fila al catálogo `plataforma.pasarela` con una migración de control: código, nombre, medios, modelos, modos y si admite reembolsos parciales.
 3. `RegistroPasarelas` la encuentra por su código. Nada de la tienda cambia.
 
@@ -1391,7 +1576,7 @@ Cambio `proteger-reversion-chat-y-avisos` (#19):
 
 - **Reversión a mano.** `POST /inventario/movimientos/{id}/reversion` responde 422 `MOVIMIENTO_DE_DOCUMENTO` si el movimiento es de una venta (`VENTA`), una devolución de venta (`DEVOLUCION_VENTA`), un traslado (`TRASLADO_ENVIO`, `TRASLADO_RECEPCION`, `TRASLADO_ANULACION`) o una recepción de compra (clave `recepcion:<id>`). El mensaje dice cómo corregir cada caso: anular la venta o registrar una devolución; un ajuste de inventario para una devolución de venta o una recepción aprobada, que no se anula; anular el traslado si sigue en camino, o registrar otro traslado o un ajuste. Anular el documento revierte su movimiento como antes. También cubre el issue #38. Los ingresos, salidas, transferencias y ajustes registrados a mano se revierten igual que siempre.
 - **Teléfono del chat web sin verificar.** Cada chat crea su propio contacto. El teléfono que escribe el visitante queda en `telefonoSinVerificar` (en la ficha y en `contacto` del resumen de la conversación) y no en `telefono`. No liga el chat a otro contacto ni a un cliente, ni cierra la conversación de otro. La ficha sugiere el contacto con ese teléfono verificado (`mismoTelefono`) y los clientes con ese teléfono; los pedidos web salen solo del teléfono verificado. Un WhatsApp de ese número crea o usa su propio contacto.
-- **Migración `V1_66`.** Los contactos que solo tenían chats web pasan su teléfono a sin verificar. Su vínculo con un cliente, si lo tenían, queda como estaba: revíselo y desvincúlelo a mano si no corresponde.
+- **Migración `V1_75`.** Los contactos que solo tenían chats web pasan su teléfono a sin verificar. Su vínculo con un cliente, si lo tenían, queda como estaba: revíselo y desvincúlelo a mano si no corresponde.
 - **Pedido web en una línea.** El nombre, la dirección y la referencia con saltos de línea, tabulaciones u otros caracteres de control responden 400 en su campo. La nota puede tener varias líneas.
 - **Plantillas de WhatsApp.** Antes de enviar, cada parámetro pasa sus saltos de línea, tabulaciones y espacios seguidos a un solo espacio, porque WhatsApp rechaza esos parámetros. Vale para los avisos de pedidos y tributos y para las plantillas de la mesa de ayuda.
 - **Fotos.** Dos subidas a la vez al mismo producto se esperan antes de contar: el tope de 5 fotos se cumple.
@@ -1400,7 +1585,7 @@ Cambio `proteger-reversion-chat-y-avisos` (#19):
 
 Cambio `cuadrar-stock-al-revertir-y-mudar` (#39, #40 y #41):
 
-- **Una sola reversión por movimiento.** La reversión bloquea el movimiento antes de mirar su estado: si llegan dos a la vez, la segunda espera y responde 409. La migración `V1_67` agrega un índice único sobre `movimiento.revierte_a` como respaldo; fallaría si una base ya tuviera dos reversiones del mismo movimiento.
+- **Una sola reversión por movimiento.** La reversión bloquea el movimiento antes de mirar su estado: si llegan dos a la vez, la segunda espera y responde 409. La migración `V1_76` agrega un índice único sobre `movimiento.revierte_a` como respaldo; fallaría si una base ya tuviera dos reversiones del mismo movimiento.
 - **Almacén que cambia durante un movimiento.** Ingresos, salidas, transferencias, ajustes, reversiones, traslados, ventas y devoluciones fijan sus almacenes después de bloquear los productos. Si la sede o el estado de un almacén cambiaron desde que se leyeron, responden 409 `ALMACEN_CAMBIO` ("El almacén cambió mientras se registraba la operación; vuelva a intentarlo") sin mover stock. Varios movimientos comparten ese bloqueo; una mudanza o un cierre los esperan.
 - **Mudanza con traslados en camino.** Ver la administración de sedes: 409 hasta que se reciba o se anule el traslado.
 - **Cierre de una sede.** Se bloquea primero la sede y luego sus almacenes. Una mudanza que sale de la sede termina antes y no se deshace; una que entra a la sede que se cierra responde 409 `SEDE_INACTIVA`. Crear, mudar o reactivar un almacén fija antes la sede de destino; si al reactivar el almacén cambió de sede entre medio, responde 409 `ALMACEN_CAMBIO`.

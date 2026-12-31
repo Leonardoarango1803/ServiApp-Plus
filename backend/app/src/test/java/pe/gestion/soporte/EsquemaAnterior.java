@@ -8,30 +8,42 @@ public final class EsquemaAnterior {
     /** Deshace V1_22 a V1_24 (precios y promociones). Va antes de SIN_NOTIFICACIONES. */
     /** Deshace V1_25 (simuladores). Va antes de SIN_PRECIOS. */
     /** Última versión de las migraciones de empresa. */
-    public static final String ULTIMA = "1.71";
+    public static final String ULTIMA = "1.80";
+
+    /** Deshace V1_74 a V1_80 y deja la base en la versión 1.73. Va al comienzo de SIN_MULTI_SEDE. */
+    public static final String HASTA_1_73 = """
+            ALTER TABLE alquiler_cuota DROP COLUMN renta_completa, DROP COLUMN renta_devuelta;
+            DELETE FROM lista_valor_item WHERE codigo IN ('DEVOLUCION_ALQUILER', 'ALQUILER_DEVUELTO');
+            DELETE FROM flyway_schema_history WHERE version = '1.80';
+            ALTER TABLE config_atencion DROP COLUMN minutos_espera;
+            DELETE FROM flyway_schema_history WHERE version = '1.79';
+            ALTER TABLE aviso DROP COLUMN responsable_id;
+            DELETE FROM flyway_schema_history WHERE version = '1.78';
+            DROP TABLE caja_conteo;
+            DELETE FROM flyway_schema_history WHERE version = '1.77';
+            DROP INDEX ux_movimiento_revierte_a;
+            DELETE FROM flyway_schema_history WHERE version = '1.76';
+            ALTER TABLE contacto_atencion DROP COLUMN telefono_declarado;
+            DELETE FROM flyway_schema_history WHERE version = '1.75';
+            ALTER TABLE conversacion DROP COLUMN huella_inicio;
+            DELETE FROM flyway_schema_history WHERE version = '1.74';
+            """;
 
     /**
-     * Deshace V1_71 (último mes del alquiler por días), V1_70 (minutos de espera de la mesa de ayuda), V1_69 (responsable del aviso), V1_68 (conteos de caja), V1_67 (una reversión por movimiento), V1_66 (teléfono sin verificar del chat web), V1_65 (huella del inicio del chat web), V1_64 (marca de la empresa), V1_59 a V1_63 (columna sede_id en las vistas de reportes: solo se borra su historial; las vistas que no
+     * Deshace V1_80 (último mes del alquiler por días), V1_79 (minutos de espera de la mesa de ayuda), V1_78 (responsable del aviso), V1_77 (conteos de caja), V1_76 (una reversión por movimiento), V1_75 (teléfono sin verificar del chat web), V1_74 (huella del inicio del chat web), V1_67 a V1_73 (índices de las consultas diarias), V1_66 (reembolsos pendientes), V1_65 (sedes de un escenario), V1_64 (marca de la empresa), V1_59 a V1_63 (columna sede_id en las vistas de reportes: solo se borra su historial; las vistas que no
      * caen con las tablas de abajo conservan la columna, y al migrar de nuevo se reemplazan con las mismas columnas),
      * V1_58 (plano de almacenes), V1_55 a V1_57 (facturación electrónica: afectación al IGV, devoluciones y comprobantes), V1_54
      * (auditoría) y V1_49 a V1_53 (gestión multi-sede: acceso, traslados, precio y avisos; y la limpieza de permisos
      * reservados, que solo borra datos). Va antes de SIN_MESA_AYUDA.
      */
-    public static final String SIN_MULTI_SEDE = """
-            ALTER TABLE alquiler_cuota DROP COLUMN renta_completa, DROP COLUMN renta_devuelta;
-            DELETE FROM lista_valor_item WHERE codigo IN ('DEVOLUCION_ALQUILER', 'ALQUILER_DEVUELTO');
-            DELETE FROM flyway_schema_history WHERE version = '1.71';
-            ALTER TABLE config_atencion DROP COLUMN minutos_espera;
-            DELETE FROM flyway_schema_history WHERE version = '1.70';
-            ALTER TABLE aviso DROP COLUMN responsable_id;
-            DELETE FROM flyway_schema_history WHERE version = '1.69';
-            DROP TABLE caja_conteo;
-            DELETE FROM flyway_schema_history WHERE version = '1.68';
-            DROP INDEX ux_movimiento_revierte_a;
-            DELETE FROM flyway_schema_history WHERE version = '1.67';
-            ALTER TABLE contacto_atencion DROP COLUMN telefono_declarado;
+    public static final String SIN_MULTI_SEDE = HASTA_1_73 + """
+            DROP INDEX ix_venta_linea_venta, ix_venta_pago_venta, ix_venta_devolucion_linea_devolucion, ix_venta_cliente,
+                       ix_kardex_movimiento, ix_producto_codigo_barras_producto, ix_compra_recepcion;
+            DELETE FROM flyway_schema_history WHERE version IN ('1.67', '1.68', '1.69', '1.70', '1.71', '1.72', '1.73');
+            DROP INDEX ux_reembolso_en_linea_pendiente;
+            ALTER TABLE reembolso_en_linea DROP COLUMN resuelto_en, DROP COLUMN resuelto_por;
             DELETE FROM flyway_schema_history WHERE version = '1.66';
-            ALTER TABLE conversacion DROP COLUMN huella_inicio;
+            ALTER TABLE escenario_simulacion DROP COLUMN sedes;
             DELETE FROM flyway_schema_history WHERE version = '1.65';
             DROP TABLE marca_empresa;
             DELETE FROM flyway_schema_history WHERE version = '1.64';

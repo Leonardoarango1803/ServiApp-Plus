@@ -22,7 +22,7 @@ import jakarta.servlet.http.HttpServletResponse;
 import pe.gestion.compartido.error.RespuestaProblema;
 
 /**
- * Limita la tasa de solicitudes por IP en las rutas públicas de cuentas: autenticación (incluida la aceptación de
+ * Limita la tasa de solicitudes por IP en las rutas públicas de cuentas: autenticación (incluidas la consulta y la aceptación de
  * invitaciones) y registro de empresas. Decide sobre la ruta decodificada y saneada, la misma que resuelve el
  * enrutador, para que una ruta codificada con {@code %xx} no lo evite.
  */

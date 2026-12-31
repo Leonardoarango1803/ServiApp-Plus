@@ -17,8 +17,12 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.PersistenceContext;
+
 import pe.gestion.compartido.api.Pagina;
 import pe.gestion.compartido.error.ErrorNegocio;
+import pe.gestion.compartido.persistencia.EsperaBloqueos;
 import pe.gestion.compartido.tiempo.Fechas;
 import pe.gestion.facturacion.datos.Comprobante;
 import pe.gestion.facturacion.datos.ComprobanteEvento;
@@ -76,6 +80,9 @@ public class ResumenDiarioServicio {
     private final LlamadasProveedor llamadas;
     private final EnvioComprobantes envio;
     private final BajasComprobantesServicio bajasServicio;
+
+    @PersistenceContext
+    private EntityManager em;
 
     ResumenDiarioServicio(ResumenDiarioRepositorio resumenes, ResumenItemRepositorio items,
                           ComunicacionBajaRepositorio bajas, ComprobantesResumenRepositorio consultas,
@@ -184,6 +191,8 @@ public class ResumenDiarioServicio {
             enviados.add(new ItemResumen(d, i.condicion));
         }
         ProveedorFacturacion.Emisor emisorResumen = emisor;
+        // La respuesta del proveedor se guarda aunque haya que esperar a otra operación.
+        EsperaBloqueos.sinLimite(em);
         try {
             Resultado res = llamadas.ejecutar(() -> e.proveedor().enviarResumen(credenciales, e.cuenta().modo(),
                     r.identificador, r.fechaReferencia, emisorResumen, enviados));

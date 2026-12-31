@@ -31,7 +31,8 @@ class BaseControlTest extends PruebaIntegracion {
                 .isEqualTo(30);
         assertThat(jdbc.queryForObject("SELECT valor FROM plataforma.parametro_global WHERE codigo = 'TASA_IGV'", String.class))
                 .isEqualTo("0.18");
+        // usuario, membresia, token_renovacion, invitacion y enlace_contrasena
         assertThat(jdbc.queryForObject("SELECT count(*) FROM information_schema.tables WHERE table_schema = 'auth'",
-                Integer.class)).isEqualTo(4); // usuario, membresia, token_renovacion e invitacion
+                Integer.class)).isEqualTo(5);
     }
 }

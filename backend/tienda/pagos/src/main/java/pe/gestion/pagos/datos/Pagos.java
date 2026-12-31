@@ -111,6 +111,7 @@ public final class Pagos {
     public static class Reembolso {
         public static final String PASARELA = "PASARELA";
         public static final String MANUAL = "MANUAL";
+        public static final String PENDIENTE = "PENDIENTE";
         public static final String EXITOSO = "EXITOSO";
         public static final String RECHAZADO = "RECHAZADO";
 
@@ -125,5 +126,8 @@ public final class Pagos {
         public String error;
         public UUID usuarioId;
         public OffsetDateTime registradoEn = OffsetDateTime.now();
+        public OffsetDateTime resueltoEn;
+        /** Quién lo cerró a mano; nulo si lo cerró la respuesta de la pasarela. */
+        public UUID resueltoPor;
     }
 }

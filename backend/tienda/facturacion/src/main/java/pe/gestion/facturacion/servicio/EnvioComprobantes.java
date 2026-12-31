@@ -15,11 +15,15 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.PersistenceContext;
+
 import pe.gestion.compartido.api.EmpresaActual;
 import pe.gestion.compartido.api.SedeConsulta;
 import pe.gestion.compartido.archivos.AlmacenArchivos;
 import pe.gestion.compartido.contexto.ContextoEmpresa;
 import pe.gestion.compartido.error.ErrorNegocio;
+import pe.gestion.compartido.persistencia.EsperaBloqueos;
 import pe.gestion.facturacion.datos.Comprobante;
 import pe.gestion.facturacion.datos.ComprobanteEvento;
 import pe.gestion.facturacion.datos.RepositoriosComprobantes.ComprobanteCuotaRepositorio;
@@ -79,6 +83,9 @@ public class EnvioComprobantes {
     private final EmisionComprobantes emision;
     // Agente D: las notas pendientes de un comprobante rechazado quedan ANULADO.
     private final NotasCredito notas;
+
+    @PersistenceContext
+    private EntityManager em;
 
     EnvioComprobantes(ComprobanteRepositorio comprobantes, ComprobanteLineaRepositorio lineas,
                       ComprobanteCuotaRepositorio cuotas, ComprobanteEventoRepositorio eventos,
@@ -146,6 +153,8 @@ public class EnvioComprobantes {
         }
         Map<String, String> credenciales = cta.credenciales();
         Documento documento = documento(c);
+        // La respuesta del proveedor se guarda aunque haya que esperar a otra operación.
+        EsperaBloqueos.sinLimite(em);
         try {
             Resultado r = llamadas.ejecutar(() -> impl.enviar(credenciales, cta.modo(), documento));
             aplicarResultado(c, r, origen, ahora, credenciales);

@@ -75,3 +75,32 @@ El sistema SHALL reportar, a una fecha de corte, el saldo pendiente por cliente 
 #### Scenario: Deuda vencida
 - **WHEN** a la fecha de corte 2026-06-15 un cliente tiene 100.00 vencido el 2026-03-31 y 30.00 que vence el 2026-06-20
 - **THEN** el reporte muestra 100.00 en el tramo de 61–90 días y 30.00 en por vencer para ese cliente
+
+### Requirement: Deuda y cobros solo de las sedes del usuario
+El saldo y el estado de cuenta de un cliente SHALL contar solo los documentos de las sedes del usuario, también en el saldo inicial, y los cobros por la parte que pagó esos documentos. Un usuario sin acceso a todas las sedes MUST cobrar solo documentos de sus sedes. El límite de crédito MUST seguir comprobándose contra la deuda total del cliente.
+
+#### Scenario: Cliente con deuda en dos tiendas
+- **WHEN** un cliente debe S/ 300 en CENTRO y S/ 100 en NORTE, y un usuario de NORTE pide su estado de cuenta
+- **THEN** ve una deuda de S/ 100 y ningún movimiento de CENTRO
+
+#### Scenario: Cobro mayor que la deuda de la tienda
+- **WHEN** ese usuario registra un cobro de S/ 200 al cliente
+- **THEN** el sistema lo rechaza indicando una deuda de S/ 100, y la de CENTRO no cambia
+
+#### Scenario: Límite con deuda en otra tienda
+- **WHEN** el cliente tiene un límite de S/ 500 y el usuario de NORTE le vende S/ 150 a cuenta
+- **THEN** el sistema rechaza la venta e indica S/ 100 disponibles
+
+### Requirement: Cobros de otra sede
+Leer un cobro de otra sede MUST responder 404. Anularlo MUST exigir acceso a la sede del cobro y a las de los documentos que pagó; sin él MUST responder 403 `SEDE_NO_PERMITIDA` sin devolver dinero. Repetir una `Idempotency-Key` usada en un cobro de otra sede MUST responder 403 y MUST NOT mostrarlo.
+
+#### Scenario: Anular un cobro de otra tienda
+- **WHEN** un usuario de NORTE anula un cobro de CENTRO
+- **THEN** recibe 403, el cobro sigue vigente y la deuda del cliente no cambia
+
+### Requirement: Saldo del cliente con operaciones a la vez
+El saldo de un cliente SHALL conservar todos los cobros, ventas a cuenta, devoluciones y anulaciones, aunque coincidan entre sí o con la edición de sus datos. Editar los datos de un cliente MUST NOT cambiar su saldo.
+
+#### Scenario: Editar el teléfono durante un cobro
+- **WHEN** un cliente debe 100.00 y se cambia su teléfono mientras otra persona le registra un cobro de 50.00
+- **THEN** el cliente queda con el teléfono nuevo y un saldo de 50.00

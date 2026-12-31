@@ -26,7 +26,7 @@ class AutenticacionTest extends PruebaIntegracion {
         Respuesta r = login(e.adminCorreo(), CLAVE);
         assertThat(r.estado()).isEqualTo(200);
         assertThat(r.texto("tokenAcceso")).isNotBlank();
-        assertThat(r.texto("tokenRenovacion")).isNotBlank();
+        assertThat(r.renovacion()).isNotBlank();
         assertThat(r.cuerpo().path("empresas").findValuesAsText("id")).contains(e.id().toString());
     }
 
@@ -55,8 +55,7 @@ class AutenticacionTest extends PruebaIntegracion {
         assertThat(get_("/api/v1/auth/sesiones/actual", tokenB).texto("empresaId")).isEqualTo(b.id().toString());
         assertThat(get_("/api/v1/sedes", tokenB).cuerpo().findValuesAsText("codigo")).contains("SEDE-B");
 
-        String acceso = login(a.adminCorreo(), CLAVE).texto("tokenAcceso");
-        Respuesta ajena = put_("/api/v1/auth/sesiones/actual/empresa", acceso, Map.of("empresaId", c.id()));
+        Respuesta ajena = elegirEmpresa(login(a.adminCorreo(), CLAVE), c.id());
         assertThat(ajena.estado()).isEqualTo(403);
         assertThat(ajena.codigo()).isEqualTo("EMPRESA_AJENA");
     }
@@ -64,19 +63,19 @@ class AutenticacionTest extends PruebaIntegracion {
     @Test
     void renovacionReutilizadaInvalidaLaFamiliaYCierreDeSesion() {
         EmpresaPrueba e = nuevaEmpresa();
-        String renovacion = login(e.adminCorreo(), CLAVE).texto("tokenRenovacion");
-        Respuesta primera = post_("/api/v1/auth/sesiones/renovacion", null, Map.of("tokenRenovacion", renovacion));
+        String renovacion = login(e.adminCorreo(), CLAVE).renovacion();
+        Respuesta primera = renovar(renovacion);
         assertThat(primera.estado()).isEqualTo(200);
-        String derivado = primera.texto("tokenRenovacion");
+        String derivado = primera.renovacion();
 
-        Respuesta reutilizada = post_("/api/v1/auth/sesiones/renovacion", null, Map.of("tokenRenovacion", renovacion));
+        Respuesta reutilizada = renovar(renovacion);
         assertThat(reutilizada.estado()).isEqualTo(401);
         assertThat(reutilizada.codigo()).isEqualTo("TOKEN_REUTILIZADO");
-        assertThat(post_("/api/v1/auth/sesiones/renovacion", null, Map.of("tokenRenovacion", derivado)).estado()).isEqualTo(401);
+        assertThat(renovar(derivado).estado()).isEqualTo(401);
 
-        String otra = login(e.adminCorreo(), CLAVE).texto("tokenRenovacion");
-        assertThat(post_("/api/v1/auth/sesiones/cierre", null, Map.of("tokenRenovacion", otra)).estado()).isEqualTo(204);
-        assertThat(post_("/api/v1/auth/sesiones/renovacion", null, Map.of("tokenRenovacion", otra)).estado()).isEqualTo(401);
+        String otra = login(e.adminCorreo(), CLAVE).renovacion();
+        assertThat(cerrarSesion(otra).estado()).isEqualTo(204);
+        assertThat(renovar(otra).estado()).isEqualTo(401);
     }
 
     @Test
@@ -144,9 +143,10 @@ class AutenticacionTest extends PruebaIntegracion {
 
         assertThat(patch_("/api/v1/usuarios/" + usuario + "/estado", a.token(), Map.of("activo", false)).estado())
                 .isBetween(200, 204);
-        String acceso = login(correo, CLAVE).texto("tokenAcceso");
-        assertThat(put_("/api/v1/auth/sesiones/actual/empresa", acceso, Map.of("empresaId", a.id())).estado()).isEqualTo(403);
-        assertThat(put_("/api/v1/auth/sesiones/actual/empresa", acceso, Map.of("empresaId", b.id())).estado()).isEqualTo(200);
+        // Un rechazo no gasta la sesión: se puede elegir otra.
+        Respuesta entrada = login(correo, CLAVE);
+        assertThat(elegirEmpresa(entrada, a.id()).estado()).isEqualTo(403);
+        assertThat(elegirEmpresa(entrada, b.id()).estado()).isEqualTo(200);
     }
 
     @Test

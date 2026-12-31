@@ -33,9 +33,7 @@ abstract class PruebaBackoffice extends PruebaIntegracion {
     /** Crea un operador con el rol indicado y devuelve su token. */
     protected OperadorPrueba operador(String rol) {
         String correo = rol.toLowerCase() + UUID.randomUUID().toString().substring(0, 8) + "@plataforma.test";
-        Respuesta r = post_("/api/v1/plataforma/operadores", tokenOperador(), Map.of("correo", correo,
-                "nombre", "Operador " + rol, "rol", rol, "clave", CLAVE));
-        assertThat(r.estado()).as(r.cuerpo().toString()).isEqualTo(201);
+        Respuesta r = crearOperador(correo, rol);
         return new OperadorPrueba(r.id(), correo, login(correo, CLAVE).texto("tokenAcceso"));
     }
 
@@ -43,8 +41,7 @@ abstract class PruebaBackoffice extends PruebaIntegracion {
     protected EmpresaPrueba empresaConPlan(String plan) {
         String ruc = nuevoRuc();
         String correo = "admin" + ruc + "@empresa.test";
-        Respuesta r = post_("/api/v1/plataforma/empresas", tokenOperador(), Map.of(
-                "empresa", solicitudRegistro(ruc, "GENERAL", correo), "plan", plan, "prioritaria", false));
+        Respuesta r = registrarPorPlataforma(tokenOperador(), ruc, "GENERAL", correo, plan, false);
         assertThat(r.estado()).as(r.cuerpo().toString()).isEqualTo(202);
         aprovisionador.procesarPendientes();
         return new EmpresaPrueba(r.id(), ruc, correo, tokenEmpresa(correo, CLAVE, r.id()));

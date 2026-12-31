@@ -31,9 +31,12 @@ class PreciosApiServicio implements PreciosApi {
     private final MargenesServicio margenes;
     private final CatalogoApi catalogo;
     private final pe.gestion.precios.campanas.CampanasServicio campanas;
+    private final pe.gestion.compartido.api.SedeConsulta sedes;
 
     PreciosApiServicio(PromocionesServicio promociones, PromocionRepositorio repositorio, MargenesServicio margenes,
-                       CatalogoApi catalogo, pe.gestion.precios.campanas.CampanasServicio campanas) {
+                       CatalogoApi catalogo, pe.gestion.precios.campanas.CampanasServicio campanas,
+                       pe.gestion.compartido.api.SedeConsulta sedes) {
+        this.sedes = sedes;
         this.campanas = campanas;
         this.promociones = promociones;
         this.repositorio = repositorio;
@@ -44,7 +47,8 @@ class PreciosApiServicio implements PreciosApi {
     @Override
     @Transactional(readOnly = true)
     public List<PromocionInfo> promociones() {
-        return repositorio.findAll().stream().map(PreciosApiServicio::info).toList();
+        return repositorio.findAll().stream().filter(p -> PromocionesServicio.visible(p, sedes))
+                .map(PreciosApiServicio::info).toList();
     }
 
     private static PromocionInfo info(pe.gestion.precios.datos.Promocion p) {
@@ -61,7 +65,8 @@ class PreciosApiServicio implements PreciosApi {
     public java.util.Optional<CampanaInfo> campana(UUID campanaId) {
         return campanas.buscar(campanaId).map(c -> new CampanaInfo(c.getId(), c.getCodigo(), c.getNombre(),
                 c.getDesde(), c.getHasta(), Set.copyOf(c.getCanales()), campanas.productosDestacados(c),
-                repositorio.findByCampanaIdOrderByNombreAsc(c.getId()).stream().map(PreciosApiServicio::info)
+                repositorio.findByCampanaIdOrderByNombreAsc(c.getId()).stream()
+                        .filter(p -> PromocionesServicio.visible(p, sedes)).map(PreciosApiServicio::info)
                         .toList()));
     }
 

@@ -48,8 +48,8 @@ public class RegistroIntentos {
         usuarios.registrarFallo(usuarioId, propiedades.maxIntentos(), hasta);
     }
 
-    /** Reinicia el contador de una cuenta administrada en la transacción actual. */
-    public void registrarExito(Usuario usuario) {
-        usuario.registrarExito();
+    /** Reinicia el contador con una sola sentencia, que no toca otro dato de la cuenta. */
+    public void registrarExito(UUID usuarioId) {
+        usuarios.reiniciarIntentos(usuarioId);
     }
 }

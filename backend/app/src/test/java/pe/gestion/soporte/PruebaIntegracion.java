@@ -27,6 +27,8 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
+import jakarta.servlet.http.Cookie;
+
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
@@ -89,6 +91,7 @@ public abstract class PruebaIntegracion {
         r.add("app.aprovisionamiento.migrar-al-arrancar", () -> "false");
         r.add("app.auth.solicitudes-por-minuto-ip", () -> "1000000");
         r.add("app.auth.invitaciones.url-aceptacion", () -> "https://app.plataforma.test/invitacion");
+        r.add("app.auth.contrasena.url-enlace", () -> "https://app.plataforma.test/contrasena");
         r.add("app.plataforma.operador.correo", () -> OPERADOR);
         r.add("app.plataforma.operador.clave", () -> CLAVE);
     }
@@ -138,7 +141,9 @@ public abstract class PruebaIntegracion {
 
     // ---------- HTTP ----------
 
-    public record Respuesta(int estado, JsonNode cuerpo) {
+    /** {@code renovacion} es el token de la cookie de sesión que entregó la respuesta; vacío si la borró. */
+    public record Respuesta(int estado, JsonNode cuerpo, String renovacion) {
+        public Respuesta(int estado, JsonNode cuerpo) { this(estado, cuerpo, null); }
         public String texto(String campo) { return cuerpo.path(campo).asText(); }
         public UUID id() { return UUID.fromString(cuerpo.path("id").asText()); }
         public String codigo() { return cuerpo.path("codigo").asText(); }
@@ -159,7 +164,8 @@ public abstract class PruebaIntegracion {
             JsonNode json = texto.isBlank() ? mapper.createObjectNode()
                     : tipo != null && !tipo.contains("json") ? mapper.getNodeFactory().textNode(texto)
                     : mapper.readTree(texto);
-            return new Respuesta(r.getResponse().getStatus(), json);
+            Cookie sesion = r.getResponse().getCookie(COOKIE_SESION);
+            return new Respuesta(r.getResponse().getStatus(), json, sesion == null ? null : sesion.getValue());
         } catch (Exception e) {
             throw new IllegalStateException(e);
         }
@@ -175,6 +181,24 @@ public abstract class PruebaIntegracion {
 
     protected Respuesta login(String correo, String clave) {
         return post_("/api/v1/auth/sesiones", null, Map.of("correo", correo, "clave", clave));
+    }
+
+    /** Elige la empresa con el token de acceso y la cookie de esa sesión, que queda gastada si se acepta. */
+    protected Respuesta elegirEmpresa(Respuesta sesion, UUID empresaId) {
+        return ejecutar(put("/api/v1/auth/sesiones/actual/empresa")
+                .cookie(new Cookie(COOKIE_SESION, sesion.renovacion())), sesion.texto("tokenAcceso"),
+                Map.of("empresaId", empresaId));
+    }
+
+    protected static final String COOKIE_SESION = "serviapp_renovacion";
+
+    protected Respuesta renovar(String renovacion) {
+        return ejecutar(post("/api/v1/auth/sesiones/renovacion").cookie(new Cookie(COOKIE_SESION, renovacion)), null,
+                null);
+    }
+
+    protected Respuesta cerrarSesion(String renovacion) {
+        return ejecutar(post("/api/v1/auth/sesiones/cierre").cookie(new Cookie(COOKIE_SESION, renovacion)), null, null);
     }
 
     /** Acepta la última invitación enviada a ese correo, con la clave indicada (puede ser null). */
@@ -212,13 +236,36 @@ public abstract class PruebaIntegracion {
                 "permisos", java.util.Set.of())).texto("id"));
     }
 
+    protected Respuesta crearClaveInicial(String correo, String claveTemporal, String clave) {
+        return post_("/api/v1/auth/clave-inicial", null,
+                Map.of("correo", correo, "claveTemporal", claveTemporal, "clave", clave));
+    }
+
+    /** Crea la contraseña {@link #CLAVE} con la clave temporal de un acceso entregado en pantalla. */
+    protected void crearContrasena(String correo, Respuesta creada) {
+        Respuesta r = crearClaveInicial(correo, creada.cuerpo().path("accesoNuevo").path("claveTemporal").asText(), CLAVE);
+        if (r.estado() != 200) {
+            throw new IllegalStateException("No se creó la contraseña: " + r.cuerpo() + " tras " + creada.cuerpo());
+        }
+    }
+
+    /** Un operador creado por la plataforma que ya creó su contraseña, {@link #CLAVE}. */
+    protected Respuesta crearOperador(String correo, String rol) {
+        Respuesta r = post_("/api/v1/plataforma/operadores", tokenOperador(), Map.of("correo", correo,
+                "nombre", "Operador " + rol, "rol", rol, "entrega", "PANTALLA"));
+        if (r.estado() != 201) {
+            throw new IllegalStateException("No se creó el operador: " + r.cuerpo());
+        }
+        crearContrasena(correo, r);
+        return r;
+    }
+
     protected String tokenOperador() {
         return login(OPERADOR, CLAVE).texto("tokenAcceso");
     }
 
     protected String tokenEmpresa(String correo, String clave, UUID empresaId) {
-        String acceso = login(correo, clave).texto("tokenAcceso");
-        Respuesta r = put_("/api/v1/auth/sesiones/actual/empresa", acceso, Map.of("empresaId", empresaId));
+        Respuesta r = elegirEmpresa(login(correo, clave), empresaId);
         if (r.estado() != 200) {
             throw new IllegalStateException("No se pudo seleccionar la empresa: " + r.cuerpo());
         }
@@ -276,6 +323,18 @@ public abstract class PruebaIntegracion {
         return new EmpresaPrueba(id, ruc, correo, tokenEmpresa(correo, CLAVE, id));
     }
 
+    /** Registra una empresa por la plataforma; su administrador ya creó su contraseña, {@link #CLAVE}. */
+    protected Respuesta registrarPorPlataforma(String token, String ruc, String rubro, String correo, String plan,
+                                               boolean prioritaria) {
+        Respuesta r = post_("/api/v1/plataforma/empresas", token, Map.of(
+                "empresa", solicitudRegistro(ruc, rubro, correo), "plan", plan, "prioritaria", prioritaria,
+                "entrega", "PANTALLA"));
+        if (r.estado() == 202) {
+            crearContrasena(correo, r);
+        }
+        return r;
+    }
+
     protected EmpresaPrueba nuevaEmpresa() {
         return nuevaEmpresa("GENERAL");
     }
@@ -318,6 +377,44 @@ public abstract class PruebaIntegracion {
     }
 
     protected static final String CONTROL = "plataforma_control";
+
+    /**
+     * Lanza las operaciones, en orden, mientras otra conexión retiene una fila de la base de control: cada una empieza
+     * cuando la anterior ya está esperando, y así se cruzan siempre igual. Devuelve sus respuestas.
+     */
+    @SafeVarargs
+    protected static java.util.List<Respuesta> conLaFilaRetenida(String tablaYFila,
+            java.util.function.Supplier<Respuesta>... operaciones) {
+        try (var hilos = java.util.concurrent.Executors.newCachedThreadPool();
+             Connection c = DriverManager.getConnection(urlBase(CONTROL), "postgres", "");
+             Statement st = c.createStatement()) {
+            c.setAutoCommit(false);
+            st.execute("SELECT 1 FROM " + tablaYFila + " FOR UPDATE");
+            java.util.List<java.util.concurrent.CompletableFuture<Respuesta>> enCurso = new java.util.ArrayList<>();
+            for (var operacion : operaciones) {
+                enCurso.add(java.util.concurrent.CompletableFuture.supplyAsync(operacion, hilos));
+                int esperan = 0;
+                for (int i = 0; i < 100 && esperan < enCurso.size(); i++) {
+                    Thread.sleep(100);
+                    st.execute("SELECT pg_stat_clear_snapshot()");
+                    try (var rs = st.executeQuery("SELECT count(*) FROM pg_stat_activity WHERE datname = "
+                            + "current_database() AND wait_event_type = 'Lock'")) {
+                        rs.next();
+                        esperan = rs.getInt(1);
+                    }
+                }
+                if (esperan != enCurso.size()) {
+                    throw new AssertionError("La operación " + enCurso.size() + " no espera (" + esperan + ")");
+                }
+            }
+            c.commit();
+            java.util.List<Respuesta> r = new java.util.ArrayList<>();
+            for (var x : enCurso) r.add(x.get(30, java.util.concurrent.TimeUnit.SECONDS));
+            return r;
+        } catch (Exception e) {
+            throw new IllegalStateException(e);
+        }
+    }
 
     /** URL JDBC de una base del PostgreSQL embebido de las pruebas. */
     protected static String urlBase(String baseDatos) {

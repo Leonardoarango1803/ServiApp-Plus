@@ -555,14 +555,14 @@ public class PlanillaServicio {
             throw ErrorNegocio.conflicto("El periodo tiene un pago vigente: anule primero el pago");
         }
         if (!p.borrador()) {
+            // Bloqueados antes de tocarlos: otro periodo puede estar descontando los mismos cargos.
+            Map<UUID, Cargo> porId = cargos.bloquearDeEmpleado(p.getEmpleadoId()).stream()
+                    .collect(Collectors.toMap(Cargo::getId, Function.identity()));
             if (p.liquidacion() && Boolean.TRUE.equals(p.getCondonarNoCubierto())) {
-                cargos.findByEmpleadoIdOrderByFechaAscCreadoEnAsc(p.getEmpleadoId()).stream()
-                        .filter(c -> Cargo.CONDONADO.equals(c.getEstado())).forEach(Cargo::revertirCondonacion);
+                porId.values().stream().filter(c -> Cargo.CONDONADO.equals(c.getEstado()))
+                        .forEach(Cargo::revertirCondonacion);
             }
             List<DetallePeriodo.DescuentoCargo> aplicados = descuentos.findByPeriodoIdAndVigenteTrue(p.getId());
-            Map<UUID, Cargo> porId = cargos.findAllById(aplicados.stream()
-                    .map(DetallePeriodo.DescuentoCargo::getCargoId).toList()).stream()
-                    .collect(Collectors.toMap(Cargo::getId, Function.identity()));
             for (DetallePeriodo.DescuentoCargo d : aplicados) {
                 porId.get(d.getCargoId()).restituir(d.getMonto());
                 d.setVigente(false);

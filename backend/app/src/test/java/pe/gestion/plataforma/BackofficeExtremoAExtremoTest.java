@@ -43,8 +43,7 @@ class BackofficeExtremoAExtremoTest extends PruebaBackoffice {
         // 1. Ventas registra la empresa en prueba y la empresa queda activa
         String ruc = nuevoRuc();
         String correo = "admin" + ruc + "@empresa.test";
-        Respuesta registro = post_("/api/v1/plataforma/empresas", ventas.token(), Map.of(
-                "empresa", solicitudRegistro(ruc, "BODEGA", correo), "plan", "PRUEBA", "prioritaria", true));
+        Respuesta registro = registrarPorPlataforma(ventas.token(), ruc, "BODEGA", correo, "PRUEBA", true);
         assertThat(registro.estado()).isEqualTo(202);
         UUID id = registro.id();
         aprovisionador.procesarPendientes();

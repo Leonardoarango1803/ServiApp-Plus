@@ -28,6 +28,7 @@ import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExcep
 import org.springframework.web.util.DisconnectedClientHelper;
 
 import jakarta.servlet.http.HttpServletRequest;
+import pe.gestion.compartido.persistencia.EsperaBloqueos;
 import pe.gestion.compartido.red.FiltroIdSolicitud;
 
 /**
@@ -35,6 +36,8 @@ import pe.gestion.compartido.red.FiltroIdSolicitud;
  * <ul>
  *   <li>las excepciones estándar de Spring MVC (método no permitido, tipo de contenido, etc.), como RFC 7807 y con el
  *   {@code idSolicitud};</li>
+ *   <li>una operación cancelada por esperar a otra (409 {@code OPERACION_OCUPADA}) o sin conexión libre de la empresa
+ *   (503 {@code EMPRESA_OCUPADA}): se puede reintentar;</li>
  *   <li>cualquier otra excepción inesperada: se registra en el log dentro de la solicitud (con su id, empresa y
  *   usuario en el MDC) y responde 500 {@code ERROR_INTERNO} sin detalles internos.</li>
  * </ul>
@@ -45,6 +48,9 @@ import pe.gestion.compartido.red.FiltroIdSolicitud;
 public class ManejadorErroresGenerales extends ResponseEntityExceptionHandler {
 
     private static final Logger log = LoggerFactory.getLogger(ManejadorErroresGenerales.class);
+
+    /** Segundos de {@code Retry-After} cuando la empresa está ocupada. */
+    private static final String REINTENTO_SEGUNDOS = "5";
 
     @Override
     protected ResponseEntity<Object> createResponseEntity(@Nullable Object body, HttpHeaders headers,
@@ -63,10 +69,25 @@ public class ManejadorErroresGenerales extends ResponseEntityExceptionHandler {
                 || DisconnectedClientHelper.isClientDisconnectedException(e)) {
             throw e;
         }
+        if (EsperaBloqueos.ocupado(e)) {
+            log.warn("Operación cancelada por esperar a otra en {} {}", request.getMethod(), ruta(request));
+            return reintentable(HttpStatus.CONFLICT, "OPERACION_OCUPADA",
+                    "Otra operación está usando estos datos. Vuelva a intentarlo en unos segundos");
+        }
+        if (EsperaBloqueos.sinConexionLibre(e)) {
+            log.warn("Sin conexiones libres de la empresa en {} {}", request.getMethod(), ruta(request));
+            return reintentable(HttpStatus.SERVICE_UNAVAILABLE, "EMPRESA_OCUPADA",
+                    "Hay muchas operaciones en curso. Vuelva a intentarlo en unos segundos");
+        }
         log.error("Error inesperado en {} {}", request.getMethod(), ruta(request), e);
         return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(ManejadorErrores.problema(
                 HttpStatus.INTERNAL_SERVER_ERROR, "ERROR_INTERNO",
                 "Ocurrió un error inesperado; si persiste, informe a soporte el idSolicitud"));
+    }
+
+    private static ResponseEntity<ProblemDetail> reintentable(HttpStatus estado, String codigo, String mensaje) {
+        return ResponseEntity.status(estado).header(HttpHeaders.RETRY_AFTER, REINTENTO_SEGUNDOS)
+                .body(ManejadorErrores.problema(estado, codigo, mensaje));
     }
 
     /**

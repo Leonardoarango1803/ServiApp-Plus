@@ -82,7 +82,8 @@ public class CargosServicio implements CargosPersonal {
     @Override
     @Transactional
     public void anularCargo(UUID cargoId) {
-        Cargo c = cargos.findById(cargoId).orElseThrow(() -> ErrorNegocio.noEncontrado("Cargo no encontrado"));
+        // Bloqueado antes de mirar sus descuentos: una planilla puede estar descontándolo.
+        Cargo c = cargos.bloquear(cargoId).orElseThrow(() -> ErrorNegocio.noEncontrado("Cargo no encontrado"));
         if (Cargo.ANULADO.equals(c.getEstado())) {
             return;
         }

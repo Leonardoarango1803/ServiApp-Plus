@@ -6,15 +6,19 @@ Identifica a los usuarios, establece con qué empresa trabajan en cada sesión y
 ## Requirements
 
 ### Requirement: Inicio de sesión
-El sistema SHALL autenticar usuarios por correo y contraseña y devolver un token de acceso de corta duración y un token de renovación. Las contraseñas MUST almacenarse con un hash adaptativo y nunca en texto plano.
+El sistema SHALL autenticar usuarios por correo y contraseña y devolver un token de acceso de corta duración. El token de renovación MUST entregarse solo en una cookie que la página no pueda leer, limitada a las rutas de sesión y al mismo sitio, y MUST NOT aparecer en la respuesta. Las contraseñas MUST almacenarse con un hash adaptativo y nunca en texto plano.
 
 #### Scenario: Credenciales válidas
 - **WHEN** un usuario envía correo y contraseña correctos
-- **THEN** el sistema devuelve un token de acceso, un token de renovación y la lista de empresas a las que pertenece
+- **THEN** el sistema devuelve un token de acceso y la lista de empresas a las que pertenece, y entrega el token de renovación en la cookie
 
 #### Scenario: Credenciales inválidas
 - **WHEN** un usuario envía una contraseña incorrecta
-- **THEN** el sistema responde no autorizado con un mensaje genérico que no revela si el correo existe
+- **THEN** el sistema responde no autorizado con un mensaje genérico que no revela si el correo existe, y no entrega ninguna cookie
+
+#### Scenario: Entrar sobre otra sesión
+- **WHEN** alguien entra en un navegador que todavía tiene la cookie de otra sesión
+- **THEN** el sistema cierra esa sesión y entrega la cookie de la nueva
 
 ### Requirement: Selección de empresa
 Un usuario con acceso a varias empresas SHALL elegir una; el token resultante MUST identificar a esa empresa y todas las operaciones de negocio SHALL ejecutarse sobre la base de esa empresa.
@@ -28,15 +32,31 @@ Un usuario con acceso a varias empresas SHALL elegir una; el token resultante MU
 - **THEN** el sistema responde acceso denegado
 
 ### Requirement: Renovación y cierre de sesión
-El sistema SHALL renovar el token de acceso con un token de renovación válido y SHALL invalidar el token de renovación al cerrar sesión. Cada token de renovación MUST usarse una sola vez.
+El sistema SHALL renovar el token de acceso con el token de renovación de la cookie y SHALL invalidarlo y borrar la cookie al cerrar sesión. Cada token de renovación MUST usarse una sola vez, también si llega dos veces a la vez.
 
 #### Scenario: Renovación reutilizada
 - **WHEN** se presenta un token de renovación que ya fue usado
-- **THEN** el sistema lo rechaza e invalida todas las sesiones derivadas de él
+- **THEN** el sistema lo rechaza, invalida todas las sesiones derivadas de él y borra la cookie
+
+#### Scenario: Dos renovaciones a la vez
+- **WHEN** llegan a la vez dos renovaciones con el mismo token
+- **THEN** el sistema acepta a lo sumo una y responde 401 a la otra
 
 #### Scenario: Cierre de sesión
 - **WHEN** un usuario cierra sesión y luego intenta renovar con el mismo token
 - **THEN** el sistema responde no autorizado
+
+#### Scenario: Cierre y renovación a la vez
+- **WHEN** un usuario cierra sesión mientras otra pestaña la renueva
+- **THEN** ningún token de renovación de esa sesión sigue sirviendo
+
+#### Scenario: Renovar sin cookie
+- **WHEN** se pide renovar sin la cookie, aunque el token venga en el cuerpo
+- **THEN** el sistema responde 401
+
+#### Scenario: Pedido desde otra página
+- **WHEN** el navegador indica que la renovación o el cierre lo pide otra página, aunque sea de un subdominio
+- **THEN** el sistema responde prohibido y no gasta, no cierra ni borra la sesión
 
 ### Requirement: Protección contra fuerza bruta
 El sistema SHALL bloquear temporalmente una cuenta después de un número configurable de intentos fallidos consecutivos y SHALL limitar la tasa de intentos por dirección IP. En el inicio de sesión, una cuenta bloqueada MUST rechazarse con la misma respuesta 401 genérica que una clave equivocada o un correo sin cuenta, sin comprobar la clave.
@@ -323,3 +343,217 @@ La lista de roles de la empresa SHALL poder consultarse con CONFIGURACION:ROLES 
 #### Scenario: Sin ninguno de los dos permisos
 - **WHEN** un cajero sin permisos de configuración consulta los roles
 - **THEN** el sistema responde 403
+
+### Requirement: Elegir empresa con la sesión vigente
+Elegir empresa SHALL exigir el token de acceso y el token de renovación vigente de la misma persona, usarlo una sola vez y continuar la misma sesión. Un token de acceso MUST NOT bastar para obtener otro token de renovación.
+
+#### Scenario: Token de acceso sin la cookie
+- **WHEN** se pide elegir empresa con un token de acceso válido, sin la cookie o con la de otra persona
+- **THEN** el sistema responde no autorizado y no entrega ninguna cookie
+
+#### Scenario: Elegir después de salir
+- **WHEN** se cierra la sesión y luego se intenta elegir empresa con un token de acceso que aún no vence
+- **THEN** el sistema responde no autorizado
+
+#### Scenario: Elegir después de poner una clave nueva
+- **WHEN** una persona acepta una invitación con una clave nueva y otra sesión anterior de su cuenta intenta elegir empresa
+- **THEN** el sistema responde no autorizado
+
+#### Scenario: Empresa sin acceso
+- **WHEN** se elige una empresa a la que la persona no pertenece
+- **THEN** el sistema responde prohibido y la sesión sigue sirviendo para elegir otra
+
+### Requirement: Orden entre operaciones de una misma persona
+Entrar, elegir empresa, renovar, cambiar la contraseña y cerrar las sesiones de una misma persona MUST ocurrir una después de la otra. Después de cambiar su contraseña o de cerrar todas sus sesiones, ninguna sesión anterior MUST poder renovarse, aunque se estuviera renovando en ese momento. Las operaciones de personas distintas MUST NOT esperarse por este motivo.
+
+#### Scenario: Renovar mientras se cambia la contraseña
+- **WHEN** una sesión se renueva a la vez que la persona acepta una invitación con contraseña nueva
+- **THEN** esa sesión no puede volver a renovarse
+
+#### Scenario: Renovar mientras se desactiva a un operador
+- **WHEN** un operador renueva su sesión a la vez que lo desactivan
+- **THEN** no le queda ninguna sesión que pueda renovar, tampoco si después lo activan de nuevo
+
+#### Scenario: Dos personas a la vez
+- **WHEN** una persona cambia su contraseña mientras otra renueva su sesión
+- **THEN** la segunda no espera a la primera
+
+### Requirement: Cuenta vigente al entregar la sesión
+Al entrar, el sistema SHALL comprobar la cuenta otra vez antes de entregar la sesión. Si la contraseña cambió o la cuenta se desactivó mientras tanto, MUST responder como ante credenciales inválidas. Entrar MUST NOT modificar otro dato de la cuenta que su contador de intentos.
+
+#### Scenario: Entrar con la contraseña anterior mientras se cambia
+- **WHEN** alguien entra con la contraseña anterior a la vez que se guarda la nueva
+- **THEN** recibe credenciales inválidas, la contraseña nueva sirve y la anterior no
+
+#### Scenario: Entrar mientras se desactiva a un operador
+- **WHEN** un operador entra a la vez que lo desactivan
+- **THEN** su sesión no lleva el rol de operador y su cuenta sigue desactivada
+
+### Requirement: Clave temporal
+Una clave temporal SHALL generarla el sistema al azar, con 12 caracteres sin letras ni números que se confundan, y vencer a las 72 horas por defecto (configurable). El sistema MUST mostrarla solo en la respuesta que la crea, guardar únicamente su hash y no escribirla en el log, el historial ni la auditoría.
+
+#### Scenario: Clave que se muestra una sola vez
+- **WHEN** un operador registra una empresa, recibe la clave temporal del administrador y luego consulta la ficha y el historial de esa empresa
+- **THEN** ninguna de esas consultas devuelve la clave
+
+#### Scenario: Dos claves distintas
+- **WHEN** se registran dos empresas con administradores distintos
+- **THEN** cada administrador recibe una clave temporal diferente
+
+### Requirement: Enlace para crear la contraseña
+El primer acceso entregado por correo SHALL ser un enlace de un solo uso, enviado al correo de la cuenta, que vence con el mismo plazo que una clave temporal. `POST /api/v1/auth/contrasena` SHALL recibir su token y la contraseña nueva, guardarla, cerrar las sesiones de la cuenta y dejar el correo verificado, sin abrir una sesión. El sistema MUST guardar solo una huella del token y MUST NOT mostrarlo a ningún operador.
+
+#### Scenario: Contraseña creada desde el enlace
+- **WHEN** la administradora abre el enlace dentro de las 72 horas y envía una contraseña de 12 caracteres
+- **THEN** su correo queda verificado e inicia sesión con esa contraseña
+
+#### Scenario: Enlace que ya no sirve
+- **WHEN** se envía el token de un enlace vencido, usado, reemplazado por otro o desconocido
+- **THEN** el sistema responde 410 `ENLACE_NO_VIGENTE` y no cambia nada
+
+#### Scenario: Contraseña corta con un enlace vigente
+- **WHEN** se envía un token vigente con una contraseña de 5 caracteres
+- **THEN** el sistema responde 400 indicando el campo y el enlace sigue sirviendo
+
+### Requirement: Inicio de sesión con una clave temporal
+Una clave temporal MUST NOT abrir una sesión. Con el correo y la clave temporal correctos, el inicio de sesión SHALL responder 403 `CLAVE_POR_CAMBIAR` si sigue vigente o 403 `CLAVE_TEMPORAL_VENCIDA` si ya venció, sin entregar ningún token. Con una clave equivocada, la respuesta MUST ser la misma 401 genérica de cualquier cuenta.
+
+#### Scenario: Primer ingreso
+- **WHEN** el administrador de una empresa nueva inicia sesión con su clave temporal vigente
+- **THEN** el sistema responde 403 `CLAVE_POR_CAMBIAR` y no entrega tokens
+
+#### Scenario: Clave temporal vencida
+- **WHEN** el administrador inicia sesión con su clave temporal 73 horas después de generada, con el plazo por defecto
+- **THEN** el sistema responde 403 `CLAVE_TEMPORAL_VENCIDA` y no entrega tokens
+
+#### Scenario: Clave equivocada en una cuenta pendiente
+- **WHEN** alguien inicia sesión con una clave equivocada en una cuenta que todavía tiene clave temporal
+- **THEN** el sistema responde 401 con el mensaje "Credenciales inválidas", sin revelar que la cuenta está pendiente
+
+### Requirement: Contraseña propia en el primer ingreso
+Una persona con una clave temporal vigente SHALL poder crear su contraseña con `POST /api/v1/auth/clave-inicial`, enviando su correo, la clave temporal y la contraseña nueva, y recibir la misma sesión que en un inicio de sesión. La contraseña nueva MUST tener al menos 8 caracteres, no pasar de 72 bytes y ser distinta de la temporal. Desde ese momento la clave temporal MUST NOT servir.
+
+#### Scenario: Contraseña creada
+- **WHEN** el administrador envía su clave temporal vigente y una contraseña nueva de 12 caracteres
+- **THEN** recibe un token de acceso, un token de renovación y sus empresas, y desde entonces inicia sesión con su contraseña
+
+#### Scenario: Clave temporal ya usada
+- **WHEN** después de crear su contraseña, alguien vuelve a enviar la clave temporal
+- **THEN** el sistema responde 401 con el mensaje genérico y la contraseña no cambia
+
+#### Scenario: Contraseña no válida
+- **WHEN** el administrador envía una contraseña nueva de 5 caracteres, de 80 o igual a la clave temporal
+- **THEN** el sistema responde 400 indicando el campo y la clave temporal sigue sirviendo
+
+#### Scenario: Clave temporal vencida al crear la contraseña
+- **WHEN** el administrador envía una clave temporal vencida y una contraseña nueva
+- **THEN** el sistema responde 403 `CLAVE_TEMPORAL_VENCIDA` y la contraseña no se crea
+
+#### Scenario: Dos solicitudes a la vez
+- **WHEN** llegan dos solicitudes simultáneas con la misma clave temporal y contraseñas distintas
+- **THEN** solo una crea la contraseña y la otra responde 401
+
+### Requirement: Protección al crear la contraseña
+Los intentos fallidos en `POST /api/v1/auth/clave-inicial` MUST contar para el mismo bloqueo temporal que el inicio de sesión. Una cuenta bloqueada, un correo sin cuenta, una clave equivocada y una cuenta con contraseña propia MUST responder el mismo 401 genérico. La ruta SHALL respetar el límite de solicitudes por IP.
+
+#### Scenario: Bloqueo compartido
+- **WHEN** alguien envía 5 claves temporales equivocadas para una cuenta, con el límite configurado en 5
+- **THEN** la cuenta queda bloqueada y la clave temporal correcta también responde 401 mientras dure el bloqueo
+
+#### Scenario: Cuenta con contraseña propia
+- **WHEN** alguien usa la ruta con el correo y la contraseña vigente de una cuenta que no tiene clave temporal
+- **THEN** el sistema responde 401 con el mensaje genérico y la contraseña no cambia
+
+### Requirement: Otros usos de una clave temporal
+Una clave temporal MUST NOT servir para registrar una empresa desde el formulario público, que SHALL responder 409 `CLAVE_POR_CAMBIAR`. Si la persona acepta una invitación y elige su contraseña desde el enlace, la clave temporal pendiente MUST dejar de servir.
+
+#### Scenario: Registro público con una clave temporal
+- **WHEN** alguien registra una empresa desde el formulario público con el correo de una cuenta pendiente y su clave temporal
+- **THEN** el sistema responde 409 `CLAVE_POR_CAMBIAR` y no crea la empresa
+
+#### Scenario: Invitación aceptada con una clave temporal pendiente
+- **WHEN** una persona con clave temporal pendiente acepta la invitación de otra empresa y elige su contraseña
+- **THEN** inicia sesión con esa contraseña y la clave temporal ya no sirve
+
+### Requirement: Recuperación de la contraseña por correo
+Cualquier persona SHALL poder pedir un enlace para restablecer su contraseña con `POST /api/v1/auth/recuperacion` y su correo. Si hay una cuenta activa con ese correo, el sistema SHALL enviarle un enlace de un solo uso que vence en 1 hora por defecto (configurable). La respuesta MUST ser el mismo 202 exista o no la cuenta. Pedir el enlace MUST NOT cambiar la contraseña ni cerrar sesiones. Sin correo saliente configurado, MUST responder 422 `CORREO_NO_CONFIGURADO` para cualquier correo.
+
+#### Scenario: Contraseña olvidada
+- **WHEN** una usuaria pide el enlace, lo abre a los 20 minutos y envía una contraseña nueva
+- **THEN** inicia sesión con la contraseña nueva y la anterior ya no sirve
+
+#### Scenario: Correo sin cuenta
+- **WHEN** alguien pide el enlace con un correo que no tiene cuenta
+- **THEN** recibe la misma respuesta 202 que con un correo registrado y no se envía ningún correo
+
+#### Scenario: Enlace vencido
+- **WHEN** la usuaria abre el enlace 2 horas después de pedirlo, con el plazo por defecto
+- **THEN** el sistema responde 410 `ENLACE_NO_VIGENTE` y su contraseña anterior sigue sirviendo
+
+#### Scenario: Pedido hecho por otra persona
+- **WHEN** alguien pide el enlace con el correo de una usuaria que tiene una sesión abierta
+- **THEN** su sesión y su contraseña siguen iguales
+
+#### Scenario: Primer acceso vencido
+- **WHEN** una administradora cuya clave temporal venció pide el enlace, lo abre y crea su contraseña
+- **THEN** inicia sesión con esa contraseña y su acceso figura como `CREADO`
+
+### Requirement: Límite de enlaces de recuperación
+El sistema SHALL enviar como máximo 3 enlaces de recuperación por cuenta en una hora (configurable), sin importar quién los pida. En la ruta pública, un pedido que supera el máximo MUST responder el mismo 202 y no enviar nada. Un enlace que no se pudo enviar MUST NOT contar para el máximo ni anular los anteriores. Un enlace enviado MUST anular los de recuperación anteriores de la cuenta y MUST NOT anular su primer acceso pendiente. La ruta SHALL respetar el límite de solicitudes por IP.
+
+#### Scenario: Cuarto pedido en una hora
+- **WHEN** alguien pide 4 enlaces para la misma cuenta en una hora
+- **THEN** los 4 pedidos responden 202, se envían 3 correos y solo sirve el último enlace enviado
+
+#### Scenario: El correo falla
+- **WHEN** una usuaria tiene un enlace sin usar, pide otro y el envío falla
+- **THEN** su enlace anterior sigue sirviendo y el pedido fallido no cuenta para el máximo
+
+#### Scenario: Pedido con un primer acceso pendiente
+- **WHEN** alguien pide la recuperación con el correo de una administradora que tiene un enlace de primer acceso sin usar
+- **THEN** los dos enlaces sirven hasta que ella use uno, y entonces el otro deja de servir
+
+### Requirement: Efectos de restablecer la contraseña
+Al restablecer una contraseña con un enlace, el sistema SHALL cerrar todas las sesiones de la cuenta y, si es de un operador, sus accesos de soporte abiertos, quitar su bloqueo por intentos fallidos, dejar su correo verificado, anular sus demás enlaces y enviar a ese correo un aviso del cambio. Un fallo del aviso MUST NOT deshacer el cambio.
+
+#### Scenario: Sesiones abiertas en otros equipos
+- **WHEN** una usuaria con sesión abierta en dos equipos restablece su contraseña
+- **THEN** ninguna de esas sesiones puede renovarse y recibe un correo que avisa del cambio
+
+#### Scenario: Operador con un acceso de soporte abierto
+- **WHEN** un operador SOPORTE con un acceso abierto a una empresa restablece su contraseña
+- **THEN** ese acceso deja de servir y la empresa ve que se cerró
+
+#### Scenario: Cuenta bloqueada por intentos
+- **WHEN** una cuenta bloqueada por intentos fallidos restablece su contraseña
+- **THEN** puede iniciar sesión de inmediato con la contraseña nueva
+
+#### Scenario: Cuenta del registro público
+- **WHEN** una cuenta creada en el formulario público, sin verificar, restablece su contraseña
+- **THEN** su correo queda verificado y el equipo puede registrarle otra empresa
+
+### Requirement: Ver una invitación antes de aceptarla
+Con el enlace de una invitación vigente, el sistema SHALL decir sin iniciar sesión la empresa, el nombre que escribió quien invitó, el correo, los roles, hasta cuándo sirve y si hace falta crear una contraseña. Verla MUST NOT gastarla ni cambiar nada. Una invitación vencida, usada, reemplazada, cancelada o desconocida SHALL responder 410 `INVITACION_NO_VIGENTE`, igual que al aceptarla. La ruta SHALL compartir el límite de solicitudes por IP de las rutas de autenticación.
+
+#### Scenario: Persona sin cuenta
+- **WHEN** Brenda, que no tiene cuenta, consulta la invitación de Mercado Don Julio como Cajero
+- **THEN** recibe la empresa, su nombre, su correo, el rol Cajero, el vencimiento y que debe crear una contraseña
+
+#### Scenario: Persona con cuenta verificada
+- **WHEN** consulta la invitación alguien con una cuenta verificada, que se llama distinto de como escribió quien invitó
+- **THEN** recibe que no hace falta contraseña y el nombre que escribió quien invitó, no el de su cuenta
+
+#### Scenario: Consultar y después aceptar
+- **WHEN** consulta la invitación dos veces y luego la acepta
+- **THEN** las dos consultas responden lo mismo y la invitación queda aceptada
+
+#### Scenario: Invitación que no sirve
+- **WHEN** consulta una invitación vencida, otra cancelada y otra que no existe
+- **THEN** las tres responden 410 `INVITACION_NO_VIGENTE` sin ningún dato de la empresa
+
+### Requirement: Hora de vencimiento en los correos
+Los correos de invitación, primer acceso y recuperación SHALL decir hasta cuándo sirve el enlace en la hora de Lima, con el día de la semana, el día y el mes escritos.
+
+#### Scenario: Invitación que vence de noche
+- **WHEN** una invitación vence el 26 de diciembre a las 23:20 UTC
+- **THEN** el correo dice "sábado 26 de diciembre a las 6:20 p. m."

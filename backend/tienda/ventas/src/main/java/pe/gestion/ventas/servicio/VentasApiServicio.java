@@ -34,12 +34,14 @@ class VentasApiServicio implements VentasApi {
     private EntityManager em;
 
     private final VentasServicio ventas;
+    private final SaldosVisibles saldos;
     private final ClientesServicio clientes;
     private final pe.gestion.ventas.datos.RepositoriosVentas.ClienteRepositorio clientesRepo;
 
     VentasApiServicio(ModoVentas modo, ReportesDiariosServicio reportes, VentaSinRegistroRepositorio sinRegistro,
                       SedeConsulta sedes, ListasValores listas, VentasServicio ventas, ClientesServicio clientes,
-                      pe.gestion.ventas.datos.RepositoriosVentas.ClienteRepositorio clientesRepo) {
+                      pe.gestion.ventas.datos.RepositoriosVentas.ClienteRepositorio clientesRepo, SaldosVisibles saldos) {
+        this.saldos = saldos;
         this.ventas = ventas;
         this.clientes = clientes;
         this.clientesRepo = clientesRepo;
@@ -79,6 +81,11 @@ class VentasApiServicio implements VentasApi {
                                              Collection<UUID> productoIds, Collection<String> canales) {
         boolean todos = productoIds == null || productoIds.isEmpty();
         boolean todosCanales = canales == null || canales.isEmpty();
+        // Con sede, esa (403 sin acceso); sin ella, las del usuario. Un proceso sin usuario lee todas.
+        java.util.Set<UUID> propias = sedes.paraConsulta(sedeId).orElse(null);
+        if (propias != null && propias.isEmpty()) {
+            return List.of();
+        }
         // Se leen todas las líneas de las ventas que tienen algún producto pedido, porque el cupón se reparte entre
         // todas las líneas de la venta.
         String sql = """
@@ -88,14 +95,13 @@ class VentasApiServicio implements VentasApi {
                   FROM venta v JOIN venta_linea l ON l.venta_id = v.id
                  WHERE v.estado <> 'ANULADA'
                    AND (v.fecha_hora AT TIME ZONE 'America/Lima')::date BETWEEN :desde AND :hasta
-                   AND (CAST(:sede AS uuid) IS NULL OR v.sede_id = CAST(:sede AS uuid))
-                """ + (todos ? "" : """
+                """ + (propias == null ? "" : " AND v.sede_id IN (:sedes) ") + (todos ? "" : """
                    AND v.id IN (SELECT x.venta_id FROM venta_linea x WHERE x.producto_id IN (:productos))
                 """) + (todosCanales ? "" : " AND v.canal IN (:canales)") + " ORDER BY v.fecha_hora, v.id, l.id";
         var q = em.createNativeQuery(sql)
                 .setParameter("desde", desde)
-                .setParameter("hasta", hasta)
-                .setParameter("sede", sedeId == null ? null : sedeId.toString());
+                .setParameter("hasta", hasta);
+        if (propias != null) q.setParameter("sedes", propias);
         if (!todos) q.setParameter("productos", productoIds);
         if (!todosCanales) q.setParameter("canales", canales);
         List<Object[]> filas = q.getResultList();
@@ -159,12 +165,15 @@ class VentasApiServicio implements VentasApi {
     @Transactional(readOnly = true)
     public java.util.Optional<ResumenCliente> resumenCliente(UUID clienteId) {
         return clientesRepo.findById(clienteId).map(c -> {
-            List<VentaResumen> ultimas = em.createQuery("select v from Venta v where v.clienteId = ?1 "
-                            + "order by v.fechaHora desc", pe.gestion.ventas.datos.Venta.class)
-                    .setParameter(1, clienteId).setMaxResults(5).getResultList().stream()
+            java.util.Set<UUID> propias = sedes.accesibles().orElse(null);
+            var consulta = em.createQuery("select v from Venta v where v.clienteId = ?1 "
+                    + (propias == null ? "" : "and v.sedeId in ?2 ") + "order by v.fechaHora desc",
+                    pe.gestion.ventas.datos.Venta.class).setParameter(1, clienteId);
+            if (propias != null) consulta.setParameter(2, propias);
+            List<VentaResumen> ultimas = consulta.setMaxResults(5).getResultList().stream()
                     .map(v -> new VentaResumen(v.getId(), v.getNumero(), v.getFechaHora(), v.getTotal(), v.getEstado(),
                             v.getCanal())).toList();
-            return new ResumenCliente(contacto(c), c.getSaldo(), ultimas);
+            return new ResumenCliente(contacto(c), saldos.de(c), ultimas);
         });
     }
 

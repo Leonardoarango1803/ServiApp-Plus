@@ -11,7 +11,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
@@ -53,6 +55,8 @@ public class PasarelaSimulada implements PasarelaPago {
         volatile String estado = "CREADO";
         volatile BigDecimal montoInformado;
         volatile BigDecimal reembolsado = BigDecimal.ZERO;
+        /** Resultado de cada reembolso por su clave: repetir la clave no lo repite. */
+        final Map<String, ResultadoReembolso> reembolsos = new ConcurrentHashMap<>();
 
         CobroSimulado(String idExterno, PasarelaPago.SolicitudCobro s, String claveSecreta) {
             this.idExterno = idExterno;
@@ -88,6 +92,10 @@ public class PasarelaSimulada implements PasarelaPago {
     private final String urlPublica;
     private final AtomicBoolean caida = new AtomicBoolean();
     private final AtomicBoolean rechazaReembolsos = new AtomicBoolean();
+    private final AtomicBoolean reembolsaSinResponder = new AtomicBoolean();
+    private final AtomicBoolean consultaReembolsos = new AtomicBoolean(true);
+    private final AtomicInteger reembolsosPedidos = new AtomicInteger();
+    private volatile Runnable alReembolsar = () -> { };
 
     PasarelaSimulada(ObjectMapper mapper, Notificador notificador,
                      @Value("${app.pagos.url-publica:http://localhost:8080}") String urlPublica) {
@@ -161,19 +169,45 @@ public class PasarelaSimulada implements PasarelaPago {
     }
 
     @Override
-    public ResultadoReembolso reembolsar(Map<String, String> credenciales, String idExterno, BigDecimal monto) {
+    public ResultadoReembolso reembolsar(Map<String, String> credenciales, String idExterno, BigDecimal monto,
+                                         String clave) {
+        reembolsosPedidos.incrementAndGet();
+        alReembolsar.run();
         caer();
         CobroSimulado c = requerido(idExterno);
+        ResultadoReembolso r;
+        synchronized (c) {
+            r = c.reembolsos.computeIfAbsent(clave, k -> devolver(c, monto));
+        }
+        if (reembolsaSinResponder.get()) {
+            throw new PasarelaNoDisponible("La pasarela simulada no respondió el reembolso");
+        }
+        return r;
+    }
+
+    private ResultadoReembolso devolver(CobroSimulado c, BigDecimal monto) {
         if (rechazaReembolsos.get()) {
             return new ResultadoReembolso(false, null, "La pasarela simulada rechazó el reembolso");
         }
-        synchronized (c) {
-            if (!"APROBADO".equals(c.estado) || c.reembolsado.add(monto).compareTo(c.monto) > 0) {
-                return new ResultadoReembolso(false, null, "El monto supera lo cobrado o el cobro no está aprobado");
-            }
-            c.reembolsado = c.reembolsado.add(monto);
+        if (!"APROBADO".equals(c.estado) || c.reembolsado.add(monto).compareTo(c.monto) > 0) {
+            return new ResultadoReembolso(false, null, "El monto supera lo cobrado o el cobro no está aprobado");
         }
+        c.reembolsado = c.reembolsado.add(monto);
         return new ResultadoReembolso(true, "sim_ref_" + UUID.randomUUID().toString().substring(0, 8), null);
+    }
+
+    @Override
+    public ReembolsoExterno consultarReembolso(Map<String, String> credenciales, String idExterno, String clave) {
+        caer();
+        if (!consultaReembolsos.get()) {
+            return ReembolsoExterno.sinDefinir();
+        }
+        ResultadoReembolso r = requerido(idExterno).reembolsos.get(clave);
+        if (r == null) {
+            return new ReembolsoExterno(EstadoReembolso.NO_EXISTE, null, null);
+        }
+        return new ReembolsoExterno(r.exitoso() ? EstadoReembolso.DEVUELTO : EstadoReembolso.RECHAZADO,
+                r.referencia(), r.error());
     }
 
     // ---------- Página de pago ----------
@@ -243,6 +277,26 @@ public class PasarelaSimulada implements PasarelaPago {
     /** Con {@code true}, la pasarela rechaza los reembolsos. */
     public void rechazarReembolsos(boolean valor) {
         rechazaReembolsos.set(valor);
+    }
+
+    /** Con {@code true}, la pasarela atiende el reembolso pero su respuesta no llega. */
+    public void reembolsarSinResponder(boolean valor) {
+        reembolsaSinResponder.set(valor);
+    }
+
+    /** Con {@code false}, la pasarela no permite preguntar por un reembolso. */
+    public void consultarReembolsos(boolean valor) {
+        consultaReembolsos.set(valor);
+    }
+
+    /** Se ejecuta al recibir cada reembolso, antes de atenderlo. */
+    public void alReembolsar(Runnable accion) {
+        alReembolsar = accion;
+    }
+
+    /** Cuántos reembolsos recibió la pasarela desde que arrancó. */
+    public int reembolsosPedidos() {
+        return reembolsosPedidos.get();
     }
 
     // ---------- Internos ----------

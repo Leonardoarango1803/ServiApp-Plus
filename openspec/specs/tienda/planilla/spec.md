@@ -338,6 +338,21 @@ El historial de pagos de un empleado SHALL incluir solo los pagos de periodos de
 - **WHEN** un empleado cobró dos periodos en "CENTRO", pasó a "NORTE" y cobró uno allí, y lo consulta un usuario con acceso solo a "NORTE"
 - **THEN** el historial muestra solo el pago de "NORTE"
 
+### Requirement: Cargos usados a la vez
+Un cargo del personal SHALL quedar anulado o descontado, nunca las dos cosas, aunque se anule mientras se confirma el periodo que lo descuenta. El saldo de un cargo no anulado MUST ser siempre su monto menos los descuentos vigentes.
+
+#### Scenario: La planilla se confirma primero
+- **WHEN** se anula un consumo de 40.00 mientras termina de confirmarse el periodo que lo descuenta
+- **THEN** la anulación se rechaza con la regla CONSUMO_DESCONTADO y el descuento sigue vigente
+
+#### Scenario: El consumo se anula primero
+- **WHEN** se confirma un periodo que descuenta un consumo de 40.00, el único cargo pendiente del empleado, mientras termina de anularse ese consumo
+- **THEN** la confirmación se rechaza con la regla PERIODO_DESACTUALIZADO y el consumo queda anulado sin descuentos
+
+#### Scenario: Un cargo repartido en dos periodos
+- **WHEN** un adelanto de 100.00 tiene 60.00 descontados en un periodo, y ese periodo se anula mientras se confirma otro que descuenta los 40.00 restantes
+- **THEN** quedan 60.00 por descontar del adelanto
+
 ### Requirement: Un pago se anula una sola vez
 Un pago de planilla SHALL anularse una sola vez, aunque se pida a la vez desde dos lugares. La segunda anulación MUST responder 409 sin registrar otra reversión en la caja ni en el fondo y sin cambiar el periodo.
 
@@ -350,7 +365,7 @@ Un pago de planilla SHALL anularse una sola vez, aunque se pida a la vez desde d
 - **THEN** una recibe 200 y la otra 409, y el saldo del fondo sube 500.00 una sola vez
 
 ### Requirement: Clave de idempotencia exacta en los pagos
-Un pago de planilla SHALL tomarse por repetido solo si su clave de idempotencia es idéntica a la usada y pide lo mismo: el mismo origen y los periodos que se pagaron con ella. La misma clave con otros periodos u otro origen MUST responder 409 sin pagar nada. Una clave de más de 100 caracteres MUST responder 400.
+Un pago de planilla SHALL tomarse por repetido solo si su clave de idempotencia es idéntica a la usada y pide lo mismo: el mismo origen y los periodos que se pagaron con ella. La misma clave con otros periodos u otro origen MUST responder 409 sin pagar nada. Una clave de más de 100 caracteres MUST responder 400. Un pago en el que todos los netos son 0.00 no mueve dinero y no guarda su clave.
 
 #### Scenario: Claves parecidas
 - **WHEN** se pagó un periodo con la clave "abc:def" y luego se paga otro con la clave "abc"
@@ -378,3 +393,7 @@ Generar la planilla de una sede, proponer su asistencia y pagar varios periodos 
 #### Scenario: Dos pagos con los mismos empleados
 - **WHEN** se pagan a la vez dos grupos de periodos distintos de los mismos dos empleados, pedidos en orden contrario
 - **THEN** los dos pagos se registran completos
+
+#### Scenario: Dos pagos de varias sedes desde el fondo
+- **WHEN** se pagan a la vez desde el fondo dos grupos de periodos de las mismas sedes, pedidos en orden contrario
+- **THEN** los dos pagos se registran completos y cada fondo baja lo que le toca

@@ -41,6 +41,7 @@ class LimitadorRutasTest {
         assertThat(estado("POST", "/api/v1/auth/%73esiones", "10.0.0.2")).isEqualTo(429);
         assertThat(estado("POST", "/api/v1/registr%6F", "10.0.0.2")).isEqualTo(429);
         assertThat(estado("POST", "/api/v1/auth/invitaciones/aceptacion", "10.0.0.2")).isEqualTo(429);
+        assertThat(estado("POST", "/api/v1/auth/invitaciones/consulta", "10.0.0.2")).isEqualTo(429);
     }
 
     @Test

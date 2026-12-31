@@ -20,12 +20,16 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.PersistenceContext;
+
 import pe.gestion.compartido.api.AccesoModulo;
 import pe.gestion.compartido.api.EmpresaActual;
 import pe.gestion.compartido.api.EmpresasActivas;
 import pe.gestion.compartido.api.UsuariosEmpresa;
 import pe.gestion.compartido.api.UsuariosEmpresa.Destinatario;
 import pe.gestion.compartido.contexto.ContextoEmpresa;
+import pe.gestion.compartido.persistencia.EsperaBloqueos;
 import pe.gestion.compartido.seguridad.Modulos;
 import pe.gestion.notificaciones.avisos.AvisosServicio;
 import pe.gestion.notificaciones.avisos.AvisosServicio.AvisoVista;
@@ -64,6 +68,9 @@ public class ResumenesServicio {
     private final ConfiguracionAvisos configuracion;
     private final ObjectProvider<CanalEnvio> canales;
     private final TransactionTemplate tx;
+
+    @PersistenceContext
+    private EntityManager em;
 
     ResumenesServicio(EmpresasActivas empresas, AccesoModulo modulos, EmpresaActual empresa, UsuariosEmpresa usuarios,
                       PreferenciaRepositorio preferencias, EnvioRepositorio envios, AvisosServicio avisos,
@@ -117,7 +124,8 @@ public class ResumenesServicio {
         Map<String, CanalEnvio> porCanal = new LinkedHashMap<>();
         canales.orderedStream().forEach(c -> porCanal.putIfAbsent(c.canal(), c));
         String nombreEmpresa = Optional.ofNullable(empresa.datos().razonSocial()).orElse("tu empresa");
-        avisos.sincronizar();
+        // El envío del día es uno solo: con una fuente ocupada saldría incompleto. Se intenta en la próxima vuelta.
+        if (!avisos.sincronizar()) return 0;
 
         int n = 0;
         List<EnvioNotificacion> pendientes = new ArrayList<>();
@@ -177,6 +185,8 @@ public class ResumenesServicio {
     private void cerrar(EnvioNotificacion e, String estado, String motivo, String destino, int vencidos,
                         int porVencer, boolean intento) {
         tx.executeWithoutResult(s -> {
+            // El resumen ya salió: su resultado se guarda aunque haya que esperar, para no enviarlo dos veces.
+            EsperaBloqueos.sinLimite(em);
             EnvioNotificacion x = envios.findById(e.getId()).orElseThrow();
             x.setEstado(estado);
             x.setMotivo(motivo);

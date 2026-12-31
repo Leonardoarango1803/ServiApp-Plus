@@ -1,5 +1,6 @@
 package pe.gestion.auth;
 
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.OffsetDateTime;
@@ -26,6 +27,7 @@ import pe.gestion.auth.seguridad.EstadoMembresias;
 import pe.gestion.auth.seguridad.EstadoOperadores;
 import pe.gestion.auth.servicio.EmisorTokens;
 import pe.gestion.auth.servicio.RegistroIntentos;
+import pe.gestion.auth.servicio.SesionesPersona;
 import pe.gestion.compartido.error.ErrorNegocio;
 import pe.gestion.compartido.seguridad.UsuarioActual;
 import pe.gestion.compartido.persistencia.TransaccionControl;
@@ -37,11 +39,11 @@ public class CuentasApi {
     public record Cuenta(UUID id, String correo, String nombre, boolean activo) {}
 
     /** Una cuenta de operador de la plataforma. */
-    public record Operador(UUID id, String correo, String nombre, String rol, boolean activo) {
-        static Operador de(Usuario u) {
-            return new Operador(u.getId(), u.getCorreo(), u.getNombre(), u.getRolOperador(), u.isOperador());
-        }
-    }
+    public record Operador(UUID id, String correo, String nombre, String rol, boolean activo,
+                           AccesosApi.Estado acceso) {}
+
+    /** Un operador recién creado; {@code acceso} es nulo si la cuenta ya existía. */
+    public record OperadorCreado(Operador operador, AccesosApi.Emitido acceso) {}
 
     public static final Set<String> ROLES_OPERADOR =
             Set.of(UsuarioActual.ROL_ADMIN, UsuarioActual.ROL_SOPORTE, UsuarioActual.ROL_VENTAS);
@@ -56,11 +58,16 @@ public class CuentasApi {
     private final ApplicationEventPublisher eventos;
     private final EstadoOperadores estadoOperadores;
     private final EstadoMembresias estadoMembresias;
+    private final SesionesPersona sesiones;
+    private final AccesosApi accesos;
 
     public CuentasApi(UsuarioRepositorio usuarios, MembresiaRepositorio membresias, PasswordEncoder encoder,
                       TokenRenovacionRepositorio tokens, EmisorTokens emisor, RegistroIntentos intentos,
                       InvitacionRepositorio invitaciones, ApplicationEventPublisher eventos,
-                      EstadoOperadores estadoOperadores, EstadoMembresias estadoMembresias) {
+                      EstadoOperadores estadoOperadores, EstadoMembresias estadoMembresias,
+                      SesionesPersona sesiones, AccesosApi accesos) {
+        this.accesos = accesos;
+        this.sesiones = sesiones;
         this.usuarios = usuarios;
         this.membresias = membresias;
         this.encoder = encoder;
@@ -77,6 +84,11 @@ public class CuentasApi {
         if (clave == null || clave.length() < 8) {
             throw ErrorNegocio.validacion("clave", "La clave debe tener al menos 8 caracteres");
         }
+        // Lo que admite BCrypt; más allá falla en vez de guardarla.
+        if (clave.getBytes(StandardCharsets.UTF_8).length > 72) {
+            throw ErrorNegocio.validacion("clave", "La clave es demasiado larga; use hasta 72 caracteres, menos si lleva "
+                    + "tildes o símbolos");
+        }
     }
 
     /**
@@ -90,6 +102,9 @@ public class CuentasApi {
         if (existente.isPresent()) {
             if (exigirClave && (clave == null || !encoder.matches(clave, existente.get().getHashClave()))) {
                 throw ErrorNegocio.conflicto("El correo ya tiene una cuenta; use la clave de esa cuenta");
+            }
+            if (exigirClave) {
+                exigirContrasenaPropia(existente.get());
             }
             return existente.get().getId();
         }
@@ -114,10 +129,22 @@ public class CuentasApi {
             intentos.registrarFallo(u.getId());
             throw ErrorNegocio.conflicto("El correo ya tiene una cuenta; use la clave de esa cuenta");
         }
-        if (!u.isActivo()) {
-            throw ErrorNegocio.conflicto("El correo ya tiene una cuenta; use la clave de esa cuenta");
+        // Como al entrar: se compara sin el turno y ya con él se mira si algo cambió mientras tanto.
+        String comprobado = u.getHashClave();
+        Usuario vigente = sesiones.tomarTurno(u.getId())
+                .filter(x -> comprobado.equals(x.getHashClave()) && x.isActivo())
+                .orElseThrow(() -> ErrorNegocio.conflicto("El correo ya tiene una cuenta; use la clave de esa cuenta"));
+        intentos.exigirNoBloqueada(vigente);
+        intentos.registrarExito(vigente.getId());
+        exigirContrasenaPropia(vigente);
+    }
+
+    /** Una clave temporal no sirve para registrar una empresa: primero la persona crea su contraseña. */
+    private static void exigirContrasenaPropia(Usuario u) {
+        if (u.accesoPendiente()) {
+            throw new ErrorNegocio(HttpStatus.CONFLICT, "CLAVE_POR_CAMBIAR",
+                    "Primero cree su contraseña con la clave temporal que recibió");
         }
-        intentos.registrarExito(u);
     }
 
     /**
@@ -180,7 +207,8 @@ public class CuentasApi {
                                     OffsetDateTime expira) {}
 
     /** Resultado de aceptar una invitación. */
-    public record InvitacionAceptada(UUID usuarioId, UUID empresaId) {}
+    /** {@code claveCreada}: la clave enviada quedó guardada. Si el correo ya estaba verificado, se ignora. */
+    public record InvitacionAceptada(UUID usuarioId, UUID empresaId, boolean claveCreada) {}
 
     private static ErrorNegocio invitacionNoVigente() {
         return new ErrorNegocio(HttpStatus.GONE, "INVITACION_NO_VIGENTE",
@@ -243,6 +271,29 @@ public class CuentasApi {
         return membresias.countByEmpresaIdAndPendienteTrue(empresaId);
     }
 
+    /** Invitación vigente, para mostrarla a quien tiene su enlace. */
+    public record InvitacionVigente(UUID usuarioId, UUID empresaId, String correo, String nombre,
+                                    OffsetDateTime expira, boolean requiereClave) {}
+
+    /**
+     * Lo que se puede ver de una invitación antes de aceptarla, con las mismas condiciones que
+     * {@link #aceptarInvitacion}. No la gasta. El nombre es el que escribió quien invitó, nunca el de la cuenta.
+     */
+    @TransaccionControl(readOnly = true)
+    public InvitacionVigente verInvitacion(String token) {
+        if (token == null || token.isBlank()) {
+            throw invitacionNoVigente();
+        }
+        Invitacion inv = invitaciones.findByHashToken(EmisorTokens.hash(token.trim()))
+                .filter(i -> i.vigente(OffsetDateTime.now(ZoneOffset.UTC)))
+                .filter(i -> pendiente(i.getUsuarioId(), i.getEmpresaId()))
+                .orElseThrow(CuentasApi::invitacionNoVigente);
+        Usuario u = usuarios.findById(inv.getUsuarioId()).orElseThrow(CuentasApi::invitacionNoVigente);
+        String nombre = inv.getNombre() == null || inv.getNombre().isBlank() ? null : inv.getNombre();
+        return new InvitacionVigente(u.getId(), inv.getEmpresaId(), u.getCorreo(), nombre, inv.getExpiraEn(),
+                !u.isCorreoVerificado());
+    }
+
     /**
      * Acepta una invitación vigente. Si el correo de la cuenta nunca se verificó, exige una clave nueva: la anterior pudo
      * fijarla otra persona, así que se reemplaza, se cierran todas las sesiones y el correo queda verificado.
@@ -257,18 +308,20 @@ public class CuentasApi {
                 .filter(i -> i.vigente(ahora)).orElseThrow(CuentasApi::invitacionNoVigente);
         Membresia m = membresias.findById(new Membresia.Clave(inv.getUsuarioId(), inv.getEmpresaId()))
                 .filter(Membresia::isPendiente).orElseThrow(CuentasApi::invitacionNoVigente);
-        Usuario u = usuarios.findById(inv.getUsuarioId()).orElseThrow(CuentasApi::invitacionNoVigente);
-        if (!u.isCorreoVerificado()) {
+        Usuario u = sesiones.tomarTurno(inv.getUsuarioId()).orElseThrow(CuentasApi::invitacionNoVigente);
+        boolean creaClave = !u.isCorreoVerificado();
+        if (creaClave) {
             if (claveNueva == null || claveNueva.isBlank()) {
                 throw ErrorNegocio.validacion("clave", "Elija una clave nueva para su cuenta");
             }
             validarClave(claveNueva);
             u.establecerClaveVerificada(encoder.encode(claveNueva));
-            tokens.revocarDeUsuario(u.getId());
+            accesos.anularEnlaces(u.getId());
+            sesiones.cerrarTodas(u.getId());
         }
         m.aceptar();
         inv.usar(ahora);
-        return new InvitacionAceptada(u.getId(), inv.getEmpresaId());
+        return new InvitacionAceptada(u.getId(), inv.getEmpresaId(), creaClave);
     }
 
     private Membresia exigirPendiente(UUID usuarioId, UUID empresaId) {
@@ -309,9 +362,11 @@ public class CuentasApi {
      */
     @TransaccionControl
     public void desactivarMembresia(UUID usuarioId, UUID empresaId) {
+        // El turno va primero: una renovación en curso termina antes, y su token también se revoca.
+        sesiones.tomarTurno(usuarioId);
         membresias.findById(new Membresia.Clave(usuarioId, empresaId)).ifPresent(m -> m.setActivo(false));
         membresias.subirVersion(List.of(usuarioId), empresaId);
-        tokens.revocarDeUsuarioEnEmpresa(usuarioId, empresaId);
+        sesiones.cerrarEnEmpresa(usuarioId, empresaId);
         estadoMembresias.invalidarTrasCommit(usuarioId, empresaId);
     }
 
@@ -405,12 +460,13 @@ public class CuentasApi {
     /** Crea (o promueve) la cuenta de operador de la plataforma. */
     @TransaccionControl
     public void asegurarOperador(String correo, String clave) {
-        Usuario u = usuarios.buscarPorCorreo(correo)
+        Usuario u = usuarios.buscarPorCorreo(correo).flatMap(x -> sesiones.tomarTurno(x.getId()))
                 .orElseGet(() -> usuarios.save(new Usuario(correo, "Operador de plataforma", encoder.encode(clave))));
-        if (!u.isOperador() && !u.isCorreoVerificado()) {
+        if (u.accesoPendiente() || (!u.isOperador() && !u.isCorreoVerificado())) {
             // Quien creó la cuenta pudo elegir su clave: el operador inicial entra solo con la clave configurada.
             u.establecerClaveVerificada(encoder.encode(clave));
-            tokens.revocarDeUsuario(u.getId());
+            accesos.anularEnlaces(u.getId());
+            sesiones.cerrarTodas(u.getId());
         }
         u.setOperador(true);
         u.setRolOperador(UsuarioActual.ROL_ADMIN);
@@ -426,17 +482,30 @@ public class CuentasApi {
         return rol;
     }
 
+    /** La cuenta del operador, con su turno tomado para cambiarla. */
     private Usuario operador(UUID id) {
-        return usuarios.findById(id).filter(u -> u.getRolOperador() != null)
+        return sesiones.tomarTurno(id).filter(u -> u.getRolOperador() != null)
                 .orElseThrow(() -> ErrorNegocio.noEncontrado("Operador no encontrado"));
     }
 
-    /** Falla si el usuario es el único administrador activo y deja de serlo. */
-    private void exigirOtroAdministrador(Usuario u) {
+    private static Operador vista(Usuario u, Set<UUID> conEnlace) {
+        return new Operador(u.getId(), u.getCorreo(), u.getNombre(), u.getRolOperador(), u.isOperador(),
+                AccesosApi.estado(u, conEnlace));
+    }
+
+    private Operador vista(Usuario u) {
+        return vista(u, accesos.conEnlace(List.of(u)));
+    }
+
+    /**
+     * Falla si el usuario es el único administrador activo y deja de serlo. Los administradores se bloquean antes que el
+     * turno del usuario (ver administradoresActivos).
+     */
+    private void exigirOtroAdministrador(Usuario u, List<Usuario> administradores) {
         if (!u.isOperador() || !UsuarioActual.ROL_ADMIN.equals(u.getRolOperador())) {
             return;
         }
-        boolean hayOtro = usuarios.administradoresActivos().stream().anyMatch(a -> !a.getId().equals(u.getId()));
+        boolean hayOtro = administradores.stream().anyMatch(a -> !a.getId().equals(u.getId()));
         if (!hayOtro) {
             throw new ErrorNegocio(HttpStatus.CONFLICT, "ULTIMO_ADMINISTRADOR",
                     "Debe quedar al menos un operador administrador activo");
@@ -445,20 +514,26 @@ public class CuentasApi {
 
     @TransaccionControl(readOnly = true)
     public List<Operador> operadores() {
-        return usuarios.operadores().stream().map(Operador::de).toList();
+        List<Usuario> lista = usuarios.operadores();
+        Set<UUID> conEnlace = accesos.conEnlace(lista);
+        return lista.stream().map(u -> vista(u, conEnlace)).toList();
     }
 
     @TransaccionControl(readOnly = true)
     public Optional<Operador> buscarOperador(UUID id) {
-        return usuarios.findById(id).filter(u -> u.getRolOperador() != null).map(Operador::de);
+        return usuarios.findById(id).filter(u -> u.getRolOperador() != null).map(this::vista);
     }
 
-    /** Crea un operador o da el rol a una cuenta que ya existe (por ejemplo, usuaria de una empresa). */
+    /**
+     * Crea un operador o da el rol a una cuenta que ya existe (por ejemplo, usuaria de una empresa). Solo la cuenta
+     * nueva recibe un acceso, que se entrega después de confirmar.
+     */
     @TransaccionControl
-    public Operador crearOperador(String correo, String nombre, String rol, String clave) {
+    public OperadorCreado crearOperador(String correo, String nombre, String rol, AccesosApi.Entrega entrega) {
         rolValido(rol);
-        Optional<Usuario> existente = usuarios.buscarPorCorreo(correo);
+        Optional<Usuario> existente = usuarios.buscarPorCorreo(correo).flatMap(x -> sesiones.tomarTurno(x.getId()));
         Usuario u;
+        AccesosApi.Emitido acceso = null;
         if (existente.isPresent()) {
             u = existente.get();
             if (u.getRolOperador() != null) {
@@ -470,40 +545,57 @@ public class CuentasApi {
                         "La cuenta de ese correo no tiene el correo verificado: no puede promoverse a operador");
             }
             // Conserva su clave; sus sesiones anteriores no llevan el rol de operador y se cierran.
-            tokens.revocarDeUsuario(u.getId());
+            sesiones.cerrarTodas(u.getId());
         } else {
-            validarClave(clave);
-            u = usuarios.save(new Usuario(correo, nombre, encoder.encode(clave)));
+            acceso = accesos.crearCuenta(correo, nombre, entrega);
+            u = usuarios.findById(acceso.usuarioId()).orElseThrow();
         }
         u.setOperador(true);
         u.setRolOperador(rol);
         estadoOperadores.invalidarTrasCommit(u.getId());
-        return Operador.de(u);
+        return new OperadorCreado(vista(u), acceso);
+    }
+
+    /** Emite otro acceso para un operador activo que no haya creado su contraseña. */
+    @TransaccionControl
+    public AccesosApi.Emitido renovarAccesoOperador(UUID id, AccesosApi.Entrega entrega) {
+        exigirOperadorActivo(id);
+        return accesos.renovar(id, entrega);
+    }
+
+    /** Falla si no es un operador activo; toma su turno. */
+    @TransaccionControl
+    public void exigirOperadorActivo(UUID id) {
+        if (!operador(id).isOperador()) {
+            throw new ErrorNegocio(HttpStatus.CONFLICT, "OPERADOR_INACTIVO", "El operador no está activo");
+        }
     }
 
     @TransaccionControl
     public Operador cambiarRol(UUID id, String rol) {
         rolValido(rol);
+        List<Usuario> administradores = usuarios.administradoresActivos();
         Usuario u = operador(id);
         if (!rol.equals(u.getRolOperador())) {
-            exigirOtroAdministrador(u);
+            exigirOtroAdministrador(u, administradores);
             u.setRolOperador(rol);
-            tokens.revocarDeUsuario(id);
+            sesiones.cerrarTodas(id);
             estadoOperadores.invalidarTrasCommit(id);
             eventos.publishEvent(new OperadorRevocado(id, OperadorRevocado.CAMBIO_DE_ROL));
         }
-        return Operador.de(u);
+        return vista(u);
     }
 
     @TransaccionControl
     public Operador desactivarOperador(UUID id) {
+        List<Usuario> administradores = usuarios.administradoresActivos();
         Usuario u = operador(id);
-        exigirOtroAdministrador(u);
+        exigirOtroAdministrador(u, administradores);
         u.setOperador(false);
-        tokens.revocarDeUsuario(id);
+        sesiones.cerrarTodas(id);
         estadoOperadores.invalidarTrasCommit(id);
         eventos.publishEvent(new OperadorRevocado(id, OperadorRevocado.DESACTIVADO));
-        return Operador.de(u);
+        return vista(u);
     }
 
     @TransaccionControl
@@ -511,7 +603,7 @@ public class CuentasApi {
         Usuario u = operador(id);
         u.setOperador(true);
         estadoOperadores.invalidarTrasCommit(id);
-        return Operador.de(u);
+        return vista(u);
     }
 
     /** Emite el token de un acceso de soporte para un operador activo. */

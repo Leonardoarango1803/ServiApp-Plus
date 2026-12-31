@@ -10,6 +10,7 @@ import java.util.Base64;
 import java.util.HexFormat;
 import java.util.Locale;
 import java.util.UUID;
+import java.util.function.Supplier;
 
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.http.HttpStatus;
@@ -17,11 +18,14 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import pe.gestion.auth.AccesosApi;
 import pe.gestion.auth.CuentasApi;
+import pe.gestion.auth.RecuperacionApi;
 import pe.gestion.compartido.api.Parametros;
 import pe.gestion.compartido.error.ErrorNegocio;
 import pe.gestion.compartido.persistencia.ConfiguracionPersistencia;
 import pe.gestion.compartido.persistencia.TransaccionControl;
+import pe.gestion.compartido.seguridad.UsuarioActual;
 import pe.gestion.compartido.red.DireccionIp;
 import pe.gestion.compartido.tiempo.Fechas;
 import pe.gestion.plataforma.control.Empresa;
@@ -72,14 +76,18 @@ public class RegistroEmpresas {
     private final EmpresaModuloRepositorio contrataciones;
     private final TrabajoRepositorio trabajos;
     private final CuentasApi cuentas;
+    private final AccesosApi accesos;
+    private final RecuperacionApi recuperacion;
     private final HistorialEmpresas historial;
     private final TransactionTemplate tx;
     private final Parametros parametros;
 
     RegistroEmpresas(EmpresaRepositorio empresas, PlanRepositorio planes, RubroRepositorio rubros,
                      EmpresaModuloRepositorio contrataciones, TrabajoRepositorio trabajos, CuentasApi cuentas,
-                     HistorialEmpresas historial, Parametros parametros,
+                     AccesosApi accesos, RecuperacionApi recuperacion, HistorialEmpresas historial,
+                     Parametros parametros,
                      @Qualifier(ConfiguracionPersistencia.TX_CONTROL) PlatformTransactionManager txControl) {
+        this.recuperacion = recuperacion;
         this.historial = historial;
         this.parametros = parametros;
         this.tx = new TransactionTemplate(txControl);
@@ -89,6 +97,7 @@ public class RegistroEmpresas {
         this.contrataciones = contrataciones;
         this.trabajos = trabajos;
         this.cuentas = cuentas;
+        this.accesos = accesos;
     }
 
     static String tipoContribuyente(String ruc) {
@@ -100,16 +109,96 @@ public class RegistroEmpresas {
         throw ErrorNegocio.validacion("ruc", "El RUC debe empezar en 10 (persona natural) o 20 (persona jurídica)");
     }
 
+    /** Empresa registrada por el equipo; {@code acceso} es nulo si su administrador ya tenía cuenta. */
+    public record Registrada(UUID empresaId, AccesosApi.Entregado acceso) {}
+
     /**
-     * Registra la empresa desde la plataforma, con el RUC verificado. Si el correo del administrador ya tiene cuenta,
-     * primero comprueba su clave con el bloqueo por intentos del inicio de sesión, en una transacción propia, para que
-     * el fallo quede contado aunque el registro se revierta; recién entonces registra en otra transacción.
+     * Registra la empresa desde la plataforma, con el RUC verificado. El equipo no fija la clave del administrador: si
+     * su correo no tiene cuenta, recibe un primer acceso, que se entrega cuando el registro ya está confirmado.
      */
-    public Empresa registrar(Solicitud s, String planCodigo, boolean prioritaria) {
+    public Registrada registrar(Solicitud s, String planCodigo, boolean prioritaria, AccesosApi.Entrega entrega) {
         String tipo = tipoContribuyente(s.ruc());
-        cuentas.comprobarClaveDeRegistro(s.adminCorreo(), s.adminClave());
-        return tx.execute(estado -> registrarEnTransaccion(s, tipo, planCodigo, prioritaria, Empresa.ORIGEN_PLATAFORMA,
-                true, null));
+        AccesosApi.Emitido[] acceso = new AccesosApi.Emitido[1];
+        Empresa empresa = tx.execute(estado -> {
+            Empresa nueva = registrarEnTransaccion(s, tipo, planCodigo, prioritaria, Empresa.ORIGEN_PLATAFORMA, true,
+                    null, () -> {
+                        AccesosApi.Administrador a = accesos.administrador(s.adminCorreo(), s.adminNombre(), entrega);
+                        acceso[0] = a.acceso();
+                        return a.usuarioId();
+                    });
+            if (acceso[0] != null) {
+                historial.registrar(nueva.getId(), HistorialEmpresas.ACCESO,
+                        HistorialEmpresas.detalle("entrega", entrega));
+            }
+            return nueva;
+        });
+        return new Registrada(empresa.getId(), accesos.entregar(acceso[0]));
+    }
+
+    /** Emite otro acceso para el administrador inicial y lo entrega; el anterior deja de servir. */
+    public AccesosApi.Entregado renovarAcceso(UUID empresaId, AccesosApi.Entrega entrega) {
+        AccesosApi.Emitido acceso = tx.execute(estado -> {
+            AccesosApi.Emitido nuevo = accesos.renovar(administradorInicial(empresaId), entrega);
+            anotarAcceso(nuevo);
+            return nuevo;
+        });
+        return accesos.entregar(acceso);
+    }
+
+    private UUID administradorInicial(UUID empresaId) {
+        Empresa e = empresas.findById(empresaId)
+                .orElseThrow(() -> ErrorNegocio.noEncontrado("Empresa no encontrada"));
+        if (e.getEstado() == Empresa.Estado.DADA_DE_BAJA || e.getEstado() == Empresa.Estado.ELIMINADA) {
+            throw ErrorNegocio.conflicto("La empresa está dada de baja o eliminada");
+        }
+        return trabajos.findFirstByEmpresaIdOrderByCreadoEnDesc(empresaId)
+                .map(TrabajoAprovisionamiento::getAdministrador)
+                .orElseThrow(() -> ErrorNegocio.noEncontrado("La empresa no tiene un administrador inicial"));
+    }
+
+    /** Envía al administrador inicial un enlace para crear otra contraseña, con el motivo de quien lo pide. */
+    public RecuperacionApi.Enviado recuperarAdministrador(UUID empresaId, String motivo) {
+        return recuperar(() -> administradorInicial(empresaId), motivo);
+    }
+
+    /** Envía a un operador activo un enlace para crear otra contraseña, con el motivo de quien lo pide. */
+    public RecuperacionApi.Enviado recuperarOperador(UUID operadorId, String motivo) {
+        return recuperar(() -> {
+            cuentas.exigirOperadorActivo(operadorId);
+            return operadorId;
+        }, motivo);
+    }
+
+    private RecuperacionApi.Enviado recuperar(Supplier<UUID> cuenta, String motivo) {
+        RecuperacionApi.Emitido enlace = tx.execute(estado -> {
+            UUID usuarioId = cuenta.get();
+            RecuperacionApi.Emitido nuevo = recuperacion.emitirPorOperador(usuarioId, UsuarioActual.requerido(),
+                    motivo);
+            for (UUID empresa : trabajos.empresasDe(usuarioId)) {
+                historial.registrar(empresa, HistorialEmpresas.RECUPERACION,
+                        HistorialEmpresas.detalle("motivo", motivo.strip()));
+            }
+            return nuevo;
+        });
+        return recuperacion.entregar(enlace);
+    }
+
+    /** Emite otro acceso para un operador y lo entrega; si además administra empresas, queda en su historial. */
+    public AccesosApi.Entregado renovarAccesoOperador(UUID operadorId, AccesosApi.Entrega entrega) {
+        AccesosApi.Emitido acceso = tx.execute(estado -> {
+            AccesosApi.Emitido nuevo = cuentas.renovarAccesoOperador(operadorId, entrega);
+            anotarAcceso(nuevo);
+            return nuevo;
+        });
+        return accesos.entregar(acceso);
+    }
+
+    /** La cuenta es una sola: el acceso abre todas las empresas que administra, y cada una dice quién lo generó. */
+    private void anotarAcceso(AccesosApi.Emitido acceso) {
+        for (UUID empresa : trabajos.empresasDe(acceso.usuarioId())) {
+            historial.registrar(empresa, HistorialEmpresas.ACCESO,
+                    HistorialEmpresas.detalle("entrega", acceso.entrega()));
+        }
     }
 
     /**
@@ -128,7 +217,8 @@ public class RegistroEmpresas {
         Empresa e = tx.execute(estado -> {
             exigirCupoPublico(huellaIp, huellaCorreo);
             Empresa nueva = registrarEnTransaccion(s, tipo, PLAN_PRUEBA, false, Empresa.ORIGEN_REGISTRO, false,
-                    huella(token));
+                    huella(token),
+                    () -> cuentas.obtenerOCrear(s.adminCorreo(), s.adminNombre(), s.adminClave(), true));
             nueva.setHuellasRegistro(huellaIp, huellaCorreo);
             return nueva;
         });
@@ -174,7 +264,8 @@ public class RegistroEmpresas {
     }
 
     private Empresa registrarEnTransaccion(Solicitud s, String tipo, String planCodigo, boolean prioritaria,
-                                           String origen, boolean rucVerificado, String hashTokenRegistro) {
+                                           String origen, boolean rucVerificado, String hashTokenRegistro,
+                                           Supplier<UUID> cuentaAdministrador) {
         // Solo un RUC verificado reserva el RUC: uno sin verificar no impide que el dueño legítimo se registre.
         if (empresas.existsByRucAndRucVerificadoTrueAndEstadoNot(s.ruc(), Empresa.Estado.ELIMINADA)) {
             throw ErrorNegocio.conflicto("Ya existe una empresa registrada con ese RUC");
@@ -185,7 +276,7 @@ public class RegistroEmpresas {
         Plan plan = planes.findByCodigo(planCodigo).filter(Plan::isActivo)
                 .orElseThrow(() -> ErrorNegocio.validacion("plan", "Plan no válido: " + planCodigo));
 
-        UUID administrador = cuentas.obtenerOCrear(s.adminCorreo(), s.adminNombre(), s.adminClave(), true);
+        UUID administrador = cuentaAdministrador.get();
         Empresa nueva = new Empresa(s.ruc(), s.razonSocial(), tipo, s.rubro(), s.correoContacto(), s.telefono(),
                 plan.getId(), prioritaria);
         nueva.setOrigen(origen);

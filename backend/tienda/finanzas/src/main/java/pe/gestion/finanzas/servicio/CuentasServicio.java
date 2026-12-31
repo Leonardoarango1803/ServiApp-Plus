@@ -25,6 +25,9 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.PersistenceContext;
+
 import pe.gestion.compartido.api.ListasValores;
 import pe.gestion.compartido.api.OperacionesDineroCaja;
 import pe.gestion.compartido.api.SedeConsulta;
@@ -122,6 +125,9 @@ public class CuentasServicio {
     private final ListasValores listas;
     private final SedeConsulta sedes;
     private final ObjectProvider<OperacionesDineroCaja> caja;
+
+    @PersistenceContext
+    private EntityManager em;
 
     CuentasServicio(CuentaRepositorio cuentas, MovimientoRepositorio movimientos, MedioCuentaRepositorio medios,
                     LiquidacionRepositorio liquidaciones, LibroCuentas libro, CuentasAutomaticasServicio automaticas,
@@ -393,6 +399,8 @@ public class CuentasServicio {
         CuentaMovimiento m = movimientos.findById(movimientoId)
                 .orElseThrow(() -> ErrorNegocio.noEncontrado("Movimiento no encontrado"));
         propia(m.getCuentaId(), "cuentaId");
+        // Se leyó antes de bloquear la cuenta: otra persona pudo anularlo mientras tanto.
+        em.refresh(m);
         String razon = largo(obligatorio(motivo, "motivo", "El motivo de anulación es obligatorio"), 300, "motivo");
         if (!ORIGEN_MANUAL.equals(m.getOrigen()) && !ORIGEN_AJUSTE.equals(m.getOrigen())) {
             throw ErrorNegocio.regla("MOVIMIENTO_NO_ANULABLE",
@@ -576,6 +584,8 @@ public class CuentasServicio {
                 .orElseThrow(() -> ErrorNegocio.noEncontrado("Liquidación no encontrada"));
         CuentaDinero pos = propia(l.getCuentaId(), "cuentaId");
         l = liquidaciones.bloquear(liquidacionId).orElseThrow();
+        // Se leyó antes del bloqueo: pudo confirmarse o recibir otra venta mientras tanto.
+        em.refresh(l);
         if (!l.pendiente()) {
             throw ErrorNegocio.conflicto("La liquidación ya está confirmada");
         }

@@ -3,10 +3,15 @@ package pe.gestion.caja;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.math.BigDecimal;
+import java.sql.DriverManager;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
+import java.util.function.Supplier;
 
 import org.junit.jupiter.api.BeforeEach;
 
@@ -102,6 +107,42 @@ public abstract class PruebaCaja extends PruebaIntegracion {
 
     protected static BigDecimal d(JsonNode n) {
         return new BigDecimal(n.asText());
+    }
+
+    // ---------- Operaciones a la vez ----------
+
+    /**
+     * Lanza las operaciones en orden mientras otra conexión tiene tomado el bloqueo: cada una empieza cuando la anterior
+     * ya espera. Con todas esperando aplica los cambios, suelta el bloqueo y devuelve las respuestas en el mismo orden.
+     */
+    @SafeVarargs
+    protected final List<Respuesta> aLaVez(String bloqueo, List<String> cambios, Supplier<Respuesta>... operaciones)
+            throws Exception {
+        try (var c = DriverManager.getConnection(urlBase(baseDe(e.id())), "postgres", ""); var st = c.createStatement()) {
+            c.setAutoCommit(false);
+            st.execute(bloqueo);
+            List<CompletableFuture<Respuesta>> enCurso = new ArrayList<>();
+            for (Supplier<Respuesta> operacion : operaciones) {
+                enCurso.add(CompletableFuture.supplyAsync(operacion));
+                boolean espera = false;
+                for (int i = 0; i < 100 && !espera; i++) {
+                    Thread.sleep(100);
+                    espera = filas(baseDe(e.id()), "SELECT pid FROM pg_stat_activity WHERE datname = "
+                            + "current_database() AND wait_event_type = 'Lock'").size() >= enCurso.size();
+                }
+                assertThat(espera).as("la operación " + enCurso.size() + " espera el bloqueo").isTrue();
+            }
+            for (String s : cambios) st.execute(s);
+            c.commit();
+            List<Respuesta> respuestas = new ArrayList<>();
+            for (var r : enCurso) respuestas.add(r.get(30, TimeUnit.SECONDS));
+            return respuestas;
+        }
+    }
+
+    /** Bloqueo de una fila para {@link #aLaVez}. */
+    protected static String fila(String tabla, String id) {
+        return "SELECT 1 FROM " + tabla + " WHERE id = '" + id + "' FOR UPDATE";
     }
 
     // ---------- Ventas ----------

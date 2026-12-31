@@ -44,6 +44,17 @@ public abstract class PruebaSimuladores extends PruebaPrecios {
         return id;
     }
 
+    /** Como {@link #vendido}, en la sede indicada y por el total que calcula el sistema. */
+    protected String vendidoEn(String sede, String producto, int cantidad, java.time.LocalDate fecha) {
+        Map<String, Object> v = venta(java.util.List.of(linea(producto, cantidad)), null, null);
+        v.put("sedeId", sede);
+        v.put("pagos", java.util.List.of(pago("EFECTIVO", exigir(post_(VENTAS + "/calculo", e.token(), v), 200)
+                .path("total").decimalValue())));
+        String id = exigir(post_(VENTAS, e.token(), v), 201).path("id").asText();
+        if (fecha != null) fechaVenta(id, fecha);
+        return id;
+    }
+
     protected JsonNode simularPromocion(Map<String, Object> solicitud) {
         return exigir(post_(SIMULADORES + "/simulacion-promocion", e.token(), solicitud), 200);
     }

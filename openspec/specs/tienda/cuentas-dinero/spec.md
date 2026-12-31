@@ -221,3 +221,29 @@ Crear, editar, activar o desactivar una cuenta sin sede, quitarle o ponerle la s
 #### Scenario: Medio de pago de toda la empresa
 - **WHEN** un usuario de NORTE asocia Yape a "Interbank Norte" sin indicar sede
 - **THEN** el sistema responde 403 `SEDE_NO_PERMITIDA` y los cobros de las otras sedes siguen yendo a su cuenta
+
+### Requirement: Operaciones simultáneas sobre una cuenta
+El saldo de una cuenta MUST incluir todos sus movimientos, aunque varias operaciones lleguen a la vez. Confirmar un abono de tarjeta o anular un movimiento manual MUST aplicarse una sola vez: si coinciden dos peticiones, la segunda SHALL responder 409 sin mover dinero.
+
+#### Scenario: Dos cobros a la vez en la misma cuenta
+- **WHEN** en una cuenta con 1000.00 entran a la vez dos cobros por Yape, de 40.00 y de 30.00
+- **THEN** los dos quedan registrados y el saldo es 1070.00
+
+#### Scenario: Dos confirmaciones del mismo abono
+- **WHEN** dos personas confirman a la vez el abono de 96.00 de una venta con tarjeta de 100.00
+- **THEN** la cuenta del banco recibe 96.00 una sola vez y la segunda petición responde 409
+
+#### Scenario: Venta con tarjeta durante la confirmación
+- **WHEN** entra una venta de 50.00 con tarjeta justo antes de confirmar el grupo de ese día, que tenía 100.00
+- **THEN** la confirmación cuenta 150.00 vendidos
+
+#### Scenario: Dos anulaciones del mismo movimiento
+- **WHEN** dos personas anulan a la vez un egreso manual de 100.00
+- **THEN** los 100.00 vuelven a la cuenta una sola vez y la segunda petición responde 409
+
+### Requirement: Entradas automáticas a una cuenta que se desactiva
+Una venta, un cobro o un reporte del día MUST NOT registrar una entrada en una cuenta inactiva. Si la cuenta se desactiva mientras la operación espera, esta SHALL registrarse como si su medio de pago no tuviera cuenta asociada.
+
+#### Scenario: Venta durante la desactivación
+- **WHEN** se desactiva una cuenta con saldo 0.00 y a la vez entra una venta de 40.00 con su medio de pago
+- **THEN** la venta queda registrada, la cuenta queda inactiva y su saldo sigue en 0.00

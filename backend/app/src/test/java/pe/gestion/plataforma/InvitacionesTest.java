@@ -3,6 +3,8 @@ package pe.gestion.plataforma;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.math.BigDecimal;
+import java.time.OffsetDateTime;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -10,6 +12,8 @@ import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
 import com.fasterxml.jackson.databind.JsonNode;
+
+import pe.gestion.compartido.tiempo.Fechas;
 
 /** Cambio corregir-hallazgos-altos-seguridad, grupo 3: invitación con aceptación por enlace al correo. */
 class InvitacionesTest extends PruebaBackoffice {
@@ -44,8 +48,7 @@ class InvitacionesTest extends PruebaBackoffice {
     private int seleccionar(String correo, String clave, UUID empresa) {
         Respuesta l = login(correo, clave);
         if (l.estado() != 200) return l.estado();
-        return put_("/api/v1/auth/sesiones/actual/empresa", l.texto("tokenAcceso"), Map.of("empresaId", empresa))
-                .estado();
+        return elegirEmpresa(l, empresa).estado();
     }
 
     @Test
@@ -187,6 +190,8 @@ class InvitacionesTest extends PruebaBackoffice {
         assertThat(seleccionar(victima, CLAVE, b.id())).isEqualTo(403);
 
         String token = correoPlataforma.ultimoToken(victima);
+        // Quien abre el enlace ve que tiene que crear una contraseña, aunque la cuenta ya exista.
+        assertThat(consultar(token).cuerpo().path("requiereClave").asBoolean()).isTrue();
         Respuesta sinClave = aceptar(token, null);
         assertThat(sinClave.estado()).as(sinClave.cuerpo().toString()).isEqualTo(400);
         assertThat(sinClave.cuerpo().toString()).contains("clave");
@@ -194,8 +199,7 @@ class InvitacionesTest extends PruebaBackoffice {
 
         assertThat(aceptar(token, "ClaveDeLaDuena1").estado()).isEqualTo(200);
         assertThat(login(victima, CLAVE).estado()).isEqualTo(401);
-        assertThat(post_("/api/v1/auth/sesiones/renovacion", null,
-                Map.of("tokenRenovacion", sesionAjena.texto("tokenRenovacion"))).estado()).isEqualTo(401);
+        assertThat(renovar(sesionAjena.renovacion()).estado()).isEqualTo(401);
         assertThat(seleccionar(victima, "ClaveDeLaDuena1", b.id())).isEqualTo(200);
     }
 
@@ -215,5 +219,113 @@ class InvitacionesTest extends PruebaBackoffice {
         assertThat(desconocido.estado()).isEqualTo(410);
         assertThat(desconocido.codigo()).isEqualTo("INVITACION_NO_VIGENTE");
         assertThat(enLista(e, correo).path("estado").asText()).isEqualTo("PENDIENTE");
+    }
+
+    // ---------- Ver la invitación antes de aceptarla ----------
+
+    private Respuesta consultar(String token) {
+        return post_("/api/v1/auth/invitaciones/consulta", null, Map.of("token", token));
+    }
+
+    private void exigirNoVigente(Respuesta r) {
+        assertThat(r.estado()).as(r.cuerpo().toString()).isEqualTo(410);
+        assertThat(r.codigo()).isEqualTo("INVITACION_NO_VIGENTE");
+        assertThat(r.cuerpo().has("empresa")).isFalse();
+    }
+
+    @Test
+    void personaSinCuentaVeSuInvitacionYDespuesLaAcepta() {
+        EmpresaPrueba e = nuevaEmpresa();
+        String correo = correoNuevo("brenda");
+        assertThat(invitar(e, correo, Map.of("nombre", "Brenda Soto")).estado()).isEqualTo(201);
+        String token = correoPlataforma.ultimoToken(correo);
+
+        Respuesta r = consultar(token);
+        assertThat(r.estado()).as(r.cuerpo().toString()).isEqualTo(200);
+        assertThat(r.texto("empresa")).isEqualTo(filas(CONTROL, "SELECT razon_social FROM plataforma.empresa WHERE id = '"
+                + e.id() + "'").get(0).get("razon_social"));
+        assertThat(r.texto("nombre")).isEqualTo("Brenda Soto");
+        assertThat(r.texto("correo")).isEqualTo(correo);
+        assertThat(r.cuerpo().path("roles")).hasSize(1);
+        assertThat(r.cuerpo().path("roles").get(0).asText())
+                .isEqualTo(enLista(e, correo).path("roles").get(0).asText());
+        assertThat(r.cuerpo().path("requiereClave").asBoolean()).isTrue();
+
+        // El correo dice la misma hora, en la de Lima.
+        String carta;
+        synchronized (correoPlataforma.enviados) {
+            carta = correoPlataforma.enviados.stream().filter(m -> m.para().equalsIgnoreCase(correo))
+                    .reduce((a, b) -> b).orElseThrow().texto();
+        }
+        assertThat(carta).contains("antes del " + Fechas.escrita(OffsetDateTime.parse(r.texto("vence"))))
+                .doesNotContain("UTC");
+
+        assertThat(consultar(token).cuerpo()).isEqualTo(r.cuerpo());
+        Respuesta aceptada = aceptar(token, CLAVE);
+        assertThat(aceptada.estado()).isEqualTo(200);
+        assertThat(aceptada.cuerpo().path("claveCreada").asBoolean()).isTrue();
+        exigirNoVigente(consultar(token));
+    }
+
+    @Test
+    void conCuentaVerificadaNoPideClaveNiRevelaSuNombre() {
+        EmpresaPrueba a = nuevaEmpresa();
+        EmpresaPrueba b = nuevaEmpresa();
+        String correo = correoNuevo("conocida");
+        invitarYAceptar(a.token(), Map.of("correo", correo, "nombre", "Ana María Torres",
+                "roles", rolMinimo(a.token())));
+        assertThat(invitar(b, correo, Map.of("nombre", "Ana")).estado()).isEqualTo(201);
+
+        Respuesta r = consultar(correoPlataforma.ultimoToken(correo));
+        assertThat(r.estado()).as(r.cuerpo().toString()).isEqualTo(200);
+        assertThat(r.cuerpo().path("requiereClave").asBoolean()).isFalse();
+        assertThat(r.texto("nombre")).isEqualTo("Ana");
+        assertThat(r.cuerpo().toString()).doesNotContain("Torres");
+
+        // Si igual llega una clave, porque la página se abrió antes de verificar el correo, no se guarda y se avisa.
+        Respuesta aceptada = aceptar(correoPlataforma.ultimoToken(correo), "OtraClave12345");
+        assertThat(aceptada.cuerpo().path("claveCreada").isBoolean()).isTrue();
+        assertThat(aceptada.cuerpo().path("claveCreada").asBoolean()).isFalse();
+        assertThat(seleccionar(correo, CLAVE, b.id())).isEqualTo(200);
+    }
+
+    @Test
+    void sinPoderLeerLosRolesLaInvitacionSeMuestraIgual() {
+        EmpresaPrueba e = nuevaEmpresa();
+        String correo = correoNuevo("sinroles");
+        invitar(e, correo, Map.of());
+        String token = correoPlataforma.ultimoToken(correo);
+        sql(baseDe(e.id()), "ALTER TABLE usuario_rol RENAME TO usuario_rol_fuera");
+        try {
+            Respuesta r = consultar(token);
+            assertThat(r.estado()).as(r.cuerpo().toString()).isEqualTo(200);
+            assertThat(r.texto("correo")).isEqualTo(correo);
+            assertThat(r.cuerpo().path("roles").isArray()).isTrue();
+            assertThat(r.cuerpo().path("roles")).isEmpty();
+        } finally {
+            sql(baseDe(e.id()), "ALTER TABLE usuario_rol_fuera RENAME TO usuario_rol");
+        }
+    }
+
+    @Test
+    void unaInvitacionQueNoSirveRespondeSiempreLoMismo() {
+        EmpresaPrueba e = nuevaEmpresa();
+        String correo = correoNuevo("nosirve");
+        String id = invitar(e, correo, Map.of()).texto("id");
+        String reemplazada = correoPlataforma.ultimoToken(correo);
+        assertThat(post_("/api/v1/usuarios/" + id + "/invitacion", e.token(), null).estado()).isEqualTo(200);
+        String cancelada = correoPlataforma.ultimoToken(correo);
+        assertThat(delete_("/api/v1/usuarios/" + id + "/invitacion", e.token()).estado()).isEqualTo(204);
+
+        String otro = correoNuevo("vencida");
+        invitar(e, otro, Map.of());
+        String vencida = correoPlataforma.ultimoToken(otro);
+        sql(CONTROL, "UPDATE auth.invitacion SET expira_en = now() - interval '1 hour' WHERE usuario_id = "
+                + "(SELECT id FROM auth.usuario WHERE correo = '" + otro + "')");
+
+        for (String token : List.of(reemplazada, cancelada, vencida, "token-que-no-existe", " ")) {
+            exigirNoVigente(consultar(token));
+        }
+        exigirNoVigente(post_("/api/v1/auth/invitaciones/consulta", null, Map.of()));
     }
 }

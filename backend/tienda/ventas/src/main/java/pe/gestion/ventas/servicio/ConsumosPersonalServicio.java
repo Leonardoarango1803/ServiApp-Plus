@@ -87,10 +87,12 @@ public class ConsumosPersonalServicio {
 
     @Transactional
     public ConsumoVista anular(UUID id, String motivo) {
+        ConsumoPersonal c = consumos.bloquear(id)
+                .orElseThrow(() -> ErrorNegocio.noEncontrado("Consumo no encontrado"));
+        sedes.resolver(c.getSedeId());
         if (motivo == null || motivo.isBlank()) {
             throw ErrorNegocio.validacion("motivo", "El motivo de anulación es obligatorio");
         }
-        ConsumoPersonal c = consumos.findById(id).orElseThrow(() -> ErrorNegocio.noEncontrado("Consumo no encontrado"));
         if (ConsumoPersonal.ANULADO.equals(c.getEstado())) {
             throw ErrorNegocio.conflicto("El consumo ya está anulado");
         }

@@ -209,11 +209,8 @@ class BajaEmpresasTest extends PruebaBackoffice {
                 .get(0).get("n")).isEqualTo(0L);
 
         // El usuario conserva su cuenta y la otra empresa; la eliminada ya no se selecciona.
-        String acceso = login(e.adminCorreo(), CLAVE).texto("tokenAcceso");
-        assertThat(put_("/api/v1/auth/sesiones/actual/empresa", acceso, Map.of("empresaId", otra.id())).estado())
-                .isEqualTo(200);
-        assertThat(put_("/api/v1/auth/sesiones/actual/empresa", acceso, Map.of("empresaId", e.id())).estado())
-                .isNotEqualTo(200);
+        assertThat(elegirEmpresa(login(e.adminCorreo(), CLAVE), otra.id()).estado()).isEqualTo(200);
+        assertThat(elegirEmpresa(login(e.adminCorreo(), CLAVE), e.id()).estado()).isIn(403, 409);
         assertThat(get_("/api/v1/productos", e.token()).estado()).isIn(401, 403, 404, 409);
 
         // El RUC vuelve como empresa nueva, con su propia base vacía.

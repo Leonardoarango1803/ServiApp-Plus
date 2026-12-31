@@ -195,8 +195,6 @@ public class DevolucionesServicio {
                     p.getValue(), importes.get(l.getId()))));
             ingreso.add(new InventarioApi.LineaIngreso(l.getProductoId(), p.getValue(), costos.get(l.getProductoId())));
         }
-        dev.setMovimientoId(inventario.registrarDevolucionVenta(almacen.id(), ingreso, Fechas.hoy(),
-                "DEVOLUCION VENTA " + v.getNumero()));
 
         // Reembolso: primero el documento por cobrar; el resto en efectivo, salvo un pago en línea.
         boolean enLinea = pagos.findByVentaId(v.getId()).stream().anyMatch(p -> modo.esEnLinea(p.getMedioPago()));
@@ -218,6 +216,9 @@ public class DevolucionesServicio {
                 }
             }
         }
+        // El stock va al final, como en la venta (cliente, caja y productos), para que no se bloqueen entre sí.
+        dev.setMovimientoId(inventario.registrarDevolucionVenta(almacen.id(), ingreso, Fechas.hoy(),
+                "DEVOLUCION VENTA " + v.getNumero()));
         dev.reembolso(aCuenta, efectivo, sesion);
         devoluciones.saveAndFlush(dev);
 

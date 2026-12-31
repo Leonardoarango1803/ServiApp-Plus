@@ -304,3 +304,51 @@ El listado de reportes diarios SHALL abarcar hasta 92 días. Un rango más largo
 #### Scenario: Listado de dos años
 - **WHEN** un usuario lista los reportes diarios del 2026-01-01 al 2027-12-31
 - **THEN** el sistema responde 400 en `hasta`
+
+### Requirement: Consumos, reportes y claves de otra sede
+Un usuario sin acceso a la sede de un consumo del personal o de un reporte diario MUST recibir 403 `SEDE_NO_PERMITIDA` al anularlo o corregirlo, sin que cambien el consumo, el cargo del empleado ni el reporte. Repetir una `Idempotency-Key` usada en una venta de otra sede MUST responder lo mismo y MUST NOT mostrar esa venta.
+
+#### Scenario: Corregir el reporte de otra tienda
+- **WHEN** un usuario de NORTE corrige el reporte diario de CENTRO
+- **THEN** recibe 403, y el reporte conserva sus montos y su historial
+
+#### Scenario: Anular un consumo de otra tienda
+- **WHEN** un usuario de NORTE anula un consumo del personal de CENTRO
+- **THEN** recibe 403 y el empleado conserva el descuento
+
+### Requirement: Modo de ventas de toda la empresa
+Cambiar el modo de ventas sin indicar una sede SHALL exigir acceso a todas las sedes, también desde la configuración de parámetros. Sin él MUST responder 403 `SEDE_NO_PERMITIDA` sin guardar nada. Cambiarlo en una sede propia sigue exigiendo solo el permiso.
+
+#### Scenario: Cambio para toda la empresa desde una tienda
+- **WHEN** un usuario de NORTE cambia el modo de ventas sin indicar sede
+- **THEN** recibe 403 y las demás tiendas siguen registrando ventas como antes
+
+### Requirement: Aportes a la vez al reporte diario
+El reporte de una sede y una fecha SHALL conservar todos los consumos del personal, sus anulaciones y los cierres de caja, aunque se registren a la vez. Corregir el reporte MUST conservar los consumos registrados mientras se corregía. Cada cambio MUST quedar en el historial con el estado que encontró.
+
+#### Scenario: Dos consumos a la vez
+- **WHEN** en una sede con el reporte del día ya creado se registran a la vez un consumo de 25.00 y otro de 40.00
+- **THEN** el reporte suma 65.00 más en "Descuento por planilla" y en el total
+
+#### Scenario: Dos consumos a la vez en un día sin reporte
+- **WHEN** el día no tiene reporte y se registran a la vez un consumo de 25.00 y otro de 40.00
+- **THEN** los dos se registran y hay un solo reporte, con 65.00 en "Descuento por planilla"
+
+#### Scenario: Cierre de caja durante un consumo
+- **WHEN** una caja se cierra y aporta 300.00 en efectivo mientras se registra un consumo de 25.00 del mismo día
+- **THEN** el reporte suma 300.00 en efectivo y 25.00 en "Descuento por planilla"
+
+#### Scenario: Corrección durante un consumo
+- **WHEN** se corrige el reporte del día mientras se registra un consumo de 25.00
+- **THEN** el reporte queda con los montos corregidos y los 25.00 del consumo
+
+### Requirement: Ventas, devoluciones y anulaciones a la vez
+Vender, devolver y anular SHALL poder hacerse a la vez con el mismo cliente, la misma caja y los mismos productos sin que la base de datos cancele ninguna por esperarse entre sí. Si una necesita lo que usa la otra, MUST esperar a que termine.
+
+#### Scenario: Venta y devolución del mismo cliente
+- **WHEN** se vende a cuenta a un cliente mientras se registra la devolución de otra venta suya del mismo producto
+- **THEN** las dos operaciones terminan bien, y el saldo y el stock reflejan ambas
+
+#### Scenario: Venta y anulación en la misma caja
+- **WHEN** se vende en efectivo un producto mientras se anula en la misma caja otra venta del mismo producto
+- **THEN** las dos operaciones terminan bien, y la caja y el stock reflejan ambas

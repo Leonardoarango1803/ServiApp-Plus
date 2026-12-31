@@ -60,6 +60,18 @@ public final class RepositoriosPagos {
     public interface ReembolsoRepositorio extends JpaRepository<Reembolso, UUID> {
         List<Reembolso> findByCobroIdOrderByRegistradoEnAsc(UUID cobroId);
 
+        Optional<Reembolso> findByCobroIdAndResultado(UUID cobroId, String resultado);
+
+        @Query("select r.id from PGReembolso r where r.resultado = 'PENDIENTE' and r.registradoEn < ?1 "
+                + "order by r.registradoEn")
+        List<UUID> pendientesAntesDe(OffsetDateTime limite);
+
+        List<Reembolso> findByResultadoAndRegistradoEnBefore(String resultado, OffsetDateTime limite);
+
+        @Query("select count(r) > 0 from PGReembolso r, PGCobro c where c.id = r.cobroId and c.cuentaId = ?1 "
+                + "and r.resultado = 'PENDIENTE'")
+        boolean pendientesDeCuenta(UUID cuentaId);
+
         List<Reembolso> findByCobroIdIn(Collection<UUID> cobros);
 
         @Query("select r from PGReembolso r where r.resultado = 'EXITOSO' and r.registradoEn >= ?1 "

@@ -47,7 +47,24 @@ public interface PasarelaPago {
 
     record ResultadoReembolso(boolean exitoso, String referencia, String error) {}
 
-    ResultadoReembolso reembolsar(Map<String, String> credenciales, String idExterno, BigDecimal monto);
+    /**
+     * Devuelve el dinero. La clave identifica esta devolución: si la pasarela lo admite, se le envía para que no la
+     * repita, y sirve para consultarla. Sin respuesta clara, {@link PasarelaNoDisponible}: nunca un resultado supuesto.
+     */
+    ResultadoReembolso reembolsar(Map<String, String> credenciales, String idExterno, BigDecimal monto, String clave);
+
+    /** {@code SIN_DEFINIR}: la pasarela no permite preguntarlo o todavía no lo sabe. */
+    enum EstadoReembolso { DEVUELTO, RECHAZADO, NO_EXISTE, SIN_DEFINIR }
+
+    record ReembolsoExterno(EstadoReembolso estado, String referencia, String error) {
+
+        public static ReembolsoExterno sinDefinir() {
+            return new ReembolsoExterno(EstadoReembolso.SIN_DEFINIR, null, null);
+        }
+    }
+
+    /** Qué pasó con la devolución de esa clave, sin volver a pedirla. */
+    ReembolsoExterno consultarReembolso(Map<String, String> credenciales, String idExterno, String clave);
 
     /** La pasarela no respondió o falló al comunicarse. */
     class PasarelaNoDisponible extends RuntimeException {

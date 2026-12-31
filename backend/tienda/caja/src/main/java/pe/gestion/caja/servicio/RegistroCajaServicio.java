@@ -10,6 +10,9 @@ import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.PersistenceContext;
+
 import pe.gestion.caja.datos.CajaMovimiento;
 import pe.gestion.caja.datos.CajaSesion;
 import pe.gestion.caja.datos.RepositoriosCaja.MovimientoRepositorio;
@@ -39,6 +42,9 @@ class RegistroCajaServicio implements RegistroCaja {
     private final AccesoModulo acceso;
     private final RegistroAuditoria auditoria;
 
+    @PersistenceContext
+    private EntityManager em;
+
     RegistroCajaServicio(SesionRepositorio sesiones, MovimientoRepositorio movimientos, CategoriasCaja categorias,
                          ConfiguracionCaja configuracion, SedeConsulta sedes, AccesoModulo acceso,
                          RegistroAuditoria auditoria) {
@@ -63,8 +69,12 @@ class RegistroCajaServicio implements RegistroCaja {
         if (sesion.isEmpty()) {
             return Optional.empty();
         }
-        CajaSesion s = sesiones.bloquear(sesion.get().getId()).filter(CajaSesion::abierta)
-                .orElseThrow(() -> ErrorNegocio.conflicto("La sesión de caja se cerró; vuelva a intentarlo"));
+        CajaSesion s = sesiones.bloquear(sesion.get().getId()).orElseThrow();
+        // Se leyó antes del bloqueo: otra persona pudo cerrarla mientras tanto.
+        em.refresh(s);
+        if (!s.abierta()) {
+            throw ErrorNegocio.conflicto("La sesión de caja se cerró; vuelva a intentarlo");
+        }
         UUID usuario = UsuarioActual.id().orElse(null);
         String tipo = RegistroCaja.EGRESO.equals(op.tipo()) ? CajaMovimiento.EGRESO : CajaMovimiento.INGRESO;
         Map<String, BigDecimal> porMedio = new LinkedHashMap<>();

@@ -98,11 +98,14 @@ public class CuentasCobrarServicio implements SaldosClientes {
     private final SedeConsulta sedes;
     private final ObjectProvider<RegistroCaja> caja;
     private final ObjectProvider<MovimientosCuentas> cuentasDinero;
+    private final SaldosVisibles saldos;
 
     CuentasCobrarServicio(CuentaCobrarRepositorio cuentas, CobroRepositorio cobros,
                           CobroAplicacionRepositorio aplicaciones, ClienteRepositorio clientes, ModoVentas modo,
                           ListasValores listas, Parametros parametros, SedeConsulta sedes,
-                          ObjectProvider<RegistroCaja> caja, ObjectProvider<MovimientosCuentas> cuentasDinero) {
+                          ObjectProvider<RegistroCaja> caja, ObjectProvider<MovimientosCuentas> cuentasDinero,
+                          SaldosVisibles saldos) {
+        this.saldos = saldos;
         this.cuentasDinero = cuentasDinero;
         this.cuentas = cuentas;
         this.cobros = cobros;
@@ -136,10 +139,11 @@ public class CuentasCobrarServicio implements SaldosClientes {
         }
         if (c.getSaldo().add(aCuenta).compareTo(c.getLimiteCredito()) > 0) {
             BigDecimal disponible = c.getLimiteCredito().subtract(c.getSaldo()).max(BigDecimal.ZERO);
-            throw ErrorNegocio.regla("LIMITE_CREDITO", "La venta excede el límite de crédito del cliente: disponible "
+            ErrorNegocio error = ErrorNegocio.regla("LIMITE_CREDITO", "La venta excede el límite de crédito del cliente: disponible "
                             + disponible.toPlainString())
-                    .con("disponible", disponible).con("limiteCredito", c.getLimiteCredito())
-                    .con("saldo", c.getSaldo());
+                    .con("disponible", disponible).con("limiteCredito", c.getLimiteCredito());
+            // El límite es de toda la empresa; la deuda en otras sedes solo se muestra a quien las tiene todas.
+            throw sedes.accesoTotal() ? error.con("saldo", c.getSaldo()) : error;
         }
     }
 
@@ -155,19 +159,24 @@ public class CuentasCobrarServicio implements SaldosClientes {
 
     /**
      * Anula el documento de una venta que se anula: sin cobros vigentes lo anula y resta su saldo del cliente; con
-     * cobros, rechaza la anulación indicando cuáles anular primero. Devuelve falso si la venta no tiene documento.
+     * cobros, rechaza la anulación indicando cuáles anular primero. Una venta sin documento no cambia el saldo.
      */
-    boolean anularDeVenta(Venta v) {
+    void anularDeVenta(Venta v) {
         Optional<CuentaCobrar> doc = cuentas.findByVentaId(v.getId());
         if (doc.isEmpty()) {
-            return false;
+            return;
         }
         CuentaCobrar d = doc.get();
         if (CuentaCobrar.ANULADA.equals(d.getEstado())) {
-            return true;
+            return;
         }
         Cliente c = clientes.findById(d.getClienteId()).orElseThrow();
         bloquear(c);
+        // Se leyó antes del bloqueo: un cobro o su anulación pudo cambiar su saldo.
+        em.refresh(d);
+        if (CuentaCobrar.ANULADA.equals(d.getEstado())) {
+            return;
+        }
         List<UUID> vigentes = aplicaciones.findByCuentaId(d.getId()).stream().map(CobroAplicacion::getCobroId)
                 .distinct().map(cobros::findById).flatMap(Optional::stream).filter(Cobro::vigente)
                 .map(Cobro::getId).toList();
@@ -178,7 +187,6 @@ public class CuentasCobrarServicio implements SaldosClientes {
         }
         c.sumarSaldo(d.getSaldo().negate());
         d.anular();
-        return true;
     }
 
     /**
@@ -218,12 +226,22 @@ public class CuentasCobrarServicio implements SaldosClientes {
         return clientes.bloquear(id).orElseThrow(() -> ErrorNegocio.validacion(campo, "Cliente no encontrado"));
     }
 
+    /**
+     * Regla D3 de limitar-ventas-por-sede: el usuario cobra solo la deuda de sus sedes. Para que cualquier sede cobre
+     * toda la deuda del cliente basta con que devuelva siempre verdadero.
+     */
+    private boolean cobrable(CuentaCobrar d) {
+        return sedes.tieneAcceso(d.getSedeId());
+    }
+
     @Transactional
     public ResultadoCobro cobrar(CobroDatos d, String clave) {
         String idem = clave == null || clave.isBlank() ? null : clave.trim();
         if (idem != null) {
             Optional<Cobro> previo = cobros.findByIdempotencia(idem);
             if (previo.isPresent()) {
+                // La clave usada en otra sede no muestra su cobro
+                sedes.resolver(previo.get().getSedeId());
                 return new ResultadoCobro(vista(previo.get()), true);
             }
         }
@@ -249,7 +267,7 @@ public class CuentasCobrarServicio implements SaldosClientes {
         if (d.documentos() != null && !d.documentos().isEmpty()) {
             destino = new ArrayList<>();
             for (UUID id : new LinkedHashSet<>(d.documentos())) {
-                CuentaCobrar doc = cuentas.findById(id).filter(x -> x.getClienteId().equals(c.getId()))
+                CuentaCobrar doc = cuentas.findById(id).filter(x -> x.getClienteId().equals(c.getId()) && cobrable(x))
                         .orElseThrow(() -> ErrorNegocio.validacion("documentos", "El documento " + id
                                 + " no pertenece al cliente"));
                 if (!doc.pendiente()) {
@@ -258,7 +276,8 @@ public class CuentasCobrarServicio implements SaldosClientes {
                 destino.add(doc);
             }
         } else {
-            destino = cuentas.findByClienteIdAndEstadoOrderByEmisionAscCreadoEnAsc(c.getId(), CuentaCobrar.PENDIENTE);
+            destino = cuentas.findByClienteIdAndEstadoOrderByEmisionAscCreadoEnAsc(c.getId(), CuentaCobrar.PENDIENTE)
+                    .stream().filter(this::cobrable).toList();
         }
         BigDecimal deuda = destino.stream().map(CuentaCobrar::getSaldo).reduce(CERO, BigDecimal::add);
         if (monto.compareTo(deuda) > 0) {
@@ -303,17 +322,25 @@ public class CuentasCobrarServicio implements SaldosClientes {
 
     @Transactional
     public CobroVista anularCobro(UUID id, String motivo, UUID cajaId) {
+        Cobro cobro = cobros.findById(id).orElseThrow(() -> ErrorNegocio.noEncontrado("Cobro no encontrado"));
+        // Anular devuelve la deuda a sus documentos: exige la sede del cobro y las de ellos.
+        sedes.resolver(cobro.getSedeId());
+        aplicaciones.findByCobroId(id).forEach(a -> cuentas.findById(a.getCuentaId())
+                .ifPresent(doc -> sedes.resolver(doc.getSedeId())));
         if (motivo == null || motivo.isBlank()) {
             throw ErrorNegocio.validacion("motivo", "El motivo de anulación es obligatorio");
         }
-        Cobro cobro = cobros.findById(id).orElseThrow(() -> ErrorNegocio.noEncontrado("Cobro no encontrado"));
         Cliente c = clienteBloqueado(cobro.getClienteId(), "clienteId");
         em.refresh(cobro);
         if (!cobro.vigente()) {
             throw ErrorNegocio.conflicto("El cobro ya está anulado");
         }
         for (CobroAplicacion a : aplicaciones.findByCobroId(cobro.getId())) {
-            cuentas.findById(a.getCuentaId()).ifPresent(doc -> doc.ajustarSaldo(a.getMonto()));
+            cuentas.findById(a.getCuentaId()).ifPresent(doc -> {
+                // Se leyó antes del bloqueo, al revisar su sede: otro cobro pudo cambiar su saldo.
+                em.refresh(doc);
+                doc.ajustarSaldo(a.getMonto());
+            });
         }
         c.sumarSaldo(cobro.getMonto());
         cobro.anular(motivo.trim(), UsuarioActual.id().orElse(null));
@@ -330,14 +357,16 @@ public class CuentasCobrarServicio implements SaldosClientes {
 
     @Transactional(readOnly = true)
     public CobroVista consultarCobro(UUID id) {
-        return vista(cobros.findById(id).orElseThrow(() -> ErrorNegocio.noEncontrado("Cobro no encontrado")));
+        return vista(cobros.findById(id).filter(c -> sedes.visible(c.getSedeId())).orElseThrow(() -> ErrorNegocio.noEncontrado("Cobro no encontrado")));
     }
 
     private CobroVista vista(Cobro c) {
-        List<AplicacionVista> apl = aplicaciones.findByCobroId(c.getId()).stream().map(a -> new AplicacionVista(
-                a.getCuentaId(), cuentas.findById(a.getCuentaId()).map(CuentaCobrar::getVentaId).orElse(null),
-                a.getMonto())).toList();
-        BigDecimal saldo = clientes.findById(c.getClienteId()).map(Cliente::getSaldo).orElse(null);
+        // De un documento de otra sede solo se muestra el monto que se le aplicó.
+        List<AplicacionVista> apl = aplicaciones.findByCobroId(c.getId()).stream().map(a -> cuentas
+                .findById(a.getCuentaId()).filter(d -> sedes.visible(d.getSedeId()))
+                .map(d -> new AplicacionVista(d.getId(), d.getVentaId(), a.getMonto()))
+                .orElseGet(() -> new AplicacionVista(null, null, a.getMonto()))).toList();
+        BigDecimal saldo = clientes.findById(c.getClienteId()).map(saldos::de).orElse(null);
         return new CobroVista(c.getId(), c.getClienteId(), c.getSedeId(), c.getFecha(), c.getMedioPago(),
                 c.getMonto(), c.getNota(), c.getEstado(), c.getMotivoAnulacion(), c.getAnuladoPor(), c.getAnuladoEn(),
                 saldo, apl);
@@ -377,11 +406,16 @@ public class CuentasCobrarServicio implements SaldosClientes {
         if (h.isBefore(d)) {
             throw ErrorNegocio.validacion("hasta", "El rango de fechas no es válido");
         }
-        List<CuentaCobrar> docs = cuentas.findByClienteIdOrderByEmisionAscCreadoEnAsc(clienteId);
-        List<Cobro> cs = cobros.findByClienteIdOrderByFechaAscCreadoEnAsc(clienteId);
+        // Solo los documentos de las sedes del usuario, y de cada cobro la parte que los pagó: así el saldo cuadra.
+        List<CuentaCobrar> docs = cuentas.findByClienteIdOrderByEmisionAscCreadoEnAsc(clienteId).stream()
+                .filter(x -> sedes.visible(x.getSedeId())).toList();
+        Map<UUID, BigDecimal> abonado = abonado(docs);
+        List<Cobro> cs = cobros.findByClienteIdOrderByFechaAscCreadoEnAsc(clienteId).stream()
+                .filter(x -> abonado.containsKey(x.getId())).toList();
         BigDecimal inicial = docs.stream().filter(x -> !CuentaCobrar.ANULADA.equals(x.getEstado())
                         && x.getEmision().isBefore(d)).map(CuentaCobrar::getMonto).reduce(CERO, BigDecimal::add)
-                .subtract(cs.stream().filter(x -> x.vigente() && x.getFecha().isBefore(d)).map(Cobro::getMonto)
+                .subtract(cs.stream().filter(x -> x.vigente() && x.getFecha().isBefore(d))
+                        .map(x -> abonado.get(x.getId()))
                         .reduce(CERO, BigDecimal::add));
 
         List<Object[]> lineas = new ArrayList<>();
@@ -394,7 +428,7 @@ public class CuentasCobrarServicio implements SaldosClientes {
         for (Cobro x : cs) {
             if (x.getFecha().isBefore(d) || x.getFecha().isAfter(h)) continue;
             lineas.add(new Object[] {x.getCreadoEn(), new MovimientoCuenta(x.getFecha(), "COBRO", x.getId(), null,
-                    x.getMedioPago(), CERO, x.getMonto(), x.getEstado(), !x.vigente())});
+                    x.getMedioPago(), CERO, abonado.get(x.getId()), x.getEstado(), !x.vigente())});
         }
         lineas.sort(Comparator.<Object[], LocalDate>comparing(o -> ((MovimientoCuenta) o[1]).fecha())
                 .thenComparing(o -> (OffsetDateTime) o[0], Comparator.nullsFirst(Comparator.naturalOrder())));
@@ -406,7 +440,14 @@ public class CuentasCobrarServicio implements SaldosClientes {
         List<DocumentoVista> pendientes = docs.stream().filter(CuentaCobrar::pendiente).map(x -> vista(x, hoy))
                 .toList();
         return new EstadoCuenta(c.getId(), c.getNombre(), d, h, inicial, movimientos, cargos, abonos,
-                inicial.add(cargos).subtract(abonos), c.getSaldo(), c.getLimiteCredito(), pendientes);
+                inicial.add(cargos).subtract(abonos), saldos.de(c), c.getLimiteCredito(), pendientes);
+    }
+
+    /** Lo que cada cobro aplicó a los documentos indicados. */
+    private Map<UUID, BigDecimal> abonado(List<CuentaCobrar> docs) {
+        return docs.isEmpty() ? Map.of() : aplicaciones.findByCuentaIdIn(docs.stream().map(CuentaCobrar::getId).toList())
+                .stream().collect(Collectors.toMap(CobroAplicacion::getCobroId, CobroAplicacion::getMonto,
+                        BigDecimal::add));
     }
 
     private static Tramos tramos(List<CuentaCobrar> docs, LocalDate corte) {

@@ -5,7 +5,9 @@ import java.util.List;
 import java.util.UUID;
 
 import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -20,16 +22,21 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.bind.annotation.PatchMapping;
 
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import pe.gestion.auth.AccesosApi;
 import pe.gestion.auth.CuentasApi;
+import pe.gestion.auth.RecuperacionApi;
 import pe.gestion.compartido.api.Pagina;
 import pe.gestion.plataforma.empresas.AdministracionEmpresas;
 import pe.gestion.plataforma.empresas.CicloVidaEmpresas;
 import pe.gestion.plataforma.empresas.CicloVidaEmpresas.EmpresaVista;
 import pe.gestion.plataforma.empresas.HistorialEmpresas;
+import pe.gestion.plataforma.empresas.RegistroEmpresas;
 import pe.gestion.plataforma.implementacion.ImplementacionEmpresas;
 import pe.gestion.plataforma.soporte.AccesosSoporte;
 import pe.gestion.plataforma.suscripciones.Suscripciones;
@@ -52,8 +59,14 @@ class BackofficeController {
 
     record AperturaSoporte(String motivo, Integer minutos, String modo) {}
 
-    record OperadorSolicitud(@NotBlank String correo, @NotBlank String nombre, @NotBlank String rol,
-                             @NotBlank String clave) {}
+    record OperadorSolicitud(@NotBlank @Email String correo, @NotBlank String nombre, @NotBlank String rol,
+                             AccesosApi.Entrega entrega) {}
+
+    /** El operador y su acceso, nulo si la cuenta ya existía. */
+    record OperadorRegistrado(UUID id, String correo, String nombre, String rol, boolean activo,
+                              AccesosApi.Entregado accesoNuevo) {}
+
+    record MotivoRecuperacion(@Schema(maxLength = 300) String motivo) {}
 
     record CambioRol(@NotBlank String rol) {}
 
@@ -64,10 +77,15 @@ class BackofficeController {
     private final ImplementacionEmpresas implementacion;
     private final AccesosSoporte soporte;
     private final CuentasApi cuentas;
+    private final AccesosApi accesos;
+    private final RegistroEmpresas registro;
 
     BackofficeController(Suscripciones suscripciones, CicloVidaEmpresas cicloVida, HistorialEmpresas historial,
                          AdministracionEmpresas administracion, ImplementacionEmpresas implementacion,
-                         AccesosSoporte soporte, CuentasApi cuentas) {
+                         AccesosSoporte soporte, CuentasApi cuentas, AccesosApi accesos,
+                         RegistroEmpresas registro) {
+        this.registro = registro;
+        this.accesos = accesos;
         this.suscripciones = suscripciones;
         this.cicloVida = cicloVida;
         this.historial = historial;
@@ -214,8 +232,42 @@ class BackofficeController {
     @PostMapping("/operadores")
     @ResponseStatus(HttpStatus.CREATED)
     @PreAuthorize(RolesOperador.ADMIN)
-    public CuentasApi.Operador crearOperador(@Valid @RequestBody OperadorSolicitud s) {
-        return cuentas.crearOperador(s.correo(), s.nombre(), s.rol(), s.clave());
+    @Operation(summary = "Crea un operador y entrega su primer acceso: un enlace por CORREO (por defecto) o una clave "
+            + "temporal en PANTALLA, que solo aparece en esta respuesta")
+    public ResponseEntity<OperadorRegistrado> crearOperador(@Valid @RequestBody OperadorSolicitud s) {
+        CuentasApi.OperadorCreado r = cuentas.crearOperador(s.correo(), s.nombre(), s.rol(),
+                AccesosApi.Entrega.oPorDefecto(s.entrega()));
+        CuentasApi.Operador o = r.operador();
+        return ResponseEntity.status(HttpStatus.CREATED).cacheControl(CacheControl.noStore()).body(
+                new OperadorRegistrado(o.id(), o.correo(), o.nombre(), o.rol(), o.activo(),
+                        accesos.entregar(r.acceso())));
+    }
+
+    @PostMapping("/operadores/{operadorId}/acceso")
+    @PreAuthorize(RolesOperador.ADMIN)
+    @Operation(summary = "Genera otro acceso para un operador que aún no creó su contraseña; anula el anterior")
+    public ResponseEntity<AccesosApi.Entregado> renovarAcceso(@PathVariable UUID operadorId,
+                                                              @RequestBody(required = false) NuevoAcceso s) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(
+                registro.renovarAccesoOperador(operadorId, NuevoAcceso.entrega(s)));
+    }
+
+    @PostMapping("/empresas/{empresaId}/administrador/recuperacion")
+    @ResponseStatus(HttpStatus.ACCEPTED)
+    @PreAuthorize(RolesOperador.ADMIN)
+    @Operation(summary = "Envía al administrador un enlace para crear otra contraseña; pide un motivo")
+    public RecuperacionApi.Enviado recuperarAdministrador(@PathVariable("empresaId") UUID id,
+                                                              @RequestBody MotivoRecuperacion s) {
+        return registro.recuperarAdministrador(id, s.motivo());
+    }
+
+    @PostMapping("/operadores/{operadorId}/recuperacion")
+    @ResponseStatus(HttpStatus.ACCEPTED)
+    @PreAuthorize(RolesOperador.ADMIN)
+    @Operation(summary = "Envía a un operador un enlace para crear otra contraseña; pide un motivo")
+    public RecuperacionApi.Enviado recuperarOperador(@PathVariable("operadorId") UUID id,
+                                                         @RequestBody MotivoRecuperacion s) {
+        return registro.recuperarOperador(id, s.motivo());
     }
 
     @PutMapping("/operadores/{id}/rol")

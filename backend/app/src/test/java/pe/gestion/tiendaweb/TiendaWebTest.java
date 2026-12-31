@@ -717,8 +717,7 @@ class TiendaWebTest extends PruebaTiendaWeb {
     void planSinElModulo() {
         String ruc = nuevoRuc();
         String correo = "admin" + ruc + "@empresa.test";
-        Respuesta r = post_("/api/v1/plataforma/empresas", tokenOperador(), Map.of(
-                "empresa", solicitudRegistro(ruc, "GENERAL", correo), "plan", "BASICO", "prioritaria", false));
+        Respuesta r = registrarPorPlataforma(tokenOperador(), ruc, "GENERAL", correo, "BASICO", false);
         assertThat(r.estado()).isEqualTo(202);
         aprovisionador.procesarPendientes();
         String token = tokenEmpresa(correo, CLAVE, r.id());

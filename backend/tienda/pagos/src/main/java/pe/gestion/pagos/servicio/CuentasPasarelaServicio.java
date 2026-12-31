@@ -32,6 +32,7 @@ import pe.gestion.pagos.datos.Pagos;
 import pe.gestion.pagos.datos.Pagos.CuentaPasarela;
 import pe.gestion.pagos.datos.RepositoriosPagos.CobroRepositorio;
 import pe.gestion.pagos.datos.RepositoriosPagos.CuentaRepositorio;
+import pe.gestion.pagos.datos.RepositoriosPagos.ReembolsoRepositorio;
 import pe.gestion.pagos.pasarelas.PasarelaPago;
 import pe.gestion.pagos.pasarelas.PasarelaPago.PasarelaNoDisponible;
 import pe.gestion.pagos.pasarelas.RegistroPasarelas;
@@ -63,6 +64,7 @@ public class CuentasPasarelaServicio {
 
     private final CuentaRepositorio cuentas;
     private final CobroRepositorio cobros;
+    private final ReembolsoRepositorio reembolsos;
     private final CatalogoPasarelas catalogo;
     private final RegistroPasarelas registro;
     private final Credenciales credenciales;
@@ -75,7 +77,8 @@ public class CuentasPasarelaServicio {
     CuentasPasarelaServicio(CuentaRepositorio cuentas, CobroRepositorio cobros, CatalogoPasarelas catalogo,
                     RegistroPasarelas registro, Credenciales credenciales, LlamadasPasarela llamadas,
                     DirectorioPagos directorio, @Value("${app.pagos.url-publica:http://localhost:8080}") String url,
-                    RegistroAuditoria auditoria) {
+                    RegistroAuditoria auditoria, ReembolsoRepositorio reembolsos) {
+        this.reembolsos = reembolsos;
         this.auditoria = auditoria;
         this.cuentas = cuentas;
         this.cobros = cobros;
@@ -146,6 +149,7 @@ public class CuentasPasarelaServicio {
     public CuentaVista reemplazarCredenciales(UUID id, Map<String, String> nuevas) {
         credenciales.exigir();
         CuentaPasarela c = paraActualizar(id);
+        sinReembolsosPendientes(c);
         PasarelaPago impl = implementacion(c.pasarela);
         Map<String, String> valores = valores(impl, nuevas);
         verificarConPasarela(impl, valores);
@@ -203,6 +207,7 @@ public class CuentasPasarelaServicio {
     public CuentaVista cambiarAmbiente(UUID id, String modo, Map<String, String> nuevas) {
         credenciales.exigir();
         CuentaPasarela c = paraActualizar(id);
+        sinReembolsosPendientes(c);
         Pasarela p = disponible(c.pasarela);
         String destino = modo(modo, p);
         if (destino.equals(c.modo)) {
@@ -232,6 +237,7 @@ public class CuentasPasarelaServicio {
             throw new ErrorNegocio(HttpStatus.CONFLICT, "COBROS_EN_CURSO",
                     "La cuenta tiene cobros sin estado final: espere a que terminen o desactívela");
         }
+        sinReembolsosPendientes(c);
         if (c.token != null) {
             directorio.eliminar(c.token);
         }
@@ -244,6 +250,17 @@ public class CuentasPasarelaServicio {
         c.modificadoEn = OffsetDateTime.now();
         cuentas.save(c);
         auditar("PAGOS.CUENTA_ELIMINADA", c, cambios);
+    }
+
+    /**
+     * Las devoluciones sin confirmar se consultan con las credenciales de la cuenta: con las de otro comercio o ambiente,
+     * la pasarela diría que no existen y se darían por no hechas.
+     */
+    private void sinReembolsosPendientes(CuentaPasarela c) {
+        if (reembolsos.pendientesDeCuenta(c.id)) {
+            throw new ErrorNegocio(HttpStatus.CONFLICT, "REEMBOLSO_PENDIENTE",
+                    "La cuenta tiene devoluciones sin confirmar: espere a que se resuelvan o ciérrelas primero");
+        }
     }
 
     // ---------- Auditoría ----------

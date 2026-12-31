@@ -13,6 +13,7 @@ import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 
@@ -22,6 +23,7 @@ import jakarta.persistence.PersistenceContext;
 import pe.gestion.compartido.api.AccesoModulo;
 import pe.gestion.compartido.api.CobrosEnLinea;
 import pe.gestion.compartido.error.ErrorNegocio;
+import pe.gestion.compartido.persistencia.EsperaBloqueos;
 import pe.gestion.compartido.seguridad.Modulos;
 import pe.gestion.pagos.datos.Pagos;
 import pe.gestion.pagos.datos.Pagos.Cobro;
@@ -154,10 +156,30 @@ public class CobrosServicio implements CobrosEnLinea {
     }
 
     @Override
-    public Reembolsado reembolsar(String referencia, BigDecimal monto, String motivo, String referenciaDevolucion) {
+    @Transactional(propagation = Propagation.MANDATORY)
+    public Reembolsado iniciarReembolso(String referencia, BigDecimal monto, String motivo,
+                                        String referenciaDevolucion) {
         UUID id = cobros.findByPedidoRef(referencia).map(c -> c.id)
                 .orElseThrow(() -> ErrorNegocio.noEncontrado("No hay un cobro en línea para " + referencia));
-        return reembolsos.reembolsar(id, monto, motivo, referenciaDevolucion);
+        return reembolsos.iniciar(id, monto, motivo, referenciaDevolucion);
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.NEVER)
+    public RespuestaReembolso pedirReembolso(UUID reembolsoId) {
+        return reembolsos.pedir(reembolsoId);
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public Reembolsado cerrarReembolso(UUID reembolsoId, RespuestaReembolso respuesta) {
+        return reembolsos.cerrar(reembolsoId, respuesta);
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void exigirSinReembolsoPendiente(String referencia) {
+        cobros.findByPedidoRef(referencia).ifPresent(c -> reembolsos.exigirSinPendienteBloqueando(c.id));
     }
 
     /**
@@ -189,6 +211,11 @@ public class CobrosServicio implements CobrosEnLinea {
     }
 
     private CobroInfo transicion(UUID cobroId, EstadoExterno ext, String origen, OffsetDateTime ahora) {
+        // Un pago aprobado después de vencer solo llega por notificación: cortarlo por esperar lo perdería. Lo demás se
+        // vuelve a consultar, y sin límite detendría el proceso que atiende a todas las empresas.
+        if (NOTIFICACION.equals(origen) && ext != null && APROBADO.equals(ext.estado())) {
+            EsperaBloqueos.sinLimite(em);
+        }
         Cobro c = em.find(Cobro.class, cobroId);
         if (c == null) {
             return null;

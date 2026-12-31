@@ -72,8 +72,7 @@ class PersonalTest extends PruebaIntegracion {
         assertThat(cese.texto("motivoCese")).isEqualTo("Renuncia voluntaria");
 
         // Ya no puede entrar a la empresa.
-        String acceso = login(correo, CLAVE).texto("tokenAcceso");
-        Respuesta sel = put_("/api/v1/auth/sesiones/actual/empresa", acceso, Map.of("empresaId", e.id()));
+        Respuesta sel = elegirEmpresa(login(correo, CLAVE), e.id());
         assertThat(sel.estado()).isEqualTo(403);
 
         // Su historial se conserva y no aparece en la programación de la sede.

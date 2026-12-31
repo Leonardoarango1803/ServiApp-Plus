@@ -14,6 +14,7 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
  * @param maxPoolPorEmpresa  conexiones máximas por empresa
  * @param maxPoolsAbiertos   pools de empresa abiertos a la vez
  * @param inactividadPool    tiempo sin uso tras el cual se cierra el pool de una empresa
+ * @param esperaBloqueo      tiempo máximo que una operación de empresa espera a otra; 0 lo quita
  */
 @ConfigurationProperties("app.bd")
 public record PropiedadesBd(
@@ -25,7 +26,8 @@ public record PropiedadesBd(
         @DefaultValue("10") int maxPoolControl,
         @DefaultValue("5") int maxPoolPorEmpresa,
         @DefaultValue("200") int maxPoolsAbiertos,
-        @DefaultValue("10m") Duration inactividadPool) {
+        @DefaultValue("10m") Duration inactividadPool,
+        @DefaultValue("10s") Duration esperaBloqueo) {
 
     public String url(String nombreBd) {
         return urlPlantilla.replace("{bd}", nombreBd);

@@ -22,6 +22,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import pe.gestion.compartido.contexto.ContextoEmpresa;
 import pe.gestion.compartido.error.RespuestaProblema;
+import pe.gestion.compartido.persistencia.EsperaBloqueos;
 import pe.gestion.compartido.seguridad.UsuarioActual;
 import pe.gestion.plataforma.control.AccesoSoporte;
 import pe.gestion.plataforma.control.Empresa;
@@ -195,8 +196,22 @@ class FiltroContextoEmpresa extends OncePerRequestFilter {
                 || uri.equals("/api/v1/registro") || uri.startsWith("/api/v1/registro/");
     }
 
+    /** Las rutas públicas consultan aquí los módulos de la empresa: sin conexión libre responden igual que las demás. */
     @Override
     protected void doFilterInternal(HttpServletRequest req, HttpServletResponse res, FilterChain chain)
+            throws ServletException, IOException {
+        try {
+            filtrar(req, res, chain);
+        } catch (RuntimeException e) {
+            if (!EsperaBloqueos.sinConexionLibre(e) || res.isCommitted()) {
+                throw e;
+            }
+            RespuestaProblema.escribir(res, mapper, HttpStatus.SERVICE_UNAVAILABLE, "EMPRESA_OCUPADA",
+                    "Hay muchas operaciones en curso. Vuelva a intentarlo en unos segundos");
+        }
+    }
+
+    private void filtrar(HttpServletRequest req, HttpServletResponse res, FilterChain chain)
             throws ServletException, IOException {
         String uri = req.getRequestURI();
         if (uri.startsWith(PASARELA_SIMULADA)) {

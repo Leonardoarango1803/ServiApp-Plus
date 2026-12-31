@@ -104,8 +104,4 @@ class RegistroController {
         // Sin cabecera responde el mismo 404 que con un token equivocado o una empresa inexistente.
         return registro.estado(empresaId, tokenEstado);
     }
-
-    static RegistroEmpresas.Solicitud solicitud(Registro r) {
-        return r.aSolicitud();
-    }
 }

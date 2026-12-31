@@ -7,6 +7,12 @@ spring:
   jackson:
     time-zone: America/Lima
     default-property-inclusion: non_null
+  mail:
+    properties:
+      # Sin límite, un servidor de correo que no contesta dejaría esperando a quien registra o invita.
+      mail.smtp.connectiontimeout: 10000
+      mail.smtp.timeout: 10000
+      mail.smtp.writetimeout: 10000
   mvc:
     problemdetails:
       enabled: true
@@ -69,6 +75,8 @@ app:
     max-pool-por-empresa: 5
     max-pools-abiertos: 200
     inactividad-pool: 10m
+    # Espera máxima de una operación de empresa por otra; 0s la deja sin límite.
+    espera-bloqueo: ${BD_ESPERA_BLOQUEO:10s}
   jwt:
     # Claves RSA en PEM (PKCS#8 / X.509). Si se dejan vacías se generan al arrancar (solo desarrollo).
     clave-privada: ${JWT_CLAVE_PRIVADA:}
@@ -83,6 +91,17 @@ app:
       # Vigencia del enlace de invitación y página del frontend que lo recibe (se le añade ?token=...).
       vigencia: 72h
       url-aceptacion: ${INVITACIONES_URL_ACEPTACION:}
+    contrasena:
+      # Vigencia del primer acceso (enlace o clave temporal) y página del frontend que recibe el enlace.
+      vigencia: 72h
+      url-enlace: ${CONTRASENA_URL_ENLACE:}
+    recuperacion:
+      # Vigencia del enlace de recuperación y máximo de enlaces por cuenta en una hora. Usa la misma página.
+      vigencia: 1h
+      maximo-por-hora: 3
+  sesion:
+    # La cookie de sesión solo viaja por HTTPS. Apagar únicamente en desarrollo, si se entra por HTTP desde otro equipo.
+    cookie-segura: ${SESION_COOKIE_SEGURA:true}
   plataforma:
     operador:
       correo: ${OPERADOR_CORREO:}
@@ -151,6 +170,8 @@ app:
     hilos: 1
 
 springdoc:
+  # Con el nombre corto, clases distintas que se llaman igual se pisan en el contrato.
+  use-fqn: true
   api-docs:
     path: /v3/api-docs
   swagger-ui:

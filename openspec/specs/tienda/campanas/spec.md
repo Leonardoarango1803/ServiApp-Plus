@@ -58,3 +58,14 @@ Una campaña SHALL durar hasta 366 días. Crearla o editarla con un período má
 #### Scenario: Campaña de dos años
 - **WHEN** un usuario crea la campaña "Aniversario" del 2027-01-01 al 2028-12-31
 - **THEN** el sistema responde 400 en `hasta` y no guarda la campaña
+
+### Requirement: Campaña con promociones y ventas de varias sedes
+Los resultados de una campaña y su período base SHALL contar solo las ventas de las sedes del usuario. La campaña SHALL mostrar solo las promociones que el usuario puede ver, y editarla MUST conservar las demás. Cancelar una campaña, o vincularle o quitarle una promoción, SHALL exigir acceso a las sedes de las promociones que cambian; sin él MUST responder 403 `SEDE_NO_PERMITIDA` sin guardar nada.
+
+#### Scenario: Resultados desde una tienda
+- **WHEN** la campaña vendió 70 unidades en CENTRO y 50 en NORTE, y un usuario de NORTE consulta sus resultados
+- **THEN** ve 50 unidades, comparadas con el período base de NORTE
+
+#### Scenario: Cancelar una campaña con una promoción de otra tienda
+- **WHEN** un usuario de NORTE cancela una campaña que incluye una promoción de CENTRO
+- **THEN** recibe 403, y la campaña y sus promociones siguen activas

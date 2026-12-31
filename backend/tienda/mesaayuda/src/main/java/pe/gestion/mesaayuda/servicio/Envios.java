@@ -20,8 +20,12 @@ import org.springframework.transaction.support.TransactionTemplate;
 import com.github.benmanes.caffeine.cache.Cache;
 import com.github.benmanes.caffeine.cache.Caffeine;
 
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.PersistenceContext;
+
 import pe.gestion.compartido.archivos.AlmacenArchivos;
 import pe.gestion.compartido.contexto.ContextoEmpresa;
+import pe.gestion.compartido.persistencia.EsperaBloqueos;
 import pe.gestion.mesaayuda.canales.CanalMensajeria;
 import pe.gestion.mesaayuda.datos.MesaAyuda;
 import pe.gestion.mesaayuda.datos.MesaAyuda.Adjunto;
@@ -58,6 +62,9 @@ public class Envios {
     private final Executor ejecutor;
     private final Cache<UUID, ReentrantLock> candados = Caffeine.newBuilder()
             .expireAfterAccess(Duration.ofMinutes(10)).build();
+
+    @PersistenceContext
+    private EntityManager em;
 
     Envios(MensajeRepositorio mensajes, ConversacionRepositorio conversaciones, ContactoRepositorio contactos,
            CanalRepositorio canales, AdjuntoRepositorio adjuntos, CanalesServicio canalesServicio, Adjuntos archivos,
@@ -152,6 +159,8 @@ public class Envios {
             String id = idExterno;
             String err = error;
             tx.executeWithoutResult(s -> mensajes.findById(mensajeId).ifPresent(m -> {
+                // El mensaje ya salió: su resultado se guarda aunque haya que esperar, para no enviarlo dos veces.
+                EsperaBloqueos.sinLimite(em);
                 m.intentos++;
                 m.actualizadoEn = OffsetDateTime.now();
                 if (id != null) {

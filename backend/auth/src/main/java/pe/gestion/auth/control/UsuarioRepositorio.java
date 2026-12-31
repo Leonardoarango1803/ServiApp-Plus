@@ -19,9 +19,12 @@ public interface UsuarioRepositorio extends JpaRepository<Usuario, UUID> {
     @Query("select u from Usuario u where u.rolOperador is not null order by lower(u.correo)")
     List<Usuario> operadores();
 
-    /** Bloquea a los administradores activos para validar que siempre quede uno. */
+    /**
+     * Bloquea a los administradores activos para validar que siempre quede uno. En orden y antes del turno de quien
+     * cambia: dos administradores que se cambian entre sí no se esperan mutuamente.
+     */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
-    @Query("select u from Usuario u where u.operador = true and u.rolOperador = 'ADMIN'")
+    @Query("select u from Usuario u where u.operador = true and u.rolOperador = 'ADMIN' order by u.id")
     List<Usuario> administradoresActivos();
 
     /**
@@ -37,4 +40,12 @@ public interface UsuarioRepositorio extends JpaRepository<Usuario, UUID> {
             WHERE id = ?1
             """, nativeQuery = true)
     int registrarFallo(UUID id, int maxIntentos, OffsetDateTime hasta);
+
+    /** Reinicia el contador de intentos sin tocar otra columna. */
+    @Modifying
+    @Query(value = """
+            UPDATE auth.usuario SET bloqueado_hasta = NULL, intentos_fallidos = 0
+            WHERE id = ?1 AND (intentos_fallidos <> 0 OR bloqueado_hasta IS NOT NULL)
+            """, nativeQuery = true)
+    int reiniciarIntentos(UUID id);
 }
