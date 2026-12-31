@@ -22,6 +22,38 @@ public final class RepositoriosEmpresa {
         MarcaEmpresa paraCambiar();
     }
 
+    public interface InicioRolRepositorio extends JpaRepository<InicioRol, UUID> {
+        /** Guarda o reemplaza el inicio del rol en una sola sentencia: dos cambios a la vez no chocan, gana el último. */
+        @org.springframework.data.jpa.repository.Modifying(clearAutomatically = true, flushAutomatically = true)
+        @Query(value = "INSERT INTO inicio_rol (rol_id, contenido, modificado_por, modificado_en)"
+                + " VALUES (:rol, CAST(:contenido AS jsonb), :por, now())"
+                + " ON CONFLICT (rol_id) DO UPDATE SET contenido = EXCLUDED.contenido,"
+                + " modificado_por = EXCLUDED.modificado_por, modificado_en = EXCLUDED.modificado_en",
+                nativeQuery = true)
+        void guardar(@org.springframework.data.repository.query.Param("rol") UUID rol,
+                     @org.springframework.data.repository.query.Param("contenido") String contenido,
+                     @org.springframework.data.repository.query.Param("por") UUID por);
+
+        @org.springframework.data.jpa.repository.Modifying(clearAutomatically = true, flushAutomatically = true)
+        @Query("delete from InicioRol i where i.rolId = ?1")
+        int borrar(UUID rolId);
+    }
+
+    public interface InicioUsuarioRepositorio extends JpaRepository<InicioUsuario, UUID> {
+        @org.springframework.data.jpa.repository.Modifying(clearAutomatically = true, flushAutomatically = true)
+        @Query(value = "INSERT INTO inicio_usuario (usuario_id, contenido, modificado_en)"
+                + " VALUES (:usuario, CAST(:contenido AS jsonb), now())"
+                + " ON CONFLICT (usuario_id) DO UPDATE SET contenido = EXCLUDED.contenido,"
+                + " modificado_en = EXCLUDED.modificado_en",
+                nativeQuery = true)
+        void guardar(@org.springframework.data.repository.query.Param("usuario") UUID usuario,
+                     @org.springframework.data.repository.query.Param("contenido") String contenido);
+
+        @org.springframework.data.jpa.repository.Modifying(clearAutomatically = true, flushAutomatically = true)
+        @Query("delete from InicioUsuario i where i.usuarioId = ?1")
+        int borrar(UUID usuarioId);
+    }
+
     public interface SedeRepositorio extends JpaRepository<Sede, UUID> {
         Optional<Sede> findByPrincipalTrue();
 

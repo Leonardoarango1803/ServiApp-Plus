@@ -21,14 +21,18 @@ public class UsuarioRol {
     private UUID usuarioId;
     @Id
     private UUID rolId;
+    /** Orden en que se dio el rol a la persona, desde 1: el primero es su rol principal. */
+    private int orden;
 
     protected UsuarioRol() {}
 
-    public UsuarioRol(UUID usuarioId, UUID rolId) {
+    public UsuarioRol(UUID usuarioId, UUID rolId, int orden) {
         this.usuarioId = usuarioId;
         this.rolId = rolId;
+        this.orden = orden;
     }
 
     public UUID getUsuarioId() { return usuarioId; }
     public UUID getRolId() { return rolId; }
+    public int getOrden() { return orden; }
 }

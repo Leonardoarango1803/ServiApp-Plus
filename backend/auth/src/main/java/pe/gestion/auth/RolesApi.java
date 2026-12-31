@@ -1,7 +1,11 @@
 package pe.gestion.auth;
 
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.regex.Pattern;
@@ -56,7 +60,9 @@ public class RolesApi {
         rol.reemplazarPermisos(permisos);
         UsuarioRol.Clave clave = new UsuarioRol.Clave(usuarioAdmin, rol.getId());
         if (!usuarioRoles.existsById(clave)) {
-            usuarioRoles.save(new UsuarioRol(usuarioAdmin, rol.getId()));
+            int siguiente = usuarioRoles.findByUsuarioId(usuarioAdmin).stream().mapToInt(UsuarioRol::getOrden).max()
+                    .orElse(0) + 1;
+            usuarioRoles.save(new UsuarioRol(usuarioAdmin, rol.getId(), siguiente));
         }
     }
 
@@ -74,8 +80,25 @@ public class RolesApi {
 
     /** Nombres de los roles del usuario en la empresa actual, ordenados. */
     @Transactional(readOnly = true)
-    public java.util.List<String> nombresDeRoles(UUID usuarioId) {
+    public List<String> nombresDeRoles(UUID usuarioId) {
         return roles.rolesDeUsuario(usuarioId).stream().map(Rol::getNombre).sorted().toList();
+    }
+
+    /** Un rol de la empresa, con sus permisos. */
+    public record RolResumen(UUID id, String nombre, boolean sistema, Set<String> permisos) {}
+
+    @Transactional(readOnly = true)
+    public Optional<RolResumen> rol(UUID rolId) {
+        return roles.findById(rolId).map(r -> new RolResumen(r.getId(), r.getNombre(), r.isSistema(),
+                Set.copyOf(r.getPermisos())));
+    }
+
+    /** Los roles de la persona en el orden en que se le dieron; el primero es el principal. */
+    @Transactional(readOnly = true)
+    public List<RolResumen> rolesOrdenados(UUID usuarioId) {
+        return roles.rolesDeUsuario(usuarioId).stream()
+                .map(r -> new RolResumen(r.getId(), r.getNombre(), r.isSistema(), Set.copyOf(r.getPermisos())))
+                .toList();
     }
 
     /** Rechaza la lista si algún rol no existe en la empresa. */
@@ -88,12 +111,22 @@ public class RolesApi {
         }
     }
 
+    /**
+     * Reemplaza los roles de la persona. Los que conserva mantienen su orden y los nuevos van al final, en el orden
+     * recibido: enviar los mismos roles en otro orden no cambia el principal. Al quitar el principal, lo es el siguiente.
+     */
     @Transactional
     public void asignarRoles(UUID usuarioId, Collection<UUID> rolIds) {
         exigirExistentes(rolIds);
+        Set<UUID> pedidos = new LinkedHashSet<>(rolIds);
+        List<UUID> orden = new ArrayList<>();
+        usuarioRoles.rolesEnOrden(usuarioId).stream().filter(pedidos::contains).forEach(orden::add);
+        pedidos.stream().filter(r -> !orden.contains(r)).forEach(orden::add);
         usuarioRoles.eliminarDeUsuario(usuarioId);
         usuarioRoles.flush();
-        rolIds.forEach(r -> usuarioRoles.save(new UsuarioRol(usuarioId, r)));
+        for (int i = 0; i < orden.size(); i++) {
+            usuarioRoles.save(new UsuarioRol(usuarioId, orden.get(i), i + 1));
+        }
         // Si alguien borró un rol en medio, falla aquí y quien llama puede deshacer lo suyo.
         usuarioRoles.flush();
     }

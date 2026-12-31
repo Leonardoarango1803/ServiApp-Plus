@@ -8,10 +8,18 @@ public final class EsquemaAnterior {
     /** Deshace V1_22 a V1_24 (precios y promociones). Va antes de SIN_NOTIFICACIONES. */
     /** Deshace V1_25 (simuladores). Va antes de SIN_PRECIOS. */
     /** Última versión de las migraciones de empresa. */
-    public static final String ULTIMA = "1.80";
+    public static final String ULTIMA = "1.82";
 
-    /** Deshace V1_74 a V1_80 y deja la base en la versión 1.73. Va al comienzo de SIN_MULTI_SEDE. */
-    public static final String HASTA_1_73 = """
+    /** Deshace V1_81 y V1_82 (orden de los roles e inicio por rol y persona) y deja la base en la versión 1.80. */
+    public static final String HASTA_1_80 = """
+            DROP TABLE inicio_usuario, inicio_rol;
+            DELETE FROM flyway_schema_history WHERE version = '1.82';
+            ALTER TABLE usuario_rol DROP COLUMN orden;
+            DELETE FROM flyway_schema_history WHERE version = '1.81';
+            """;
+
+    /** Deshace V1_74 a V1_82 y deja la base en la versión 1.73. Va al comienzo de SIN_MULTI_SEDE. */
+    public static final String HASTA_1_73 = HASTA_1_80 + """
             ALTER TABLE alquiler_cuota DROP COLUMN renta_completa, DROP COLUMN renta_devuelta;
             DELETE FROM lista_valor_item WHERE codigo IN ('DEVOLUCION_ALQUILER', 'ALQUILER_DEVUELTO');
             DELETE FROM flyway_schema_history WHERE version = '1.80';
@@ -30,7 +38,7 @@ public final class EsquemaAnterior {
             """;
 
     /**
-     * Deshace V1_80 (último mes del alquiler por días), V1_79 (minutos de espera de la mesa de ayuda), V1_78 (responsable del aviso), V1_77 (conteos de caja), V1_76 (una reversión por movimiento), V1_75 (teléfono sin verificar del chat web), V1_74 (huella del inicio del chat web), V1_67 a V1_73 (índices de las consultas diarias), V1_66 (reembolsos pendientes), V1_65 (sedes de un escenario), V1_64 (marca de la empresa), V1_59 a V1_63 (columna sede_id en las vistas de reportes: solo se borra su historial; las vistas que no
+     * Deshace V1_81 y V1_82 (orden de los roles e inicio), V1_80 (último mes del alquiler por días), V1_79 (minutos de espera de la mesa de ayuda), V1_78 (responsable del aviso), V1_77 (conteos de caja), V1_76 (una reversión por movimiento), V1_75 (teléfono sin verificar del chat web), V1_74 (huella del inicio del chat web), V1_67 a V1_73 (índices de las consultas diarias), V1_66 (reembolsos pendientes), V1_65 (sedes de un escenario), V1_64 (marca de la empresa), V1_59 a V1_63 (columna sede_id en las vistas de reportes: solo se borra su historial; las vistas que no
      * caen con las tablas de abajo conservan la columna, y al migrar de nuevo se reemplazan con las mismas columnas),
      * V1_58 (plano de almacenes), V1_55 a V1_57 (facturación electrónica: afectación al IGV, devoluciones y comprobantes), V1_54
      * (auditoría) y V1_49 a V1_53 (gestión multi-sede: acceso, traslados, precio y avisos; y la limpieza de permisos

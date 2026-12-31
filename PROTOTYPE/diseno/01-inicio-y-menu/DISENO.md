@@ -39,6 +39,8 @@ Cada rol entra viendo lo que le toca hacer, no solo cifras. Debajo del saludo, "
 2. El de cada rol. Lo arma quien administra desde su perfil, en "Inicio de cada rol", viendo la pantalla y el menú de ese rol.
 3. El de cada persona. Lo cambia con "Personalizar" y puede volver al de su rol.
 
+El backend guarda las tres capas y el orden en que se dieron los roles (`GET /api/v1/inicio` y `/api/v1/roles/{rolId}/inicio`). Trae dos originales: el del Administrador y uno para los demás roles, con el resumen, las tareas, la agenda y los primeros accesos que permitan. Los inicios de cajero, almacenero, encargados y contadora de la tabla son ejemplos de lo que la empresa puede armar para cada rol: el sistema no los adivina por el nombre.
+
 Cambiar el inicio de un rol no toca el de quien ya lo personalizó.
 
 Quien tiene varios roles puede agregar a su inicio las tarjetas de todos.
@@ -108,6 +110,4 @@ La campana reúne lo que vence: por cobrar, proveedores, gastos fijos, alquilere
 
 - **Logo y nombre de la empresa:** el backend ya los guarda (`GET /api/v1/marca` y `GET /api/v1/marca/logo`). Falta conectarlos al construir la aplicación.
 - **Tareas de hoy y agenda:** ya está decidido que salen de los otros módulos. Falta una consulta que las junte, porque hoy están repartidas.
-- **Orden de los roles:** no se revisó si el backend guarda cuál se le dio primero a cada persona. El inicio lo necesita.
-- **Dónde se guarda:** no se revisó si el backend ya tiene dónde guardar el inicio de un rol y el de una persona.
 - **Pantallas de cada módulo:** Ventas y Caja abren [su diseño](../04-ventas-y-caja/DISENO.md); Inventario, Almacenes y Precios, [el suyo](../05-productos-y-almacen/DISENO.md); Compras, [el suyo](../06-compras/DISENO.md); Mesa de ayuda, [el suyo](../07-clientes-y-mesa-de-ayuda/DISENO.md); Finanzas, [el suyo](../08-finanzas/DISENO.md); Personal y Planilla, [el suyo](../09-personal-y-planilla/DISENO.md); Reportes, [el suyo](../10-reportes/DISENO.md); Facturación, [el suyo](../11-facturacion/DISENO.md); Tienda web, [el suyo](../13-tienda-web/DISENO.md); Simuladores, [el suyo](../14-simuladores/DISENO.md); Promociones, [el suyo](../15-promociones/DISENO.md); Pagos en línea, [el suyo](../16-pagos-en-linea/DISENO.md); y Ajustes, [el suyo](../12-ajustes/DISENO.md), que abre quien administra. El círculo del perfil abre los ajustes personales: el paisaje y las tarjetas del inicio. Quien está en Personal también ve ahí sus turnos, días y pagos. En los demás aparece un aviso de que aún no están diseñados.
