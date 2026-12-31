@@ -13,10 +13,13 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import pe.gestion.auth.CuentasApi;
 import pe.gestion.compartido.archivos.AlmacenArchivos;
 import pe.gestion.compartido.archivos.Imagenes;
 import pe.gestion.compartido.contexto.ContextoEmpresa;
 import pe.gestion.compartido.error.ErrorNegocio;
+import pe.gestion.compartido.persistencia.EsperaBloqueos;
+import pe.gestion.compartido.seguridad.UsuarioActual;
 import pe.gestion.plataforma.control.Empresa;
 import pe.gestion.plataforma.control.Repositorios.EmpresaRepositorio;
 import pe.gestion.plataforma.datos.MarcaEmpresa;
@@ -44,11 +47,15 @@ public class MarcaEmpresas {
     /** Lo que muestra la aplicación; {@code logo} es la huella del logo, o nulo si no hay. */
     public record MarcaVisible(String nombre, boolean propia, String logo, boolean mostrarPie) {}
 
+    /** Con qué reconoce una persona a una de sus empresas; {@code logo} es la huella del logo, o nulo si no hay. */
+    public record MarcaPropia(String nombre, String logo) {}
+
     /** Lo guardado, se muestre o no: con {@code planDePrueba} la empresa ve la marca del producto. */
     public record MarcaGuardada(String nombreComercial, String razonSocial, String logo, boolean planDePrueba) {}
 
     public record Logo(String tipo, String sha256, byte[] contenido) {}
 
+    private final CuentasApi cuentas;
     private final MarcaEmpresaRepositorio marcas;
     private final EmpresaRepositorio empresas;
     private final Suscripciones suscripciones;
@@ -57,9 +64,10 @@ public class MarcaEmpresas {
     private final AlmacenArchivos archivos;
     private final TransactionTemplate txEmpresa;
 
-    MarcaEmpresas(MarcaEmpresaRepositorio marcas, EmpresaRepositorio empresas, Suscripciones suscripciones,
+    MarcaEmpresas(CuentasApi cuentas, MarcaEmpresaRepositorio marcas, EmpresaRepositorio empresas, Suscripciones suscripciones,
                   EstadoEmpresas estados, HistorialEmpresas historial, AlmacenArchivos archivos,
                   PlatformTransactionManager transactionManager) {
+        this.cuentas = cuentas;
         this.marcas = marcas;
         this.empresas = empresas;
         this.suscripciones = suscripciones;
@@ -88,6 +96,54 @@ public class MarcaEmpresas {
             throw sinLogo();
         }
         return logo(leer(e.getId()));
+    }
+
+    // ---- Empresas de la persona, haya elegido una o no ----
+
+    /** Con un plan de prueba va la razón social: el nombre del producto no serviría para distinguir empresas. */
+    public MarcaPropia propia(UUID empresaId) {
+        exigirPropia(empresaId);
+        Empresa e = conBaseDisponible(empresaId);
+        if (suscripciones.esPrueba(e.getPlanId())) {
+            return new MarcaPropia(e.getRazonSocial(), null);
+        }
+        MarcaEmpresa m = leerPropia(empresaId);
+        return new MarcaPropia(m.getNombreComercial() == null ? e.getRazonSocial() : m.getNombreComercial(),
+                m.getLogoSha256());
+    }
+
+    public Logo logoPropio(UUID empresaId) {
+        exigirPropia(empresaId);
+        Empresa e = conBaseDisponible(empresaId);
+        if (suscripciones.esPrueba(e.getPlanId())) {
+            throw sinLogo();
+        }
+        return logo(leerPropia(empresaId));
+    }
+
+    /** Una base que falla sin que la plataforma lo haya anotado todavía responde igual que una no disponible. */
+    private MarcaEmpresa leerPropia(UUID empresaId) {
+        try {
+            return leer(empresaId);
+        } catch (RuntimeException ex) {
+            if (EsperaBloqueos.sinConexionLibre(ex)) {
+                throw ex;
+            }
+            log.warn("No se pudo leer la marca de la empresa {}", empresaId, ex);
+            throw noDisponible();
+        }
+    }
+
+    /**
+     * La empresa viene en la dirección: la persona debe estar activa en ella ahora, diga lo que diga su token. Un
+     * acceso de soporte no la hace suya.
+     */
+    private void exigirPropia(UUID empresaId) {
+        boolean suya = UsuarioActual.accesoSoporte().isEmpty() && UsuarioActual.id()
+                .flatMap(u -> cuentas.membresia(u, empresaId)).orElse(false);
+        if (!suya) {
+            throw ErrorNegocio.noEncontrado("Empresa no encontrada");
+        }
     }
 
     // ---- Operadores ----
@@ -185,10 +241,14 @@ public class MarcaEmpresas {
                     "La empresa está en mantenimiento: intente de nuevo cuando termine");
         }
         if (!estados.de(id).map(v -> v.operable() && !v.noDisponible()).orElse(false)) {
-            throw new ErrorNegocio(HttpStatus.CONFLICT, "EMPRESA_NO_DISPONIBLE",
-                    "La base de datos de la empresa no está disponible");
+            throw noDisponible();
         }
         return e;
+    }
+
+    private static ErrorNegocio noDisponible() {
+        return new ErrorNegocio(HttpStatus.CONFLICT, "EMPRESA_NO_DISPONIBLE",
+                "La base de datos de la empresa no está disponible");
     }
 
     private Empresa conPlanPagado(UUID id) {

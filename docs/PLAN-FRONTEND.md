@@ -62,6 +62,7 @@ Al cerrar cada cambio se anota una fila. Al terminar la etapa 1 se recalculan la
 | `entrar-a-la-aplicacion` | 1. Entrar | 2,5 a 5 h de pantallas | Unos 45 min hasta lanzar la suite completa; falta la revisión de seguridad | Mismo día | 1 del contrato (83 nombres de datos se pisaban), corregido |
 | `pantallas-de-contrasena` | 1. Entrar | Sin estimar aparte | Unos 10 min hasta las pruebas en verde, más la revisión de seguridad | Mismo día | 1: con la tienda en preparación, un cliente nuevo leía que no tenía acceso a ninguna empresa; corregido |
 | `pantalla-de-invitacion` | 1. Entrar | Sin estimar aparte | Unos 20 min hasta las pruebas del navegador en verde, más la suite del backend | Mismo día | 1: la hora de los correos salía en UTC; corregido |
+| `marca-en-lista-de-empresas` | 1. Entrar | Sin estimar aparte | Unos 15 min hasta las pruebas del navegador en verde, más la suite del backend | Mismo día | 0 |
 
 ## Cuándo se da por terminada una pantalla
 

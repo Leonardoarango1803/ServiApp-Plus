@@ -6865,6 +6865,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/mis-empresas/{empresaId}/marca": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Nombre y logo de una empresa propia, para reconocerla al elegir; 404 si no es suya */
+        get: operations["propia"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/mis-empresas/{empresaId}/marca/logo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Logo de una empresa propia; 404 si no es suya, no tiene o su plan es de prueba */
+        get: operations["logoPropio"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/mesa-ayuda/metricas": {
         parameters: {
             query?: never;
@@ -14751,6 +14785,10 @@ export interface components {
             atributoMatrices?: string;
             matrices?: components["schemas"]["pe.gestion.inventario.servicio.MatrizStockServicio.Matriz"][];
             total?: number;
+        };
+        "pe.gestion.plataforma.marca.MarcaEmpresas.MarcaPropia": {
+            nombre?: string;
+            logo?: string;
         };
         "pe.gestion.mesaayuda.servicio.MetricasServicio.Celda": {
             /** Format: int32 */
@@ -28757,6 +28795,50 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["pe.gestion.inventario.servicio.MatrizStockServicio.MatrizModelo"];
+                };
+            };
+        };
+    };
+    propia: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                empresaId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["pe.gestion.plataforma.marca.MarcaEmpresas.MarcaPropia"];
+                };
+            };
+        };
+    };
+    logoPropio: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                empresaId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": string;
                 };
             };
         };

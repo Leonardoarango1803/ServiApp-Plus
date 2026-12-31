@@ -22,6 +22,7 @@ import pe.gestion.compartido.archivos.RespuestaImagen;
 import pe.gestion.plataforma.marca.MarcaEmpresas;
 import pe.gestion.plataforma.marca.MarcaEmpresas.Logo;
 import pe.gestion.plataforma.marca.MarcaEmpresas.MarcaGuardada;
+import pe.gestion.plataforma.marca.MarcaEmpresas.MarcaPropia;
 import pe.gestion.plataforma.marca.MarcaEmpresas.MarcaVisible;
 
 /** Marca de las empresas: la ven sus usuarios y la configuran los operadores. */
@@ -52,6 +53,20 @@ class MarcaController {
     @Operation(summary = "Logo de la empresa; 404 si no tiene o si su plan es de prueba")
     public ResponseEntity<byte[]> logoVisible() {
         return imagen(marcas.logoVisible());
+    }
+
+    // ---- Empresas de la persona, haya elegido una o no ----
+
+    @GetMapping("/mis-empresas/{empresaId}/marca")
+    @Operation(summary = "Nombre y logo de una empresa propia, para reconocerla al elegir; 404 si no es suya")
+    public MarcaPropia propia(@PathVariable UUID empresaId) {
+        return marcas.propia(empresaId);
+    }
+
+    @GetMapping("/mis-empresas/{empresaId}/marca/logo")
+    @Operation(summary = "Logo de una empresa propia; 404 si no es suya, no tiene o su plan es de prueba")
+    public ResponseEntity<byte[]> logoPropio(@PathVariable UUID empresaId) {
+        return imagen(marcas.logoPropio(empresaId));
     }
 
     // ---- Operadores ----

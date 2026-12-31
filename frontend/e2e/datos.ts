@@ -20,6 +20,9 @@ export interface Datos {
   empresa: string
   alma: string
   rolCajero: string
+  /** Trabaja en Boutique Alma y en dos que se llaman Tienda Kusi: `kusi` es la que tiene logo. */
+  varias: string
+  kusi: string
 }
 
 const CARTAS = join(import.meta.dirname, '.cartas.jsonl')

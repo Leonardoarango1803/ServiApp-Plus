@@ -223,4 +223,150 @@ class MarcaEmpresasTest extends PruebaBackoffice {
         delete_(urlMarca(e.id()) + "/logo", ventas.token());
         assertThat(eventos(e.id())).hasSize(4);
     }
+
+    // ---------- Marca de las empresas de una persona (cambio marca-en-lista-de-empresas) ----------
+
+    private static String urlPropia(UUID empresa) {
+        return "/api/v1/mis-empresas/" + empresa + "/marca";
+    }
+
+    private void exigirPropia(String token, UUID empresa, String nombre, String logo) {
+        Respuesta r = get_(urlPropia(empresa), token);
+        assertThat(r.estado()).as(r.cuerpo().toString()).isEqualTo(200);
+        assertThat(r.texto("nombre")).isEqualTo(nombre);
+        assertThat(r.cuerpo().path("logo").asText(null)).isEqualTo(logo);
+    }
+
+    private void exigirAjena(String token, UUID empresa) {
+        for (String url : List.of(urlPropia(empresa), urlPropia(empresa) + "/logo")) {
+            Respuesta r = get_(url, token);
+            assertThat(r.estado()).as(url + " " + r.cuerpo()).isEqualTo(404);
+            assertThat(r.cuerpo().path("detail").asText()).isEqualTo("Empresa no encontrada");
+        }
+    }
+
+    /** Persona activa en esas empresas, que inició sesión y todavía no eligió ninguna. */
+    private String sinElegir(String correo, EmpresaPrueba... empresas) {
+        for (EmpresaPrueba e : empresas) {
+            assertThat(invitarYAceptar(e.token(), Map.of("correo", correo, "nombre", "Ana",
+                    "roles", rolMinimo(e.token()))).estado()).isEqualTo(201);
+        }
+        return login(correo, CLAVE).texto("tokenAcceso");
+    }
+
+    @Test
+    void antesDeElegirVeLaMarcaDeCadaEmpresaSuya() {
+        EmpresaPrueba a = empresaConPlan("BASICO");
+        EmpresaPrueba b = empresaConPlan("BASICO");
+        cambiarNombreComercial(a.id(), "Mercado Don Julio");
+        String huella = exigirLogo(subirLogo(a.id(), tokenOperador(), png(128, 64)));
+        String ana = sinElegir("ana" + a.ruc() + "@empresa.test", a, b);
+
+        assertThat(get_(MARCA, ana).codigo()).isEqualTo("EMPRESA_NO_SELECCIONADA");
+        exigirPropia(ana, a.id(), "Mercado Don Julio", huella);
+        exigirPropia(ana, b.id(), "Empresa " + b.ruc(), null);
+        MockHttpServletResponse logo = descargarLogo(urlPropia(a.id()) + "/logo", ana);
+        assertThat(logo.getStatus()).isEqualTo(200);
+        assertThat(logo.getHeader("X-Content-Type-Options")).isEqualTo("nosniff");
+        assertThat(logo.getHeader("Cache-Control")).contains("private").contains("no-cache");
+        assertThat(logo.getContentAsByteArray()).isEqualTo(png(128, 64));
+        assertThat(get_(urlPropia(b.id()) + "/logo", ana).estado()).isEqualTo(404);
+
+        // Desde dentro de B también ve la de A, sin dejar de estar en B.
+        exigirPropia(tokenEmpresa("ana" + a.ruc() + "@empresa.test", CLAVE, b.id()), a.id(), "Mercado Don Julio", huella);
+    }
+
+    @Test
+    void enLaPruebaLaEmpresaPropiaVaConSuRazonSocial() {
+        EmpresaPrueba e = nuevaEmpresa();
+        String pago = pagar(e.id(), "BASICO", 49.90).texto("id");
+        cambiarNombreComercial(e.id(), "Don Julio");
+        exigirLogo(subirLogo(e.id(), tokenOperador(), png(100, 100)));
+        assertThat(post_("/api/v1/plataforma/empresas/" + e.id() + "/pagos/" + pago + "/anulacion", tokenOperador(),
+                Map.of("motivo", "Pago duplicado")).estado()).isEqualTo(200);
+        exigirPropia(e.token(), e.id(), "Empresa " + e.ruc(), null);
+        assertThat(get_(urlPropia(e.id()) + "/logo", e.token()).estado()).isEqualTo(404);
+    }
+
+    @Test
+    void unaEmpresaAjenaRespondeIgualQueUnaQueNoExiste() {
+        EmpresaPrueba suya = empresaConPlan("BASICO");
+        EmpresaPrueba ajena = empresaConPlan("BASICO");
+        exigirLogo(subirLogo(ajena.id(), tokenOperador(), png(100, 100)));
+        String correo = "ana" + suya.ruc() + "@empresa.test";
+        String ana = sinElegir(correo, suya);
+        exigirAjena(ana, ajena.id());
+        exigirAjena(ana, UUID.randomUUID());
+        // Invitada, sin aceptar.
+        Respuesta invitada = post_("/api/v1/usuarios", ajena.token(),
+                Map.of("correo", correo, "nombre", "Ana", "roles", rolMinimo(ajena.token())));
+        assertThat(invitada.estado()).isEqualTo(201);
+        exigirAjena(ana, ajena.id());
+
+        // El equipo y un acceso de soporte tampoco pasan por aquí.
+        OperadorPrueba soporte = operador("SOPORTE");
+        exigirAjena(soporte.token(), suya.id());
+        String deSoporte = post_("/api/v1/plataforma/empresas/" + suya.id() + "/soporte", soporte.token(),
+                Map.of("motivo", "Revisar la marca", "minutos", 30, "modo", "LECTURA")).texto("token");
+        assertThat(get_(MARCA, deSoporte).estado()).isEqualTo(200);
+        exigirAjena(deSoporte, suya.id());
+        assertThat(get_(urlPropia(suya.id()), null).estado()).isEqualTo(401);
+    }
+
+    @Test
+    void alQuitarleElAccesoDejaDeVerLaMarca() {
+        EmpresaPrueba a = empresaConPlan("BASICO");
+        String correo = "ana" + a.ruc() + "@empresa.test";
+        String ana = sinElegir(correo, a);
+        exigirPropia(ana, a.id(), "Empresa " + a.ruc(), null);
+        String id = filas(CONTROL, "SELECT id FROM auth.usuario WHERE correo = '" + correo + "'").get(0).get("id").toString();
+        assertThat(patch_("/api/v1/usuarios/" + id + "/estado", a.token(), Map.of("activo", false)).estado()).isEqualTo(204);
+        exigirAjena(ana, a.id());
+    }
+
+    @Test
+    void unaEmpresaEnMantenimientoNoImpideVerLaOtra() {
+        EmpresaPrueba a = empresaConPlan("BASICO");
+        EmpresaPrueba b = empresaConPlan("BASICO");
+        String ana = sinElegir("ana" + a.ruc() + "@empresa.test", a, b);
+        sql(CONTROL, "UPDATE plataforma.empresa SET en_mantenimiento = TRUE WHERE id = '" + a.id() + "'");
+        for (String url : List.of(urlPropia(a.id()), urlPropia(a.id()) + "/logo")) {
+            Respuesta r = get_(url, ana);
+            assertThat(r.estado()).isEqualTo(409);
+            assertThat(r.codigo()).isEqualTo("EMPRESA_EN_MANTENIMIENTO");
+        }
+        exigirPropia(ana, b.id(), "Empresa " + b.ruc(), null);
+    }
+
+    @Test
+    void laMarcaPropiaSegunElEstadoDeLaEmpresa() {
+        EmpresaPrueba e = empresaConPlan("BASICO");
+        cambiarNombreComercial(e.id(), "Don Julio");
+        exigirLogo(subirLogo(e.id(), tokenOperador(), png(100, 100)));
+        String ana = sinElegir("ana" + e.ruc() + "@empresa.test", e);
+        for (String estado : List.of("SUSPENDIDA", "VENCIDA", "DADA_DE_BAJA")) {
+            sql(CONTROL, "UPDATE plataforma.empresa SET estado = '" + estado + "' WHERE id = '" + e.id() + "'");
+            assertThat(get_(urlPropia(e.id()), ana).texto("nombre")).as(estado).isEqualTo("Don Julio");
+        }
+        sql(CONTROL, "UPDATE plataforma.empresa SET estado = 'ERROR_APROVISIONAMIENTO' WHERE id = '" + e.id() + "'");
+        exigirNoDisponible(ana, e.id());
+
+        // Su base falla y la plataforma todavía no lo sabe.
+        sql(CONTROL, "UPDATE plataforma.empresa SET estado = 'ACTIVA' WHERE id = '" + e.id() + "'");
+        sql(baseDe(e.id()), "ALTER TABLE marca_empresa RENAME TO marca_fuera");
+        try {
+            exigirNoDisponible(ana, e.id());
+        } finally {
+            sql(baseDe(e.id()), "ALTER TABLE marca_fuera RENAME TO marca_empresa");
+        }
+        assertThat(get_(urlPropia(e.id()), ana).texto("nombre")).isEqualTo("Don Julio");
+    }
+
+    private void exigirNoDisponible(String token, UUID empresa) {
+        for (String url : List.of(urlPropia(empresa), urlPropia(empresa) + "/logo")) {
+            Respuesta r = get_(url, token);
+            assertThat(r.estado()).as(url + " " + r.cuerpo()).isEqualTo(409);
+            assertThat(r.codigo()).isEqualTo("EMPRESA_NO_DISPONIBLE");
+        }
+    }
 }

@@ -211,6 +211,9 @@ a.enlace { display: inline-flex; align-items: center }
   width: 50px; height: 50px; border-radius: 16px; flex: none; display: grid; place-items: center; font-weight: 600;
   background: var(--suave);
 }
+.iniciales.logo { background: #fff; padding: 5px; overflow: hidden }
+.iniciales img { width: 100%; height: 100%; object-fit: contain }
+.empresas .nombre > .chico { display: block; overflow-wrap: anywhere }
 
 /* Marco de la aplicación */
 .charco {

@@ -62,6 +62,9 @@ export async function llamar(metodo: string, ruta: string, token: string | null,
   return texto ? JSON.parse(texto) : null
 }
 
+/** Logo ancho de mentira, de 300 × 120. */
+const LOGO = 'iVBORw0KGgoAAAANSUhEUgAAASwAAAB4BAMAAAC6O9ITAAAAGFBMVEXWRUEAAAD/////0loAAAAAAAAAAAAAAABfoKrfAAAACHRSTlP/AP//AAAAAL8MOAcAAAIBSURBVHja7ZtNboQwDEa/OHOAsOu6J4g09z/CqJyg6rqbyQVSuoCR+Ekiikb4G9XZJbB4enaMg8B1YBwCwzIswzIsw3rCuMwnQ9JEmT9vXEcCtQQTIirct7buFDnlwtLWwJHqwzKIBBFcBG3CSjSlIc2wBhqqCUXIZE0sQiZrghE2WSONsMkacYROFpAAoZMFDMz9VqKDShC+GAKDNc3HW1Wa4S7VS1cAyL1WO5jqUHpggjYVfKTB8tfaRBUrNqen5FYzgmr5VbDld6woYMVdS2djldR4fay4YxOcj1UW47WxKl6iLlZNi9fFqlqJ2gWCYVz2xmp15f3JHD9fLVuNUEUL4mtgtcqAN1srrGZaR7NlWIex2pvNmy3DMizDMizDej5Wbt6azZZhHcfqW7f2Zkt2b7ZsufUiWD1Hxq9fJOW9qfX5L4O4PmV9v1Vu/FBN+cxQHgpn0oquD+UCkRlkFU7wRV0nyyrsxEwgq/S+o6DrbFmlupX1ZUHCdu22pupBYGvz+DufqoyVb7WJcmNz04wgANfVvrHW/MbGkX6RJAiEWMF6+b9hOcLUgoAwuQLxgczxxRACviiGEcvRyRpzK7DJGrEcm6xpJwYyWROWI5P1qFuBS9YDy7FwdctHtWMK4fy3SYa/27ptY0MQx27Wy8+WKf99te7UsAzLsAzr+PgFKx1Z51G9O6QAAAAASUVORK5CYII='
+
 async function hasta<T>(que: string, busca: () => Promise<T | undefined> | T | undefined): Promise<T> {
   for (let i = 0; i < 120; i++) {
     const x = await busca()
@@ -145,7 +148,27 @@ export default async function preparar() {
       await invitar(tAlma, otraEmpresa[p] = `alma-${p}-${marca}@tienda.test`, deAlma, true)
       await invitar(tUno, presta[p] = `presta-${p}-${marca}@tienda.test`, cajero, true)
     }
-    const datos: Datos = { una, dos, cajero: deCaja, sinEmpresa: sin, retirado, olvida, presta, otraEmpresa, empresa: uno, alma, rolCajero: cajero }
+    // Dos empresas que se llaman igual para sus clientes, y solo una con logo.
+    const kusi = await Promise.all(['Inversiones Kusi S.A.C.', 'Comercial Kusi Norte E.I.R.L.'].map(async (razon, i) => {
+      const admin = `kusi${i}-${marca}@tienda.test`
+      const id = await crear(razon, admin)
+      await lista(admin, id)
+      await llamar('PUT', `/plataforma/empresas/${id}/marca`, operador, { nombreComercial: 'Tienda Kusi' })
+      return { id, admin }
+    }))
+    const cuerpo = new FormData()
+    cuerpo.set('archivo', new Blob([Buffer.from(LOGO, 'base64')], { type: 'image/png' }), 'logo.png')
+    const subida = await fetch(`${API}/api/v1/plataforma/empresas/${kusi[0]!.id}/marca/logo`,
+      { method: 'PUT', headers: { Authorization: `Bearer ${operador}` }, body: cuerpo })
+    if (!subida.ok) throw new Error(`Logo: ${subida.status} ${await subida.text()}`)
+    const varias = `varias-${marca}@tienda.test`
+    await invitar(tAlma, varias, deAlma, true)
+    for (const k of kusi) {
+      const t = await tokenDe(k.admin, k.id)
+      await invitar(t, varias, (await llamar('GET', '/roles', t))[0].id, false)
+    }
+
+    const datos: Datos = { una, dos, cajero: deCaja, sinEmpresa: sin, retirado, olvida, presta, otraEmpresa, empresa: uno, alma, rolCajero: cajero, varias, kusi: kusi[0]!.id }
     writeFileSync(join(import.meta.dirname, ARCHIVO), JSON.stringify(datos))
     // El buzón sigue abierto: las pruebas reciben enlaces.
     return correo.cerrar

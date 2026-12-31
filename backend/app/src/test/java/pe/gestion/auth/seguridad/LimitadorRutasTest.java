@@ -48,6 +48,7 @@ class LimitadorRutasTest {
     void otrasRutasNoSeLimitan() throws Exception {
         for (int i = 0; i < 5; i++) {
             assertThat(estado("GET", "/api/v1/productos", "10.0.0.3")).isEqualTo(200);
+            assertThat(estado("GET", "/api/v1/mis-empresas/123/marca", "10.0.0.3")).isEqualTo(200);
         }
     }
 }

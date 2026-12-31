@@ -193,6 +193,7 @@ class FiltroContextoEmpresa extends OncePerRequestFilter {
 
     private static boolean rutaSinEmpresa(String uri) {
         return !uri.startsWith("/api/") || uri.startsWith("/api/v1/auth/") || uri.startsWith("/api/v1/plataforma/")
+                || uri.startsWith("/api/v1/mis-empresas/")
                 || uri.equals("/api/v1/registro") || uri.startsWith("/api/v1/registro/");
     }
 

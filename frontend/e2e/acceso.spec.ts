@@ -56,6 +56,52 @@ test('con dos empresas elige una y después la cambia sin escribir su contraseñ
   await expect(page.getByRole('button', { name: /Mercado Don Julio/ })).toBeDisabled()
 })
 
+test('reconoce sus empresas por su nombre comercial y su logo, y si se llaman igual por su razón social', async ({ page }) => {
+  await page.goto('/entrar')
+  await escribir(page, datos().varias)
+  const fila = (texto: string) => page.getByRole('button', { name: texto })
+  const conLogo = fila('Tienda Kusi Inversiones Kusi S.A.C.')
+  await expect(conLogo).toBeVisible()
+  await expect(fila('Tienda Kusi Comercial Kusi Norte E.I.R.L.')).toBeVisible()
+  await expect(fila('Boutique Alma')).toHaveText('BABoutique Alma')
+  await expect.poll(() => conLogo.locator('img').evaluate((i: HTMLImageElement) => i.naturalWidth)).toBe(300)
+  await expect(page.locator('.empresas img')).toHaveCount(1)
+  await sinDesborde(page)
+
+  await conLogo.click()
+  await enInicio(page)
+  await page.getByRole('button', { name: 'Tu cuenta' }).click()
+  await expect(conLogo).toBeDisabled()
+  await expect(conLogo.locator('img')).toBeVisible()
+  await sinDesborde(page)
+  await fila('Tienda Kusi Comercial').click()
+  await enInicio(page)
+  await page.getByRole('button', { name: 'Tu cuenta' }).click()
+  await expect(fila('Tienda Kusi Comercial')).toBeDisabled()
+})
+
+test('si no llega la marca de una empresa, la ve con su razón social y la elige igual', async ({ page }) => {
+  await page.route(`**/api/v1/mis-empresas/${datos().kusi}/marca`, (r) => r.fulfill({ status: 503, json: {} }))
+  await page.goto('/entrar')
+  await escribir(page, datos().varias)
+  await expect(page.getByRole('button', { name: 'Tienda Kusi' })).toHaveCount(1)
+  await page.getByRole('button', { name: 'Inversiones Kusi S.A.C.' }).click()
+  await enInicio(page)
+})
+
+test('puede elegir mientras las marcas todavía no llegan', async ({ page }) => {
+  let soltar = () => {}
+  const espera = new Promise<void>((r) => { soltar = r })
+  await page.route('**/api/v1/mis-empresas/**', async (r) => { await espera; await r.continue().catch(() => {}) })
+  await page.goto('/entrar')
+  await escribir(page, datos().varias)
+  await page.getByRole('button', { name: 'Boutique Alma' }).click()
+  await enInicio(page)
+  soltar()
+  await page.getByRole('button', { name: 'Tu cuenta' }).click()
+  await expect(page.getByRole('button', { name: 'Tienda Kusi' })).toHaveCount(2)
+})
+
 test('una empresa en preparación se ve y no se puede elegir', async ({ page }) => {
   await page.route('**/api/v1/auth/sesiones', async (r) => {
     const respuesta = await r.fetch()
