@@ -27,6 +27,10 @@ public class AlquilerCuota {
     private boolean moraFijada;
     private BigDecimal pagadoRenta = BigDecimal.ZERO;
     private BigDecimal pagadoMora = BigDecimal.ZERO;
+    /** Renta antes de cobrar el último mes por días; nula si no se ajustó. */
+    private BigDecimal rentaCompleta;
+    /** Renta pagada de más al cobrar el último mes por días, que se usó o se devolvió al finalizar. */
+    private BigDecimal rentaDevuelta = BigDecimal.ZERO;
 
     public AlquilerCuota() {}
 
@@ -49,4 +53,8 @@ public class AlquilerCuota {
     public void setPagadoRenta(BigDecimal pagadoRenta) { this.pagadoRenta = pagadoRenta; }
     public BigDecimal getPagadoMora() { return pagadoMora; }
     public void setPagadoMora(BigDecimal pagadoMora) { this.pagadoMora = pagadoMora; }
+    public BigDecimal getRentaCompleta() { return rentaCompleta; }
+    public void setRentaCompleta(BigDecimal rentaCompleta) { this.rentaCompleta = rentaCompleta; }
+    public BigDecimal getRentaDevuelta() { return rentaDevuelta; }
+    public void setRentaDevuelta(BigDecimal rentaDevuelta) { this.rentaDevuelta = rentaDevuelta; }
 }

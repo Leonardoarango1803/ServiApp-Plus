@@ -95,6 +95,23 @@ public final class CalculoPeriodos {
         return r.setScale(2, RoundingMode.HALF_UP);
     }
 
+    /** Renta del último mes por días: días usados, días del mes y monto. */
+    public record RentaPorDias(int usados, int delMes, BigDecimal monto) {}
+
+    /**
+     * Renta del mes de {@code fin} por los días usados: desde el primero del mes, o desde el inicio del contrato si cae
+     * en ese mes, hasta el fin, los dos incluidos, sobre los días del calendario de ese mes. A dos decimales, con la
+     * mitad hacia arriba (cambio cobrar-ultimo-mes-alquiler).
+     */
+    public static RentaPorDias rentaPorDias(BigDecimal renta, LocalDate inicio, LocalDate fin) {
+        LocalDate desde = mes(fin).equals(mes(inicio)) && inicio.isAfter(mes(fin)) ? inicio : mes(fin);
+        int usados = (int) ChronoUnit.DAYS.between(desde, fin) + 1;
+        int delMes = fin.lengthOfMonth();
+        BigDecimal monto = renta.multiply(BigDecimal.valueOf(usados)).divide(BigDecimal.valueOf(delMes), 2,
+                RoundingMode.HALF_UP);
+        return new RentaPorDias(usados, delMes, monto);
+    }
+
     /** Parte de un monto real: un monto fijo o un porcentaje redondeado a céntimos. */
     public static BigDecimal parte(String tipo, BigDecimal valor, BigDecimal montoReal) {
         if ("PORCENTAJE".equals(tipo)) {
