@@ -45,18 +45,22 @@ export function ElegirEmpresa() {
   if (!empresas.length) {
     return (
       <Portada abiertos={1}>
-        <h1>No tienes acceso a ninguna empresa</h1>
-        <p>Tu cuenta sigue activa. Si trabajas en una tienda, pide a quien la administra que te dé acceso.</p>
-        <div className="formulario">{salir}</div>
+        <h1 tabIndex={-1}>Todavía no puedes entrar a una empresa</h1>
+        <p>Si tu tienda es nueva, la estamos preparando: tarda unos minutos. Si trabajas en una tienda, pide a quien la administra que te dé acceso.</p>
+        <div className="formulario">
+          {/* Al recargar, la sesión se renueva y trae la lista actual. */}
+          <button type="button" className="boton" onClick={() => location.reload()}>Ver si ya está lista</button>
+          {salir}
+        </div>
       </Portada>
     )
   }
   if (unica && !error) {
-    return <Portada abiertos={6}><h1>Entrando…</h1><p role="status">Abrimos {empresas[0]!.razonSocial}.</p></Portada>
+    return <Portada abiertos={6}><h1 tabIndex={-1}>Entrando…</h1><p role="status">Abrimos {empresas[0]!.razonSocial}.</p></Portada>
   }
   return (
     <Portada abiertos={4}>
-      <h1>Elige tu empresa</h1>
+      <h1 tabIndex={-1}>Elige tu empresa</h1>
       <ListaEmpresas empresas={empresas} ocupado={ocupado} alElegir={(id) => void elegir(id)} />
       <div className="formulario"><p className="error" role="alert">{error}</p>{salir}</div>
     </Portada>

@@ -34,7 +34,7 @@ export interface RespuestaSesion {
 }
 
 /** Por qué se dejó la pantalla en la que estaba la persona. */
-export type Motivo = 'terminada' | 'cambio' | 'salida'
+export type Motivo = 'terminada' | 'cambio' | 'salida' | 'clave'
 
 export interface Entorno {
   fetch: typeof fetch
@@ -110,6 +110,12 @@ export class GestorSesion {
     return this.e.turno(async () => this.guardar(await this.pedirSesion(AUTH, { correo, clave })))
   }
 
+  /** Primer ingreso: cambia la clave temporal por la contraseña propia y entra. */
+  async crearClave(correo: string, claveTemporal: string, clave: string): Promise<Sesion> {
+    return this.e.turno(async () => this.guardar(
+      await this.pedirSesion('/api/v1/auth/clave-inicial', { correo, claveTemporal, clave })))
+  }
+
   async elegirEmpresa(empresaId: string): Promise<Sesion> {
     // Renovar toma el mismo turno que elegir: va antes de pedirlo, para no esperarse a sí mismo.
     await this.renovarSiVence()
@@ -141,12 +147,12 @@ export class GestorSesion {
   }
 
   /** Cierra la sesión en el sistema y en todas las pestañas. Sin conexión, el cierre se completa al volver. */
-  async salir(): Promise<void> {
+  async salir(motivo: 'salida' | 'clave' = 'salida'): Promise<void> {
     this.saliendo = true
     this.e.almacen.setItem(MARCA, POR_CERRAR)
     this.olvidar()
     await this.cerrarPendiente()
-    this.e.dejarPagina('salida')
+    this.e.dejarPagina(motivo)
   }
 
   /** Había una sesión al abrir la página, pero el sistema ya no la acepta. */
@@ -158,6 +164,18 @@ export class GestorSesion {
   /** Otra pestaña escribió la marca. */
   alCambiarMarca(): void {
     this.comprobarPestana()
+  }
+
+  /** Hay una sesión en este navegador, aunque la haya abierto otra pestaña. */
+  readonly haySesion = () => {
+    const marca = this.marca()
+    return marca !== null && marca !== POR_CERRAR
+  }
+
+  /** Como `alCambiarMarca`, para una página que no depende de la sesión: olvida la que ya no vale, sin irse. */
+  soltar(): void {
+    if (this.actual && this.marca() !== huella(this.actual)) this.actual = null
+    this.avisar()
   }
 
   // ---- Llamadas a la API ----

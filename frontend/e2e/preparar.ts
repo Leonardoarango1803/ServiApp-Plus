@@ -1,7 +1,7 @@
 import { writeFileSync } from 'node:fs'
 import { createServer } from 'node:net'
 import { join } from 'node:path'
-import { API, ARCHIVO, CLAVE, type Datos } from './datos'
+import { API, ARCHIVO, CLAVE, guardarCarta, plana, vaciarCartas, type Datos } from './datos'
 
 /** Correo saliente de mentira: solo guarda lo que recibe, para sacar los enlaces de invitación. */
 function buzon(puerto: number) {
@@ -19,6 +19,7 @@ function buzon(puerto: number) {
         texto = texto.slice(fin + (cuerpo ? 5 : 2))
         if (cuerpo) {
           cartas.push(parte)
+          guardarCarta(parte)
           cuerpo = false
           s.write('250 ok\r\n')
         } else if (/^DATA/i.test(parte)) {
@@ -73,20 +74,26 @@ async function hasta<T>(que: string, busca: () => Promise<T | undefined> | T | u
 const entrar = async (correo: string) =>
   (await llamar('POST', '/auth/sesiones', null, { correo, clave: CLAVE }))
 
+export const tokenOperador = async () => (await llamar('POST', '/auth/sesiones', null,
+  { correo: 'operador@serviapp.test', clave: CLAVE })).tokenAcceso as string
+
+/** `PANTALLA` devuelve la clave temporal y `CORREO` envía el enlace. */
+export function crearEmpresa(operador: string, razonSocial: string, admin: string, entrega: 'PANTALLA' | 'CORREO') {
+  const ruc = `20${String(Math.floor(Math.random() * 1e9)).padStart(9, '0')}`
+  return llamar('POST', '/plataforma/empresas', operador, {
+    empresa: { ruc, razonSocial, rubro: 'GENERAL', correoContacto: admin, administrador: { correo: admin, nombre: 'Ana' } },
+    plan: 'PRO', prioritaria: false, entrega,
+  })
+}
+
 export default async function preparar() {
+  vaciarCartas()
   const correo = await buzon(Number(process.env.CORREO_PUERTO ?? 12525))
   try {
     const marca = Date.now().toString(36)
-    const operador = (await llamar('POST', '/auth/sesiones', null,
-      { correo: 'operador@serviapp.test', clave: CLAVE })).tokenAcceso
-    let n = 0
+    const operador = await tokenOperador()
     const crear = async (razonSocial: string, admin: string) => {
-      const ruc = `20${String(Date.now() + ++n).slice(-9)}`
-      const e = await llamar('POST', '/plataforma/empresas', operador, {
-        empresa: { ruc, razonSocial, rubro: 'GENERAL', correoContacto: admin,
-          administrador: { correo: admin, nombre: 'Ana' } },
-        plan: 'PRO', prioritaria: false, entrega: 'PANTALLA',
-      })
+      const e = await crearEmpresa(operador, razonSocial, admin, 'PANTALLA')
       await llamar('POST', '/auth/clave-inicial', null,
         { correo: admin, claveTemporal: e.accesoNuevo.claveTemporal, clave: CLAVE })
       return (e.id ?? e.empresaId) as string
@@ -101,10 +108,7 @@ export default async function preparar() {
         const i = correo.cartas.findIndex((c) => c.includes(a))
         if (i < 0) return undefined
         const [carta] = correo.cartas.splice(i, 1)
-        const plano = /base64/i.test(carta!)
-          ? Buffer.from(carta!.split('\r\n\r\n').slice(1).join(''), 'base64').toString('utf8')
-          : carta!.replace(/=\r\n/g, '').replace(/=3D/g, '=')
-        return /token=([\w-]+)/.exec(plano)?.[1]
+        return /token=([\w-]+)/.exec(plana(carta!))?.[1]
       })
       await llamar('POST', '/auth/invitaciones/aceptacion', null, { token: enlace, ...(clave ? { clave: CLAVE } : {}) })
       return u.id as string
@@ -131,9 +135,18 @@ export default async function preparar() {
       const c = `retira-${p}-${marca}@tienda.test`
       retirado[p] = { correo: c, id: await invitar(tUno, c, cajero, true) }
     }
-    const datos: Datos = { una, dos, cajero: deCaja, sinEmpresa: sin, retirado, empresa: uno }
+    const olvida: Record<string, string> = {}
+    const presta: Record<string, string> = {}
+    for (const p of ['escritorio', 'celular']) {
+      await invitar(tUno, olvida[p] = `olvida-${p}-${marca}@tienda.test`, cajero, true)
+      await invitar(tUno, presta[p] = `presta-${p}-${marca}@tienda.test`, cajero, true)
+    }
+    const datos: Datos = { una, dos, cajero: deCaja, sinEmpresa: sin, retirado, olvida, presta, empresa: uno }
     writeFileSync(join(import.meta.dirname, ARCHIVO), JSON.stringify(datos))
-  } finally {
+    // El buzón sigue abierto: las pruebas reciben enlaces.
+    return correo.cerrar
+  } catch (e) {
     correo.cerrar()
+    throw e
   }
 }

@@ -109,14 +109,17 @@ h1:focus, main:focus { outline: 0 }
 .portada .escena::after { display: none }
 .portada .cerca { height: 46% }
 .portada .lejos { height: 58% }
-.portada .escena > .calle { width: min(46vw, 760px); right: 4vw; bottom: 19%; overflow: visible }
+.portada .escena > .calle { width: min(46vw, 760px); right: 4vw; bottom: 19%; overflow: visible; transition: transform 1.15s cubic-bezier(.5, 0, .2, 1) }
+.portada.der .escena > .calle { transform: translateX(calc(-92vw + 100%)) }
 .hoja, .agua { position: absolute; inset: 0; pointer-events: none }
 .hoja { background: var(--papel) }
 .agua { background: var(--vidrio) }
 .lado {
   position: relative; width: var(--ancho, 46vw); min-height: 100vh; min-height: 100dvh; display: grid;
-  align-content: center; padding: 34px 74px 70px 6vw;
+  align-content: center; padding: 34px 74px 70px 6vw; transition: opacity .3s;
 }
+.der .lado { margin-inline-start: auto; padding: 34px 6vw 70px 74px }
+.lado[data-fluye] { opacity: 0; transition: none }
 .lado > * { width: 100%; max-width: 400px; justify-self: center }
 .firma { display: flex; align-items: center; gap: 12px; font-size: 20px; font-weight: 600; margin-bottom: 44px }
 .firma svg { width: 46px; height: 46px; flex: none }
@@ -138,6 +141,13 @@ h1:focus, main:focus { outline: 0 }
 .clave button:hover { background: var(--suave) }
 .error { color: var(--alerta); font-weight: 500 }
 .error:empty { display: none }
+.sobre { display: block; width: 92px; height: 70px; margin-bottom: 22px }
+.sobre rect { fill: var(--pri) }
+.sobre path { fill: none; stroke: var(--sobre); stroke-width: 3.5; stroke-linecap: round; stroke-linejoin: round }
+.campo small { font-weight: 400 }
+a.enlace { display: inline-flex; align-items: center }
+.linea:disabled { opacity: .7; cursor: default }
+.linea:disabled:hover { background: none }
 .nota { border-radius: 18px; background: var(--suave); padding: 13px 17px; margin-top: 20px }
 
 /* Lista de empresas */
@@ -274,12 +284,12 @@ h1:focus, main:focus { outline: 0 }
   .dialogo { margin: auto auto 12px }
 
   .portada .escena { height: calc(var(--tope, 240px) + 90px); inset: 0 0 auto }
-  .portada .escena > .calle {
+  .portada .escena > .calle, .portada.der .escena > .calle {
     width: 88%; max-width: 420px; right: 50%; transform: translateX(50%); bottom: 74px;
   }
   .portada .cerca { height: 52% }
   .portada .sol { scale: .7 }
-  .lado { width: 100%; padding: calc(var(--tope, 240px) + 34px) 24px 40px; align-content: start }
+  .lado, .der .lado { width: 100%; margin: 0; padding: calc(var(--tope, 240px) + 34px) 24px 40px; align-content: start }
   .firma { position: absolute; top: 20px; left: 0; right: 0; justify-content: center; margin: 0; max-width: none }
   .firma svg { width: 36px; height: 36px }
   .lado h1 { font-size: 33px }

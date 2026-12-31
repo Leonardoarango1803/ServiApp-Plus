@@ -1,5 +1,5 @@
 import createClient from 'openapi-fetch'
-import { errorDe } from './errores'
+import { errorDe, sinConexion } from './errores'
 import type { paths } from './esquema'
 import { GestorSesion, MARCA, type Motivo } from './sesion'
 
@@ -21,7 +21,10 @@ export const gestor = new GestorSesion({
 })
 
 addEventListener('storage', (e) => {
-  if (e.key === MARCA || e.key === null) gestor.alCambiarMarca()
+  if (e.key !== MARCA && e.key !== null) return
+  // Quien está creando su contraseña no pierde su enlace por lo que haga otra pestaña.
+  if (location.pathname.startsWith('/contrasena')) gestor.soltar()
+  else gestor.alCambiarMarca()
 })
 // Al retroceder, el navegador puede mostrar la página tal como estaba: se comprueba que siga valiendo.
 addEventListener('pageshow', (e) => {
@@ -30,6 +33,12 @@ addEventListener('pageshow', (e) => {
 
 /** Cliente con los tipos del backend. Su `fetch` lleva la sesión y la renueva. */
 export const api = createClient<paths>({ baseUrl: location.origin, fetch: gestor.pedir })
+
+/** Cliente para lo que se pide sin haber entrado: no lleva la sesión, aunque haya una abierta. */
+export const publico = createClient<paths>({
+  baseUrl: location.origin,
+  fetch: (r) => fetch(r, { signal: AbortSignal.timeout(25_000) }).catch(() => { throw sinConexion() }),
+})
 
 /** Devuelve los datos de la respuesta, o lanza un error con un texto que la persona entiende. */
 export async function datos<T>(llamada: Promise<{ data?: T; error?: unknown; response: Response }>): Promise<T> {

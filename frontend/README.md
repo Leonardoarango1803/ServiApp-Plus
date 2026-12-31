@@ -1,6 +1,6 @@
 # ServiApp Plus: aplicación web
 
-React con TypeScript y Vite. Hoy permite entrar, elegir empresa, cambiarla, salir y ver el menú según los permisos. Los módulos todavía no tienen pantalla.
+React con TypeScript y Vite. Hoy permite entrar, crear o recuperar la contraseña, elegir empresa, cambiarla, salir y ver el menú según los permisos. Los módulos todavía no tienen pantalla.
 
 ## Desarrollo
 
@@ -20,7 +20,7 @@ La cookie de sesión solo viaja por HTTPS. Los navegadores aceptan `localhost` c
 | Orden | Qué hace |
 |---|---|
 | `npm run tipos` | Revisa los tipos |
-| `npm test` | Pruebas de la sesión, el menú y el tema |
+| `npm test` | Pruebas de la sesión, la contraseña, el menú y el tema |
 | `npm run build` | Revisa los tipos y genera `dist/` |
 | `npm run contrato` | Regenera `src/api/esquema.d.ts` desde el backend en marcha (`API=…` para otra dirección) |
 | `npm run e2e -- --trace off` | Pruebas en un navegador contra el backend real |
@@ -40,6 +40,7 @@ src/
 ## Reglas al agregar una pantalla
 
 - **Llamar al backend con `datos(api.GET(...))`**, nunca con `fetch`. Así lleva la sesión, la renueva y convierte los fallos en un texto que la persona entiende (`mensajeDe`).
+- **Lo que se pide sin haber entrado va con `datos(publico.POST(...))`**, que nunca lleva la sesión de quien esté dentro.
 - **Los tokens no se guardan.** El de acceso vive en la memoria de la página y el de renovación en una cookie que la página no puede leer. En `localStorage` solo queda quién entró y en qué empresa.
 - **Hay una empresa abierta por navegador.** Si otra pestaña cambia de empresa, de persona o sale, las demás se recargan antes de enviar nada.
 - **Tras un corte solo se repiten solas las consultas.** Lo que registra algo espera a que la persona lo pida, y debe llevar `Idempotency-Key`.
@@ -52,4 +53,5 @@ src/
 
 - Enviar con las páginas una `Content-Security-Policy` que solo admita lo propio, por ejemplo `default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'`. Es la defensa principal del token de acceso, que vive en la memoria de la página.
 - Indicar al backend sus proxies en `PROXIES_CONFIABLES`. Sin eso todas las personas comparten el límite de 30 solicitudes de sesión por minuto, que también cuenta las renovaciones.
+- Configurar en el backend `CONTRASENA_URL_ENLACE=https://<dominio>/contrasena#`, después de publicar la web. Con el `#` al final, el token del enlace no pasa por los registros del servidor web. La página lo quita de la dirección al abrirse.
 - Publicar las tiendas de los clientes en otro dominio, no en un subdominio de la aplicación.

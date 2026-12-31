@@ -71,7 +71,7 @@ test('una empresa en preparación se ve y no se puede elegir', async ({ page }) 
 test('sin empresa explica qué hacer', async ({ page }) => {
   await page.goto('/entrar')
   await escribir(page, datos().sinEmpresa)
-  await expect(page.getByRole('heading', { name: 'No tienes acceso a ninguna empresa' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Todavía no puedes entrar a una empresa' })).toBeVisible()
   await expect(page.getByText('pide a quien la administra')).toBeVisible()
   await page.getByRole('button', { name: 'Salir' }).click()
   await expect(page.getByRole('heading', { name: 'Iniciar sesión' })).toBeVisible()

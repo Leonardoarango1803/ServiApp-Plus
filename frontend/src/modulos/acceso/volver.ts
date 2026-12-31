@@ -2,6 +2,6 @@
 export function destino(volver: string | null): string {
   if (!volver?.startsWith('/')) return '/'
   const u = new URL(volver, 'http://aqui')
-  return u.origin === 'http://aqui' && !/^\/+(entrar|empresa)\b/.test(u.pathname)
+  return u.origin === 'http://aqui' && !/^\/+(entrar|empresa|recuperar|contrasena)\b/.test(u.pathname)
     ? u.pathname.replace(/^\/+/, '/') : '/'
 }

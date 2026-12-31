@@ -23,7 +23,7 @@ En una invitación, del cielo cuelga el fotocheck que la persona tiene en blanco
 | Equipo de ServiApp Plus | Entra a [Gestión de empresas](../02-gestion-de-empresas/DISENO.md) |
 | Equipo que también tiene su empresa | Elige a dónde entrar: Gestión de empresas o su empresa |
 | Su tienda se está preparando | Aviso y botón para ver si ya está lista |
-| Sin acceso a ninguna empresa | Se le dice que pida acceso a quien administra, o que cree su tienda |
+| Sin acceso a ninguna empresa | Se le dice que pida acceso a quien administra, o que cree su tienda. En la aplicación es una sola pantalla con la anterior: el backend no distingue los dos casos |
 | Clave temporal | Crea su contraseña y entra |
 | Clave temporal vencida | Aviso para pedir un enlace u otro acceso |
 | Contraseña olvidada | Correo, aviso de envío, enlace, contraseña nueva y vuelta a iniciar sesión |
@@ -43,7 +43,9 @@ En una invitación, del cielo cuelga el fotocheck que la persona tiene en blanco
 - La invitación vence a las 72 horas y sirve una vez. Si venció, se usó, la cancelaron o no existe, el aviso es el mismo.
 - El correo de la invitación no se puede cambiar.
 - Mientras no acepta, se usa el nombre que escribió quien invitó. Después, el de su cuenta.
-- Al abrir un enlace, la página debe quitar el token de la dirección del navegador.
+- Al abrir un enlace, la página debe quitar el token de la dirección del navegador. Si se recarga, pide abrir otra vez el enlace.
+- El primer acceso y la recuperación usan la misma página, con el título "Crea tu contraseña": el enlace no dice cuál es.
+- Si en ese navegador está abierta la sesión de otra persona, la página avisa y la cierra después de guardar.
 - Quien no tiene cuenta va a [crear su tienda](../17-web-publica/DISENO.md).
 - La marca es siempre ServiApp Plus: antes de entrar no se sabe a qué empresa pertenece la persona.
 - Sin animación, si la persona pidió menos movimiento.
@@ -51,7 +53,7 @@ En una invitación, del cielo cuelga el fotocheck que la persona tiene en blanco
 ## Por definir
 
 - **Código de verificación y teléfono:** tu nota pide 2FA e ingreso con número de teléfono. El código está diseñado, pero apagado: el backend no tiene ninguna de las dos funciones y necesitan su propuesta. Los 10 minutos de vigencia son un ejemplo.
-- **Backend de contraseñas:** la clave temporal y el primer acceso ya existen (`openspec/changes/archive/2026-12-30-clave-temporal/`). La recuperación también (`openspec/changes/archive/2026-12-30-recuperar-contrasena`).
+- **Contraseñas:** ya funcionan en la aplicación web (`openspec/changes/archive/2026-12-31-pantallas-de-contrasena`).
 - **Logo en la lista de empresas:** al iniciar sesión, el backend solo devuelve la razón social y el estado. Falta agregar el nombre comercial y el logo.
 - **Operador que también tiene una empresa:** ya está decidido que elige al entrar. El backend ya entrega lo necesario: el inicio de sesión devuelve sus empresas y su token dice si es del equipo.
 - **Ver la invitación antes de aceptarla:** el servidor solo tiene la ruta para aceptar. Falta una que, con el enlace, diga la empresa, el nombre, el correo, el rol, la sede y si hace falta contraseña. Sin ella la página no puede mostrar nada de esto.

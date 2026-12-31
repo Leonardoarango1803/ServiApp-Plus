@@ -6,7 +6,10 @@ import { useSesion } from './api/useSesion'
 import { Mensaje } from './base/Mensaje'
 import { Marco } from './marco/Marco'
 import { ElegirEmpresa } from './modulos/acceso/ElegirEmpresa'
+import { Contrasena } from './modulos/acceso/Contrasena'
 import { Entrar } from './modulos/acceso/Entrar'
+import { Escenario } from './modulos/acceso/Portada'
+import { Recuperar } from './modulos/acceso/Recuperar'
 
 /** Se pide una sola vez por página: cada renovación gasta la cookie anterior. */
 let recuperacion: Promise<boolean> | null = null
@@ -35,8 +38,12 @@ export function Aplicacion() {
   return (
     <BrowserRouter>
       <Routes>
-        <Route path="/entrar" element={<Entrar />} />
-        <Route path="/empresa" element={<ElegirEmpresa />} />
+        <Route element={<Escenario />}>
+          <Route path="/entrar" element={<Entrar />} />
+          <Route path="/empresa" element={<ElegirEmpresa />} />
+          <Route path="/recuperar" element={<Recuperar />} />
+          <Route path="/contrasena" element={<Contrasena />} />
+        </Route>
         <Route path="*" element={<Privado />} />
       </Routes>
     </BrowserRouter>

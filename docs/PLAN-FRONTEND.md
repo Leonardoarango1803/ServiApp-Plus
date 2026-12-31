@@ -60,6 +60,7 @@ Al cerrar cada cambio se anota una fila. Al terminar la etapa 1 se recalculan la
 | Cambio | Etapa | Estimado | Trabajo real | Espera de aprobación | Fallos encontrados |
 |---|---|---|---|---|---|
 | `entrar-a-la-aplicacion` | 1. Entrar | 2,5 a 5 h de pantallas | Unos 45 min hasta lanzar la suite completa; falta la revisión de seguridad | Mismo día | 1 del contrato (83 nombres de datos se pisaban), corregido |
+| `pantallas-de-contrasena` | 1. Entrar | Sin estimar aparte | Unos 10 min hasta las pruebas en verde, más la revisión de seguridad | Mismo día | 1: con la tienda en preparación, un cliente nuevo leía que no tenía acceso a ninguna empresa; corregido |
 
 ## Cuándo se da por terminada una pantalla
 

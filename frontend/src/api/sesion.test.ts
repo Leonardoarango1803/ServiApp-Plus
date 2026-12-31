@@ -46,7 +46,7 @@ class Navegador {
     await new Promise((s) => setTimeout(s, 1))
     this.registro.push(`${r.method} ${ruta}`)
     if (this.sinRed) throw new TypeError('Failed to fetch')
-    if (ruta === '/auth/sesiones') return this.emitir()
+    if (ruta === '/auth/sesiones' || ruta === '/auth/clave-inicial') return this.emitir()
     if (ruta === '/auth/sesiones/renovacion') {
       this.alRenovar()
       if (!this.cookie || this.gastadas.has(this.cookie)) return new Response('{}', { status: 401 })
@@ -120,6 +120,44 @@ describe('sesión', () => {
   it('sin haber entrado no pregunta al sistema', async () => {
     expect(await n.abrir().gestor.recuperar()).toBe(false)
     expect(n.registro).toEqual([])
+  })
+
+  it('crear la contraseña con la clave temporal entra, espera su turno y no guarda ninguna clave', async () => {
+    const [p, otra] = [n.abrir(), await dentro()]
+    n.registro = []
+    n.persona = 'p2'
+    n.empresa = null
+    let libera = () => {}
+    n.cola = new Promise<void>((r) => { libera = r })
+    const creada = p.gestor.crearClave('luis@tienda.test', 'abcd-efgh-jkmn', 'nueva-clave')
+    await pausa()
+    expect(n.registro).toEqual([])
+    libera()
+    expect(await creada).toMatchObject({ personaId: 'p2' })
+    expect([...n.datos]).toEqual([[MARCA, 'p2/']])
+    otra.gestor.alCambiarMarca()
+    expect(otra.dejada).toBe('cambio')
+  })
+
+  it('tras crear la contraseña desde un enlace cierra la sesión que había y dice por qué', async () => {
+    const p = await dentro()
+    await p.gestor.salir('clave')
+    expect(p.dejada).toBe('clave')
+    expect(p.gestor.sesion()).toBeNull()
+    expect(n.cookie).toBeNull()
+  })
+
+  it('una página que no depende de la sesión olvida la que cambió, sin irse, y sabe que hay otra', async () => {
+    const p = await dentro()
+    p.gestor.soltar()
+    expect(p.gestor.sesion()).not.toBeNull()
+    n.datos.set(MARCA, 'p2/e1')
+    p.gestor.soltar()
+    expect(p.gestor.sesion()).toBeNull()
+    expect(p.gestor.haySesion()).toBe(true)
+    expect(p.dejada).toBeNull()
+    n.datos.set(MARCA, 'por-cerrar')
+    expect(p.gestor.haySesion()).toBe(false)
   })
 
   it('si al recargar ya no sirve, lo dice', async () => {
