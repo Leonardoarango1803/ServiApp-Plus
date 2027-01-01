@@ -16,6 +16,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 
 import pe.gestion.plataforma.empresas.MigradorEmpresas;
 import pe.gestion.precios.PruebaPrecios;
+import pe.gestion.soporte.EsquemaAnterior;
 
 /**
  * Cambio indices-de-consultas-diarias: las consultas de todos los días se resuelven con un índice.
@@ -68,10 +69,9 @@ class IndicesConsultasTest extends PruebaPrecios {
 
         DE_EMPRESA.keySet().forEach(indice -> sql(base, "DROP INDEX " + indice));
         // Las posteriores a los índices también se deshacen: las migraciones se aplican en orden
-        sql(base, "DROP TABLE caja_conteo; ALTER TABLE producto DROP COLUMN sin_precio;"
-                + " ALTER TABLE modelo DROP COLUMN sin_precio");
+        sql(base, EsquemaAnterior.HASTA_1_73);
         sql(base, "DELETE FROM flyway_schema_history WHERE version IN ('1.67', '1.68', '1.69', '1.70',"
-                + " '1.71', '1.72', '1.73', '1.74', '1.75')");
+                + " '1.71', '1.72', '1.73')");
         migrador.migrar(e.id(), base);
 
         comprobarPlanes(base);

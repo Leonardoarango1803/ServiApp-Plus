@@ -23,6 +23,16 @@ Seguir el orden de [docs/OPENSPEC.md](docs/OPENSPEC.md): proponer → aprobar �
 - No correr dos Maven a la vez sobre el mismo árbol. Trabajar sin red (`mvn -o`) y no agregar dependencias sin preguntar.
 - Los pendientes van como issues en GitHub, no en notas sueltas.
 
+## Trabajo en varias sesiones
+
+Puede haber más de una sesión de IA trabajando a la vez en este repositorio. Para que no programen lo mismo:
+
+- **Base única: `main`.** Cada cambio empieza actualizando desde `main` y se sube a `main` en cuanto el dueño lo autoriza. No se acumula trabajo en una rama aparte.
+- **Reparto:** una sesión lleva el backend (cambios de OpenSpec en `backend/`, migraciones y registro de auditoría) y la otra el frontend (`frontend/` y `PROTOTYPE/`). Si una pantalla necesita backend, se pide a la sesión de backend o se le avisa antes de programarlo.
+- **Antes de empezar un cambio:** mirar en `main` `openspec/changes/` y su archivo, y los issues con la etiqueta `en-curso`. Si el cambio ya está archivado o reservado, no se empieza.
+- **Reservar:** poner `en-curso` en el issue del cambio al empezar y quitarla al cerrarlo. Si el cambio no tiene issue, avisar a la otra sesión con su nombre y los archivos que toca.
+- **Migraciones:** solo la sesión de backend elige los números. Si la otra necesita una, avisa antes.
+
 ## Commits
 
 Formato [Conventional Commits](https://www.conventionalcommits.org/es/) en español:

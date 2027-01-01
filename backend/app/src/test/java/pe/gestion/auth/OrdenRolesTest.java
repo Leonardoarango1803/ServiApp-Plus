@@ -82,7 +82,7 @@ class OrdenRolesTest extends PruebaIntegracion {
         cambiarRoles(persona, List.of(vendedor, almacenero, administrador(), cajero));
         String base = baseDe(e.id());
         // La empresa vuelve al esquema anterior al orden y se actualiza.
-        sql(base, EsquemaAnterior.HASTA_1_80);
+        sql(base, EsquemaAnterior.HASTA_1_81);
         migrador.migrar(e.id(), base);
 
         assertThat(filas(base, "SELECT r.nombre FROM usuario_rol ur JOIN rol r ON r.id = ur.rol_id"

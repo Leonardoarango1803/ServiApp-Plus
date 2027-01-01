@@ -260,9 +260,7 @@ class ArqueoCajeroTest extends PruebaCaja {
     @Test
     void unaEmpresaYaCreadaRecibeLaTabla() {
         String base = baseDe(e.id());
-        sql(base, "DROP TABLE caja_conteo; ALTER TABLE producto DROP COLUMN sin_precio;"
-                + " ALTER TABLE modelo DROP COLUMN sin_precio;"
-                + " DELETE FROM flyway_schema_history WHERE version IN ('1.74', '1.75')");
+        sql(base, EsquemaAnterior.HASTA_1_73);
         assertThat(migrador.migrar(e.id(), base)).isEqualTo(EsquemaAnterior.ULTIMA);
         contarOk(cajero, 130);
         assertThat(cerrar(cajero, sesion, Map.of("contado", 130)).estado()).isEqualTo(200);

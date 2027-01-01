@@ -10,6 +10,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 
 import pe.gestion.plataforma.empresas.MigradorEmpresas;
 import pe.gestion.precios.PruebaPrecios;
+import pe.gestion.soporte.EsquemaAnterior;
 
 /** Migración de crear-productos-sin-precio: separa los productos en 0 por si alguna vez se vendieron. */
 class ProductosSinPrecioMigracionTest extends PruebaPrecios {
@@ -59,8 +60,7 @@ class ProductosSinPrecioMigracionTest extends PruebaPrecios {
         String base = baseDe(e.id());
         String valores = "SELECT id, precio, costo FROM producto UNION ALL SELECT id, precio, costo FROM modelo ORDER BY id";
         var antes = filas(base, valores);
-        sql(base, "ALTER TABLE producto DROP COLUMN sin_precio; ALTER TABLE modelo DROP COLUMN sin_precio;"
-                + " DELETE FROM flyway_schema_history WHERE version = '1.75'");
+        sql(base, EsquemaAnterior.HASTA_1_74);
         migrador.migrar(e.id(), base);
 
         assertThat(filas(base, valores)).isEqualTo(antes);
