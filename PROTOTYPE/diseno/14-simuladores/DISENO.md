@@ -79,6 +79,8 @@ El módulo viene en los planes de prueba y Profesional. Sin él, no aparece en e
 - El aumento de una promoción va de −100 a 1000 %. El control llega a 200 %; más allá se escribe.
 - El cambio de precio se prueba con las ventas de los mismos días usados como base.
 - Lo esperado de una promoción en curso cuenta solo los días que ya pasaron.
+- Al comparar, si parte de lo vendido de un producto, un canal o una promoción salió sin costo, su ganancia real no se sabe, y la del total tampoco. Lo esperado se sigue viendo.
+- Si la promoción agota su límite de unidades, la ganancia de cada canal suma solo los productos con costo, igual que el total.
 - Eliminar una simulación no toca su promoción.
 - Sin animación, si la persona pidió menos movimiento.
 

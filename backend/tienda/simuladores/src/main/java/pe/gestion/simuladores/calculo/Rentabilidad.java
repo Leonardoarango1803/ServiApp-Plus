@@ -25,17 +25,24 @@ public final class Rentabilidad {
     /** Grupo de una línea: producto o categoría; {@code id} nulo = "Sin categoría". */
     public record Grupo(UUID id, String codigo, String nombre) {}
 
-    /** Una línea vendida con su costo de salida. */
+    /** Una línea vendida con su costo de salida; {@code costo} nulo = sin costo. */
     public record Linea(Grupo grupo, BigDecimal unidades, BigDecimal bruto, BigDecimal descuento, BigDecimal cupon,
                         BigDecimal costo) {}
 
+    /**
+     * {@code costo} y {@code margen} suman solo las líneas con costo, y el margen sobre la venta se calcula contra la
+     * venta neta con costo. Si nada de la fila tiene costo, costo, margen, porcentajes y participación quedan vacíos.
+     * {@code unidadesSinCosto} y {@code ventaNetaSinCosto}: lo vendido sin costo.
+     */
     public record Fila(int posicion, UUID id, String codigo, String nombre, BigDecimal unidades, BigDecimal ventaBruta,
                        BigDecimal descuentos, BigDecimal cupon, BigDecimal ventaNeta, BigDecimal costo,
-                       BigDecimal margen, BigDecimal margenVenta, BigDecimal margenCosto, BigDecimal participacion) {}
+                       BigDecimal margen, BigDecimal margenVenta, BigDecimal margenCosto, BigDecimal participacion,
+                       BigDecimal unidadesSinCosto, BigDecimal ventaNetaSinCosto) {}
 
+    /** Como {@link Fila}; sin ventas, costo y margen en 0. */
     public record Totales(BigDecimal unidades, BigDecimal ventaBruta, BigDecimal descuentos, BigDecimal cupon,
                           BigDecimal ventaNeta, BigDecimal costo, BigDecimal margen, BigDecimal margenVenta,
-                          BigDecimal margenCosto) {}
+                          BigDecimal margenCosto, BigDecimal unidadesSinCosto, BigDecimal ventaNetaSinCosto) {}
 
     public record Resultado(List<Fila> filas, Totales totales) {}
 
@@ -53,23 +60,38 @@ public final class Rentabilidad {
     }
 
     private static BigDecimal dinero(BigDecimal v) {
-        return v.setScale(2, RoundingMode.HALF_UP);
+        return v == null ? null : v.setScale(2, RoundingMode.HALF_UP);
     }
 
     private static final class Suma {
         BigDecimal unidades = BigDecimal.ZERO, bruto = BigDecimal.ZERO, descuento = BigDecimal.ZERO,
-                cupon = BigDecimal.ZERO, costo = BigDecimal.ZERO;
+                cupon = BigDecimal.ZERO, costo = BigDecimal.ZERO, unidadesSinCosto = BigDecimal.ZERO,
+                netaSinCosto = BigDecimal.ZERO;
+        boolean conCosto, sinCosto;
 
         void sumar(Linea l) {
             unidades = unidades.add(l.unidades());
             bruto = bruto.add(l.bruto());
             descuento = descuento.add(l.descuento());
             cupon = cupon.add(l.cupon());
-            costo = costo.add(l.costo());
+            if (l.costo() == null) {
+                sinCosto = true;
+                unidadesSinCosto = unidadesSinCosto.add(l.unidades());
+                netaSinCosto = netaSinCosto.add(l.bruto().subtract(l.descuento()).subtract(l.cupon()));
+            } else {
+                conCosto = true;
+                costo = costo.add(l.costo());
+            }
         }
 
         BigDecimal neta() { return bruto.subtract(descuento).subtract(cupon); }
-        BigDecimal margen() { return neta().subtract(dinero(costo)); }
+        /** Sin margen si lo vendido no tiene ningún costo. */
+        boolean vacia() { return sinCosto && !conCosto; }
+        BigDecimal netaConCosto() { return neta().subtract(netaSinCosto); }
+        BigDecimal costo() { return vacia() ? null : dinero(costo); }
+        BigDecimal margen() { return vacia() ? null : netaConCosto().subtract(dinero(costo)); }
+        BigDecimal margenVenta() { return vacia() ? null : porcentaje(margen(), netaConCosto()); }
+        BigDecimal margenCosto() { return vacia() ? null : porcentaje(margen(), dinero(costo)); }
     }
 
     public static Resultado calcular(List<Linea> lineas, String orden) {
@@ -81,27 +103,29 @@ public final class Rentabilidad {
         }
         BigDecimal margenTotal = total.margen();
         List<Fila> filas = new ArrayList<>();
-        grupos.forEach((g, s) -> filas.add(new Fila(0, g.id(), g.codigo(), g.nombre(), unidades(s.unidades), dinero(s.bruto),
-                dinero(s.descuento), dinero(s.cupon), dinero(s.neta()), dinero(s.costo), dinero(s.margen()),
-                porcentaje(s.margen(), s.neta()), porcentaje(s.margen(), dinero(s.costo)),
-                porcentaje(s.margen(), margenTotal))));
+        grupos.forEach((g, s) -> filas.add(new Fila(0, g.id(), g.codigo(), g.nombre(), unidades(s.unidades),
+                dinero(s.bruto), dinero(s.descuento), dinero(s.cupon), dinero(s.neta()), s.costo(), dinero(s.margen()),
+                s.margenVenta(), s.margenCosto(), s.vacia() ? null : porcentaje(s.margen(), margenTotal),
+                unidades(s.unidadesSinCosto), dinero(s.netaSinCosto))));
+        // Una fila sin margen va al final al ordenar por margen o por margen sobre la venta.
         Function<Fila, BigDecimal> clave = switch (orden == null ? MARGEN : orden) {
             case VENTA -> Fila::ventaNeta;
             case UNIDADES -> Fila::unidades;
-            case MARGEN_PORCENTAJE -> f -> f.margenVenta() == null ? BigDecimal.valueOf(Long.MIN_VALUE) : f.margenVenta();
+            case MARGEN_PORCENTAJE -> Fila::margenVenta;
             default -> Fila::margen;
         };
-        filas.sort(Comparator.comparing(clave, Comparator.reverseOrder())
+        filas.sort(Comparator.comparing(clave, Comparator.nullsLast(Comparator.<BigDecimal>reverseOrder()))
                 .thenComparing(f -> Objects.requireNonNullElse(f.nombre(), "")));
         List<Fila> numeradas = new ArrayList<>();
         for (int i = 0; i < filas.size(); i++) {
             Fila f = filas.get(i);
             numeradas.add(new Fila(i + 1, f.id(), f.codigo(), f.nombre(), f.unidades(), f.ventaBruta(), f.descuentos(),
-                    f.cupon(), f.ventaNeta(), f.costo(), f.margen(), f.margenVenta(), f.margenCosto(), f.participacion()));
+                    f.cupon(), f.ventaNeta(), f.costo(), f.margen(), f.margenVenta(), f.margenCosto(), f.participacion(),
+                    f.unidadesSinCosto(), f.ventaNetaSinCosto()));
         }
         Totales t = new Totales(unidades(total.unidades), dinero(total.bruto), dinero(total.descuento), dinero(total.cupon),
-                dinero(total.neta()), dinero(total.costo), dinero(margenTotal), porcentaje(margenTotal, total.neta()),
-                porcentaje(margenTotal, dinero(total.costo)));
+                dinero(total.neta()), total.costo(), dinero(margenTotal), total.margenVenta(), total.margenCosto(),
+                unidades(total.unidadesSinCosto), dinero(total.netaSinCosto));
         return new Resultado(numeradas, t);
     }
 }

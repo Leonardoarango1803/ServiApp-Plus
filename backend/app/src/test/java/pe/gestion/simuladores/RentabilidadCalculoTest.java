@@ -111,4 +111,79 @@ class RentabilidadCalculoTest {
         assertThat(hoja).doesNotContain("r=\"B3\"");
         assertThat(partes.get("xl/workbook.xml")).contains("name=\"Rentabilidad\"");
     }
+
+    // ---------- Cambio margen-ventas-sin-costo ----------
+
+    static final Grupo BOLSA = new Grupo(UUID.randomUUID(), "BOLSA", "Bolsa");
+
+    @Test
+    void unProductoSinCosto() {
+        Rentabilidad.Resultado r = Rentabilidad.calcular(List.of(
+                new Linea(POLO, d("10"), d("400"), d("0"), d("0"), d("220")),
+                new Linea(BOLSA, d("10"), d("50"), d("0"), d("0"), null)), Rentabilidad.MARGEN);
+        Rentabilidad.Totales t = r.totales();
+        assertThat(t.unidades()).isEqualByComparingTo("20");
+        assertThat(t.ventaNeta()).isEqualByComparingTo("450.00");
+        assertThat(t.costo()).isEqualByComparingTo("220.00");
+        assertThat(t.margen()).isEqualByComparingTo("180.00");
+        assertThat(t.margenVenta()).isEqualByComparingTo("45.00");
+        assertThat(t.margenCosto()).isEqualByComparingTo("81.82");
+        assertThat(t.unidadesSinCosto()).isEqualByComparingTo("10");
+        assertThat(t.ventaNetaSinCosto()).isEqualByComparingTo("50.00");
+        Rentabilidad.Fila polo = r.filas().get(0);
+        assertThat(polo.nombre()).isEqualTo("Polo");
+        assertThat(polo.participacion()).isEqualByComparingTo("100.00");
+        assertThat(polo.unidadesSinCosto()).isEqualByComparingTo("0");
+        assertThat(polo.ventaNetaSinCosto()).isEqualByComparingTo("0");
+        Rentabilidad.Fila bolsa = r.filas().get(1);
+        assertThat(bolsa.ventaNeta()).isEqualByComparingTo("50.00");
+        assertThat(bolsa.costo()).isNull();
+        assertThat(bolsa.margen()).isNull();
+        assertThat(bolsa.margenVenta()).isNull();
+        assertThat(bolsa.margenCosto()).isNull();
+        assertThat(bolsa.participacion()).isNull();
+        assertThat(bolsa.unidadesSinCosto()).isEqualByComparingTo("10");
+        assertThat(bolsa.ventaNetaSinCosto()).isEqualByComparingTo("50.00");
+    }
+
+    @Test
+    void unaLineaSinCostoYOtraConCostoDelMismoProducto() {
+        Rentabilidad.Resultado r = Rentabilidad.calcular(List.of(
+                new Linea(BOLSA, d("5"), d("25"), d("0"), d("0"), null),
+                new Linea(BOLSA, d("5"), d("25"), d("0"), d("0"), d("15"))), Rentabilidad.MARGEN);
+        Rentabilidad.Fila f = r.filas().get(0);
+        assertThat(f.unidades()).isEqualByComparingTo("10");
+        assertThat(f.ventaNeta()).isEqualByComparingTo("50.00");
+        assertThat(f.costo()).isEqualByComparingTo("15.00");
+        assertThat(f.margen()).isEqualByComparingTo("10.00");
+        assertThat(f.margenVenta()).isEqualByComparingTo("40.00");
+        assertThat(f.ventaNetaSinCosto()).isEqualByComparingTo("25.00");
+    }
+
+    @Test
+    void ordenConVentasSinCosto() {
+        // Polo vendido por debajo de su costo; bolsas sin costo, que venden más.
+        List<Linea> lineas = List.of(new Linea(BOLSA, d("100"), d("500"), d("0"), d("0"), null),
+                new Linea(POLO, d("1"), d("20"), d("0"), d("0"), d("22")));
+        for (String orden : List.of(Rentabilidad.MARGEN, Rentabilidad.MARGEN_PORCENTAJE)) {
+            Rentabilidad.Resultado r = Rentabilidad.calcular(lineas, orden);
+            assertThat(r.filas()).extracting(Rentabilidad.Fila::nombre).as(orden).containsExactly("Polo", "Bolsa");
+            assertThat(r.filas().get(0).margen()).isEqualByComparingTo("-2.00");
+            assertThat(r.filas().get(1).margen()).isNull();
+            assertThat(r.filas().get(1).posicion()).isEqualTo(2);
+        }
+        assertThat(Rentabilidad.calcular(lineas, Rentabilidad.VENTA).filas().get(0).nombre()).isEqualTo("Bolsa");
+        assertThat(Rentabilidad.calcular(lineas, Rentabilidad.UNIDADES).filas().get(0).nombre()).isEqualTo("Bolsa");
+    }
+
+    @Test
+    void nadaConCosto() {
+        Rentabilidad.Resultado r = Rentabilidad.calcular(List.of(
+                new Linea(BOLSA, d("10"), d("50"), d("0"), d("0"), null)), Rentabilidad.MARGEN);
+        assertThat(r.totales().ventaNeta()).isEqualByComparingTo("50.00");
+        assertThat(r.totales().costo()).isNull();
+        assertThat(r.totales().margen()).isNull();
+        assertThat(r.totales().margenVenta()).isNull();
+        assertThat(r.totales().margenCosto()).isNull();
+    }
 }

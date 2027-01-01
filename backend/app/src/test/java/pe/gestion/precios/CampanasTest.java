@@ -248,4 +248,83 @@ class CampanasTest extends PruebaSimuladores {
         assertThat(soloWhatsapp.has("variacionUnidades")).isFalse();
         assertThat(get_(CAMPANAS + "/" + id + "/resultados?canal=TV", e.token()).estado()).isEqualTo(400);
     }
+
+    // ---------- Cambio margen-ventas-sin-costo ----------
+
+    private void canal(String ventaId, String canal) {
+        sql(baseDe(e.id()), "UPDATE venta SET canal = '" + canal + "' WHERE id = '" + ventaId + "'");
+    }
+
+    private static void vacio(JsonNode cifras, String campo) {
+        assertThat(cifras.path(campo).isNumber()).as(cifras.toString()).isFalse();
+    }
+
+    @Test
+    void resultadosConUnProductoSinCosto() {
+        String polo = producto("POLO", 22, 40, null, 20);
+        String bolsa = producto("BOLSA", 0, 5, null, 20);
+        String id = crearCampana(campana("BOLSAS", -4, 6, "canales", List.of("WHATSAPP", "WEB"),
+                "destacados", List.of(Map.of("productoId", polo), Map.of("productoId", bolsa)))).path("id").asText();
+        canal(vendido(polo, 10, 400, Fechas.hoy().minusDays(1)), "WHATSAPP");
+        canal(vendido(bolsa, 10, 50, Fechas.hoy().minusDays(1)), "WEB");
+
+        JsonNode r = exigir(get_(CAMPANAS + "/" + id + "/resultados", e.token()), 200);
+        JsonNode t = r.path("total");
+        assertThat(t.path("neto").decimalValue()).isEqualByComparingTo("450");
+        assertThat(t.path("costo").decimalValue()).isEqualByComparingTo("220");
+        assertThat(t.path("margen").decimalValue()).isEqualByComparingTo("180");
+        assertThat(t.path("unidadesSinCosto").decimalValue()).isEqualByComparingTo("10");
+        assertThat(t.path("netoSinCosto").decimalValue()).isEqualByComparingTo("50");
+        assertThat(r.path("productosSinCosto")).hasSize(1);
+        JsonNode b = r.path("productosSinCosto").get(0);
+        assertThat(b.path("productoId").asText()).isEqualTo(bolsa);
+        assertThat(b.path("codigo").asText()).isEqualTo("BOLSA");
+        assertThat(b.path("nombre").asText()).isEqualTo("Producto BOLSA");
+        assertThat(b.path("unidades").decimalValue()).isEqualByComparingTo("10");
+        assertThat(b.path("neto").decimalValue()).isEqualByComparingTo("50");
+
+        // Canal sin ningún costo: WhatsApp con su margen, la página sin margen.
+        JsonNode whatsapp = r.path("porCanal").path("WHATSAPP");
+        assertThat(whatsapp.path("margen").decimalValue()).isEqualByComparingTo("180");
+        assertThat(whatsapp.path("netoSinCosto").decimalValue()).isEqualByComparingTo("0");
+        JsonNode web = r.path("porCanal").path("WEB");
+        assertThat(web.path("neto").decimalValue()).isEqualByComparingTo("50");
+        vacio(web, "costo");
+        vacio(web, "margen");
+        assertThat(web.path("unidadesSinCosto").decimalValue()).isEqualByComparingTo("10");
+        assertThat(web.path("netoSinCosto").decimalValue()).isEqualByComparingTo("50");
+        // El período base no vendió: costo y margen en 0.
+        assertThat(r.path("base").path("costo").decimalValue()).isEqualByComparingTo("0");
+        assertThat(r.path("base").path("margen").decimalValue()).isEqualByComparingTo("0");
+    }
+
+    @Test
+    void resultadosDeUnProductoQueRecibioSuCostoAMitadDeLaCampana() {
+        String bolsa = producto("BOLSA", 0, 5, null, 5);
+        String id = crearCampana(campana("BOLSAS", -4, 6, "destacados", List.of(Map.of("productoId", bolsa))))
+                .path("id").asText();
+        vendido(bolsa, 5, 25, Fechas.hoy().minusDays(2));
+        ingreso(bolsa, "COMPRA", 5, 3);
+        vendido(bolsa, 5, 25, null);
+
+        JsonNode t = exigir(get_(CAMPANAS + "/" + id + "/resultados", e.token()), 200).path("total");
+        assertThat(t.path("neto").decimalValue()).isEqualByComparingTo("50");
+        assertThat(t.path("costo").decimalValue()).isEqualByComparingTo("15");
+        assertThat(t.path("margen").decimalValue()).isEqualByComparingTo("10");
+        assertThat(t.path("unidadesSinCosto").decimalValue()).isEqualByComparingTo("5");
+        assertThat(t.path("netoSinCosto").decimalValue()).isEqualByComparingTo("25");
+    }
+
+    @Test
+    void resultadosDeUnaCampanaSinVentas() {
+        String polo = producto("POLO", 22, 40, null, 20);
+        String id = crearCampana(campana("NUEVA", -1, 6, "destacados", List.of(Map.of("productoId", polo))))
+                .path("id").asText();
+        JsonNode r = exigir(get_(CAMPANAS + "/" + id + "/resultados", e.token()), 200);
+        assertThat(r.path("total").path("costo").decimalValue()).isEqualByComparingTo("0");
+        assertThat(r.path("total").path("margen").decimalValue()).isEqualByComparingTo("0");
+        assertThat(r.path("total").path("netoSinCosto").decimalValue()).isEqualByComparingTo("0");
+        assertThat(r.path("productosSinCosto").isArray()).isTrue();
+        assertThat(r.path("productosSinCosto")).isEmpty();
+    }
 }

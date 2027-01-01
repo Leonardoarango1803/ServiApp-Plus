@@ -57,7 +57,7 @@ Descartado: dejar vacío todo el margen si falta un costo. Un solo producto deja
 
 ### D5. La comparación deja vacío el margen real
 
-Una fila compara lo estimado de todas las unidades con lo real. Si lo real suma solo una parte, la desviación saldría falsa. Por eso el margen real y la desviación quedan vacíos, como ya hace la comparación cuando un producto no tiene costo. Se aplica a cada producto, promoción y canal con alguna venta sin costo, y al total si le pasa a alguna fila. Cada fila agrega `realSinCosto`, y el archivo, la columna "Venta real sin costo".
+Una fila compara lo estimado de todas las unidades con lo real. Si lo real suma solo una parte, la desviación saldría falsa. Por eso el margen real y la desviación quedan vacíos, como ya hace la comparación cuando un producto no tiene costo. Se aplica a cada producto, promoción y canal con alguna venta sin costo, y al total si le pasa a alguna fila. Cada fila agrega `realSinCosto`, y el archivo, la columna "Real sin costo".
 
 La regla actual no cambia: si lo que no tiene costo es el producto simulado, en una campaña también se vacía lo estimado de los grupos.
 

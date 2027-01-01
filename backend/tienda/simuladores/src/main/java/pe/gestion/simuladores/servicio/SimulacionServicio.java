@@ -152,18 +152,20 @@ public class SimulacionServicio {
         java.util.function.BiFunction<BigDecimal, BigDecimal, BigDecimal> descuento = descuento(promo);
         SimuladorPromocion.Resultado r = SimuladorPromocion.simular(entradas.apply(unidades, cantidades), base.dias(),
                 diasPromocion, a.aumento(), descuento);
-        Map<String, SimuladorPromocion.Total> porCanal = new LinkedHashMap<>();
-        unidadesCanal.forEach((canal, u) -> porCanal.put(canal, SimuladorPromocion.simular(entradas.apply(u,
-                cantidadesCanal.getOrDefault(canal, Map.of())), base.dias(), diasPromocion, a.aumento(), descuento)
-                .total()));
+        Map<String, SimuladorPromocion.Resultado> canalesSimulados = new LinkedHashMap<>();
+        unidadesCanal.forEach((canal, u) -> canalesSimulados.put(canal, SimuladorPromocion.simular(entradas.apply(u,
+                cantidadesCanal.getOrDefault(canal, Map.of())), base.dias(), diasPromocion, a.aumento(), descuento)));
 
-        // Cupo: solo esa cantidad de las unidades estimadas lleva la oferta.
+        // Cupo: solo esa cantidad de las unidades estimadas lleva la oferta. En cada canal se reduce producto por
+        // producto en la proporción de toda la promoción, como en el total (cambio margen-ventas-sin-costo, D6).
         SimuladorPromocion.ConCupo conCupo = SimuladorPromocion.limitarCupo(r, promo.cupo(),
                 diasQueRige(promo.desde(), promo.hasta(), promo::rigeEl));
         if (conCupo.cupo() != null && conCupo.cupo().agotado()) {
-            BigDecimal k = promo.cupo().divide(conCupo.cupo().unidadesEstimadas(), 8, RoundingMode.HALF_UP);
-            porCanal.replaceAll((canal, t) -> SimuladorPromocion.escalarTotal(t, k));
+            BigDecimal k = SimuladorPromocion.proporcionCupo(promo.cupo(), conCupo.cupo().unidadesEstimadas());
+            canalesSimulados.replaceAll((canal, x) -> SimuladorPromocion.conDescuento(x, k));
         }
+        Map<String, SimuladorPromocion.Total> porCanal = new LinkedHashMap<>();
+        canalesSimulados.forEach((canal, x) -> porCanal.put(canal, x.total()));
         r = conCupo.resultado();
         return new SimulacionPromocion(new PromocionResumen(promo.nombre(), promo.tipo(), promo.desde(), promo.hasta()),
                 base.desde(), base.hasta(), base.dias(), diasPromocion, r.aumento(), a.origen(), a.nivel(),

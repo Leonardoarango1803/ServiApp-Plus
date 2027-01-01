@@ -114,17 +114,19 @@ public class RentabilidadServicio {
         return new Reporte(d, h, sedeId, categoriaId, agrupacion, ordenado, r.filas(), r.totales());
     }
 
+    /** Con la columna "Venta sin costo": la venta neta que no suma en el margen (cambio margen-ventas-sin-costo). */
     public static Tabla tabla(Reporte r) {
         List<String> encabezados = List.of("Posición", "Código", PRODUCTO.equals(r.agrupar()) ? "Producto" : "Categoría",
                 "Unidades", "Venta bruta", "Descuentos", "Cupón", "Venta neta", "Costo", "Margen", "Margen % venta",
-                "Margen % costo", "Participación %");
+                "Margen % costo", "Participación %", "Venta sin costo");
         List<List<Object>> filas = r.filas().stream().map(f -> java.util.Arrays.<Object>asList(f.posicion(), f.codigo(),
                 f.nombre(), f.unidades(), f.ventaBruta(), f.descuentos(), f.cupon(), f.ventaNeta(), f.costo(),
-                f.margen(), f.margenVenta(), f.margenCosto(), f.participacion())).toList();
+                f.margen(), f.margenVenta(), f.margenCosto(), f.participacion(), f.ventaNetaSinCosto())).toList();
         Rentabilidad.Totales t = r.totales();
         List<Object> totales = java.util.Arrays.asList(null, null, "Total", t.unidades(), t.ventaBruta(),
                 t.descuentos(), t.cupon(), t.ventaNeta(), t.costo(), t.margen(), t.margenVenta(), t.margenCosto(),
-                t.margen().signum() == 0 ? null : java.math.BigDecimal.valueOf(100).setScale(2));
+                t.margen() == null || t.margen().signum() == 0 ? null : java.math.BigDecimal.valueOf(100).setScale(2),
+                t.ventaNetaSinCosto());
         return new Tabla("Rentabilidad", encabezados, filas, totales);
     }
 }

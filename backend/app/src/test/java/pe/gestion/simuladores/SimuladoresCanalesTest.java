@@ -242,6 +242,92 @@ class SimuladoresCanalesTest extends PruebaSimuladores {
         }
     }
 
+    // ---------- Cambio margen-ventas-sin-costo ----------
+
+    @Test
+    void comparacionDeUnaCampanaConVentasSinCostoPorUnCanal() {
+        String polo = producto("POLO", 22, 40, null, 200);
+        // Dos gorras vendidas por WhatsApp en la campaña antes de tener costo; luego cuestan 10.
+        String gorra = producto("GORRA", 0, 30, null, 2);
+        canal(vendido(gorra, 2, 60, hoy.minusDays(1)), "WHATSAPP");
+        ingreso(gorra, "COMPRA", 50, 10);
+        // Período base: 7 polos por WhatsApp, 7 por la página y 7 gorras por la página.
+        canal(vendido(polo, 7, 280, hoy.minusDays(5)), "WHATSAPP");
+        canal(vendido(polo, 7, 280, hoy.minusDays(5)), "WEB");
+        canal(vendido(gorra, 7, 210, hoy.minusDays(5)), "WEB");
+        String todo = crearPromocion("Todo", "DESCUENTO", Map.of("porcentaje", 10, "productos", List.of(polo, gorra),
+                "desde", dia(-2), "hasta", dia(4)));
+        String campana = exigir(post_("/api/v1/campanas", e.token(), Map.of("codigo", "DOS-CANALES", "nombre",
+                "Dos canales", "desde", dia(-2), "hasta", dia(4), "canales", List.of("WHATSAPP", "WEB"),
+                "promociones", List.of(todo))), 201).path("id").asText();
+        String id = exigir(post_(ESCENARIOS, e.token(), Map.of("nombre", "Dos canales", "tipo", "CAMPANA",
+                "simulacion", Map.of("campanaId", campana, "baseDesde", dia(-10), "baseHasta", dia(-4),
+                        "aumento", 0))), 201).path("id").asText();
+        canal(vendido(polo, 2, 72, null), "WEB");
+        canal(vendido(polo, 1, 36, null), "WHATSAPP");
+
+        JsonNode c = exigir(get_(ESCENARIOS + "/" + id + "/comparacion", e.token()), 200);
+        Map<String, JsonNode> canales = new HashMap<>();
+        c.path("canales").forEach(g -> canales.put(g.path("clave").asText(), g));
+        JsonNode whatsapp = canales.get("WHATSAPP");
+        assertThat(whatsapp.path("unidades").path("real").decimalValue()).isEqualByComparingTo("3");
+        assertThat(whatsapp.path("margen").path("estimado").isNumber()).isTrue();
+        assertThat(whatsapp.path("margen").path("real").isNumber()).isFalse();
+        assertThat(whatsapp.path("realSinCosto").asBoolean()).isTrue();
+        JsonNode web = canales.get("WEB");
+        // 2 polos a 36 menos 22 de costo.
+        assertThat(web.path("margen").path("real").decimalValue()).isEqualByComparingTo("28.00");
+        assertThat(web.path("realSinCosto").asBoolean()).isFalse();
+        // La promoción solo llevó polos con costo; la gorra y el total quedan sin margen real.
+        JsonNode promocion = c.path("promociones").get(0);
+        assertThat(promocion.path("margen").path("real").decimalValue()).isEqualByComparingTo("42.00");
+        assertThat(promocion.path("realSinCosto").asBoolean()).isFalse();
+        for (JsonNode f : List.of(c.path("total"), elementos(c.path("productos")).stream()
+                .filter(p -> p.path("codigo").asText().equals("GORRA")).findFirst().orElseThrow())) {
+            assertThat(f.path("margen").path("estimado").isNumber()).as(f.toString()).isTrue();
+            assertThat(f.path("margen").path("real").isNumber()).as(f.toString()).isFalse();
+            assertThat(f.path("realSinCosto").asBoolean()).as(f.toString()).isTrue();
+        }
+    }
+
+    /** Polos de 40 con costo 22 y bolsas de 5 con el costo indicado, 10 de cada uno en el período base. */
+    private JsonNode diezPorCientoConCupoDeDiez(Object costoBolsa) {
+        configurar(null, 7);
+        String polo = producto("POLO", 22, 40, null, 200);
+        String bolsa = producto("BOLSA", costoBolsa, 5, null, 200);
+        vendido(polo, 10, 400, hoy.minusDays(3));
+        vendido(bolsa, 10, 50, hoy.minusDays(3));
+        Map<String, Object> p = promocion("Diez", "DESCUENTO", Map.of("porcentaje", 10,
+                "productos", List.of(polo, bolsa), "cupo", 10));
+        p.put("desde", dia(1));
+        p.put("hasta", dia(7));
+        JsonNode s = simular(p);
+        assertThat(s.path("cupo").path("agotado").asBoolean()).isTrue();
+        assertThat(s.path("porCanal").size()).isEqualTo(1);
+        return s;
+    }
+
+    @Test
+    void margenPorCanalConCupoAgotadoYUnProductoSinCosto() {
+        JsonNode s = diezPorCientoConCupoDeDiez(0);
+        JsonNode total = s.path("total").path("conPromocion");
+        JsonNode mostrador = s.path("porCanal").path("MOSTRADOR").path("conPromocion");
+        assertThat(total.path("margen").decimalValue()).isEqualByComparingTo("160.00");
+        assertThat(mostrador.path("margen").decimalValue()).isEqualByComparingTo("160.00");
+        assertThat(mostrador.path("descuento").decimalValue()).isEqualByComparingTo(total.path("descuento").decimalValue());
+        assertThat(mostrador.path("ventaNeta").decimalValue()).isEqualByComparingTo(total.path("ventaNeta").decimalValue());
+        assertThat(s.path("porCanal").path("MOSTRADOR").path("diferenciaMargen").decimalValue())
+                .isEqualByComparingTo(s.path("total").path("diferenciaMargen").decimalValue());
+    }
+
+    @Test
+    void margenPorCanalConCupoAgotadoYTodosConCosto() {
+        JsonNode s = diezPorCientoConCupoDeDiez(3);
+        assertThat(s.path("total").path("conPromocion").path("margen").decimalValue()).isEqualByComparingTo("177.50");
+        assertThat(s.path("porCanal").path("MOSTRADOR").path("conPromocion").path("margen").decimalValue())
+                .isEqualByComparingTo("177.50");
+    }
+
     private void margenVacio(String id) {
         JsonNode c = exigir(get_(ESCENARIOS + "/" + id + "/comparacion", e.token()), 200);
         assertThat(c.path("total").path("unidades").path("real").decimalValue()).isEqualByComparingTo("3");
