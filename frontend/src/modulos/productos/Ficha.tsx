@@ -10,6 +10,7 @@ import { useCarga } from '../../base/useCarga'
 import { useTrabajo } from '../../marco/trabajo'
 import { nombrar, pedirAlmacenes, pedirCategorias, pedirLugares, pedirModelo, pedirProducto, type Modelo, type Producto } from './catalogo'
 import { Editar, PonerPrecio } from './Editar'
+import { pedirTarjeta, type Tarjeta } from './existencias'
 import { Fotos } from './Fotos'
 import { vender, venderModelo } from './guardar'
 import { Movimientos } from './Movimientos'
@@ -34,10 +35,11 @@ function Una({ id }: { id: string }) {
       throw e
     })
     if (!producto) return { producto }
-    const [sitio, categorias, modelo, almacenes] = await Promise.all([pedirLugares(id, sede.id), pedirCategorias(),
-      producto.modeloId ? pedirModelo(producto.modeloId) : null, puede('ALMACENES:VER') ? pedirAlmacenes(sede.id) : []])
+    const [sitio, categorias, modelo, almacenes, tarjeta] = await Promise.all([pedirLugares(id, sede.id), pedirCategorias(),
+      producto.modeloId ? pedirModelo(producto.modeloId) : null, puede('ALMACENES:VER') ? pedirAlmacenes(sede.id) : [],
+      pedirTarjeta(sede.id, producto)])
     const lugares = { ...sitio, lugares: nombrar(sitio.lugares, almacenes) }
-    return { producto, lugares, categoria: categorias.find((c) => c.id === producto.categoriaId)?.nombre, modelo }
+    return { producto, tarjeta, lugares, categoria: categorias.find((c) => c.id === producto.categoriaId)?.nombre, modelo }
   })
   const p = d?.producto
   useTitulo(p?.nombre ?? 'Producto')
@@ -59,7 +61,7 @@ function Una({ id }: { id: string }) {
         <div className="hojas">
           <section className="panel vidrio formulario" aria-label="Producto">
             <Fotos productoId={id} nombre={p.nombre ?? ''} editar={editar} />
-            <Precio de={p} />
+            <Precio de={p} enSede={d.tarjeta} />
             <dl className="cuenta">
               <div><dt>Código</dt><dd>{p.codigo}</dd></div>
               {(p.codigosBarras ?? []).map((c) => <div key={c}><dt>Código de barras</dt><dd>{c}</dd></div>)}
@@ -105,13 +107,17 @@ function Una({ id }: { id: string }) {
   )
 }
 
-export function Precio({ de }: { de: Producto | Modelo }) {
+/** El precio con el que se vende en esta sede, que puede no ser el general. */
+export function Precio({ de, enSede }: { de: Producto | Modelo; enSede?: Tarjeta }) {
   if (!de.activo) return <p className="poco">Ya no se vende.</p>
-  if (de.sinPrecio) return <p className="poco">Espera precio: todavía no se vende.</p>
-  const precio = aCentimos(de.precio ?? 0)
+  // Un modelo muestra el general: el de la sede es el menor de sus tallas.
+  const propio = enSede && !enSede.sinPrecio && (de.sinPrecio || (enSede.tipo === 'PRODUCTO' && enSede.precio !== de.precio))
+  if (de.sinPrecio && !propio) return <p className="poco">Espera precio: todavía no se vende.</p>
+  const precio = aCentimos((propio ? enSede.precio : de.precio) ?? 0)
   const costo = de.costo ? aCentimos(de.costo) : null
   return (
     <div><p className="grande">{texto(precio)}</p>
+      {propio && <p className="nota">Es el precio de esta sede. {de.sinPrecio ? 'No tiene precio general.' : `El general es ${texto(aCentimos(de.precio ?? 0))}.`}</p>}
       {costo !== null && <p className={precio < costo ? 'poco' : 'tenue'}>Cuesta {texto(costo)}. {precio < costo ? `Pierdes ${texto(costo - precio)}` : `Ganas ${texto(precio - costo)}`} en cada uno.</p>}</div>
   )
 }
@@ -119,11 +125,14 @@ export function Precio({ de }: { de: Producto | Modelo }) {
 export function DejarDeVender({ de, hay, alGuardar, alCerrar }: { de: Producto | Modelo; hay: number; alGuardar: () => void; alCerrar: () => void }) {
   const [error, setError] = useState('')
   const [ocupado, setOcupado] = useState(false)
+  const modelo = 'cantidadVariantes' in de ? de as Modelo : null
+  const variantes = modelo && !de.activo ? modelo.variantes ?? [] : []
+  const [cuales, setCuales] = useState(() => variantes.map((v) => v.id!))
   async function guardar() {
     setOcupado(true)
     setError('')
     try {
-      await ('cantidadVariantes' in de ? venderModelo(de as Modelo, !de.activo) : vender(de, !de.activo))
+      await (modelo ? venderModelo(modelo, !de.activo, cuales) : vender(de, !de.activo))
       alGuardar()
     } catch (e) {
       setError(mensajeDe(e))
@@ -133,10 +142,21 @@ export function DejarDeVender({ de, hay, alGuardar, alCerrar }: { de: Producto |
   return (
     <Dialogo titulo={de.activo ? 'Dejar de vender' : 'Volver a vender'} alCerrar={alCerrar}>
       <p>{de.activo ? `${de.nombre} ya no aparecerá al vender. Su historia se conserva.` : `${de.nombre} volverá a aparecer al vender.`}</p>
+      {variantes.length > 0 && (
+        <div className="campo">Elige cuáles vuelven a la venta
+          <div className="opciones juntas combos" role="group" aria-label="Vuelven a la venta">
+            {variantes.map((v) => (
+              <button key={v.id} type="button" aria-pressed={cuales.includes(v.id!)} disabled={ocupado}
+                onClick={() => setCuales((c) => (c.includes(v.id!) ? c.filter((x) => x !== v.id) : [...c, v.id!]))}>
+                {(v.atributos ?? []).map((a) => a.nombre).join(', ')}</button>
+            ))}
+          </div>
+        </div>
+      )}
       {de.activo && hay > 0 && <p className="nota">Todavía quedan {cuantos(hay)} en esta sede.</p>}
       <p className="error" role="alert">{error}</p>
       <div className="acciones">
-        <button type="button" className="boton" disabled={ocupado} onClick={() => void guardar()}>{de.activo ? 'Dejar de vender' : 'Volver a vender'}</button>
+        <button type="button" className="boton" disabled={ocupado || (variantes.length > 0 && !cuales.length)} onClick={() => void guardar()}>{de.activo ? 'Dejar de vender' : 'Volver a vender'}</button>
         <button type="button" className="linea" onClick={alCerrar}>Cancelar</button>
       </div>
     </Dialogo>

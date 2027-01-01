@@ -49,8 +49,9 @@ export const ponerDato = (l: Lista, datos: Partial<Pick<Lista, 'desde' | 'hacia'
 export const intentar = (l: Lista, intento: Intento): Lista => (l.intento ? l : { ...l, intento })
 export const rechazada = (l: Lista): Lista => ({ ...l, intento: null })
 
-/** Costo por unidad, con hasta cuatro decimales. Nulo si está mal escrito. */
+/** Costo por unidad, con hasta cuatro decimales. Nulo si está mal escrito, o si «1,500» puede ser mil quinientos. */
 export function leerCosto(escrito: string): number | null {
+  if (/^[1-9]\d*,\d{3}$/.test(escrito.trim())) return null
   const t = escrito.trim().replace(',', '.')
   return /^\d{1,9}(\.\d{1,4})?$/.test(t) ? Number(t) : null
 }
@@ -66,6 +67,16 @@ export function revisar(l: Lista, ahora: ReadonlyMap<string, number>): { lista: 
     const { sistema: _, ...resto } = r
     return { ...resto, cantidad: null }
   }) } }
+}
+
+/**
+ * Un conteo sin respuesta solo se repite si el stock sigue como al comparar o como se contó. Si no, hubo movimiento, y
+ * repetirlo lo borraría. Contar otra vez es seguro aunque el primero se haya registrado.
+ */
+export function revisarConteo(l: Lista, ahora: ReadonlyMap<string, number>): { lista: Lista; cambiaron: string[] } {
+  const cambiaron = l.renglones.filter((r) => ![r.sistema, r.cantidad].includes(ahora.get(r.productoId) ?? 0))
+  return { cambiaron: cambiaron.map((r) => r.nombre), lista: { ...l, intento: null, motivo: '',
+    renglones: l.renglones.map(({ sistema: _, ...r }) => (cambiaron.some((x) => x.productoId === r.productoId) ? { ...r, cantidad: null } : r)) } }
 }
 
 export const lugar = (almacenId: string, ubicacionId?: string) => (ubicacionId ? `${almacenId}/${ubicacionId}` : almacenId)

@@ -3,7 +3,7 @@ import { leerCantidad } from '../../base/cantidad'
 import { Dialogo } from '../../base/Dialogo'
 import { Icono } from '../../base/Icono'
 import { cuantos } from '../../base/cantidad'
-import { MUCHO, ponerCantidad, quitar, type Lista, type Renglon } from './mercaderia'
+import { leerCosto, MUCHO, ponerCantidad, quitar, type Lista, type Renglon } from './mercaderia'
 
 /** Al contar, 0 también es una cantidad. */
 export const leer = (escrita: string, decimales: boolean, conCero: boolean) =>
@@ -45,15 +45,17 @@ export function Renglones({ lista, cambiar, ocupado, conCero, extra }: {
   )
 }
 
-/** Antes de registrar una cantidad muy grande, pregunta: suele ser un código leído en el campo equivocado. */
+/** Antes de registrar una cantidad o un costo muy grande, pregunta: suele ser un código leído en el campo equivocado. */
 export function useConfirmaMucho(lista: Lista, seguir: () => void) {
   const [abierto, setAbierto] = useState(false)
   const muchos = lista.renglones.filter((r) => (r.cantidad ?? 0) > MUCHO)
+  const caros = lista.renglones.filter((r) => (leerCosto(r.costo ?? '') ?? 0) > MUCHO)
   return {
-    registrar: () => (muchos.length ? setAbierto(true) : seguir()),
+    registrar: () => (muchos.length || caros.length ? setAbierto(true) : seguir()),
     dialogo: abierto && (
-      <Dialogo titulo="¿Son tantas?" alCerrar={() => setAbierto(false)}>
+      <Dialogo titulo={muchos.length ? '¿Son tantas?' : '¿Cuesta tanto?'} alCerrar={() => setAbierto(false)}>
         {muchos.map((r) => <p key={r.productoId}>{r.nombre}: <b>{cuantos(r.cantidad ?? 0)}</b></p>)}
+        {caros.map((r) => <p key={r.productoId}>{r.nombre}: <b>S/ {cuantos(leerCosto(r.costo!)!)}</b> cada uno</p>)}
         <div className="acciones">
           <button type="button" className="boton" onClick={() => { setAbierto(false); seguir() }}>Sí, registrar</button>
           <button type="button" className="linea" onClick={() => setAbierto(false)}>Corregir</button>

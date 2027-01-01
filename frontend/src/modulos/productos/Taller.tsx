@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { api, datos } from '../../api/cliente'
 import { ErrorApi, mensajeDe } from '../../api/errores'
@@ -53,11 +53,22 @@ export interface EnTaller {
   ponerError: (mensaje: string) => void
   /** Cambia cada vez que un envío se rechaza. */
   rechazos: number
+  /** Mientras dura una consulta previa al envío, la lista no cambia: lo que se leyera no iría en el envío. */
+  pausar: <T>(tarea: () => Promise<T>) => Promise<T>
+}
+
+/** El lector termina con Enter. Dentro de un campo no debe enviar la lista a medias: sale del campo y sigue en el buscador. */
+export const sinEnter = (e: KeyboardEvent) => {
+  if (e.key !== 'Enter' || !(e.target instanceof HTMLInputElement)) return
+  e.preventDefault()
+  e.target.blur()
 }
 
 /** Lo común a ingresar, pasar y contar: buscar, leer códigos, la lista guardada y el envío que no se registra dos veces. */
-export function Taller({ tarea, titulo, explica, hecho, otraVez, children }: {
+export function Taller({ tarea, titulo, explica, hecho, otraVez, antesDeComprobar, children }: {
   tarea: Tarea; titulo: string; explica: string; otraVez: string
+  /** Lo que hay que corregir en lugar de repetir el envío, si repetirlo ya no es correcto. */
+  antesDeComprobar?: (l: Lista, sedeId: string) => Promise<{ lista: Lista; mensaje: string } | null>
   hecho: (m: Movimiento, l: Lista) => ReactNode; children: (t: EnTaller) => ReactNode
 }) {
   useTitulo(titulo)
@@ -77,11 +88,15 @@ export function Taller({ tarea, titulo, explica, hecho, otraVez, children }: {
   const [error, ponerError] = useState('')
   const [ocupado, setOcupado] = useState(false)
   const [rechazos, setRechazos] = useState(0)
+  const [comprobando, setComprobando] = useState(false)
   const enCurso = useRef(false)
+  const enPausa = useRef(false)
+  const montado = useRef(true)
+  useEffect(() => { montado.current = true; return () => { montado.current = false } }, [])
   const { aviso, avisar } = useAviso()
   const { datos: unidades, error: sinUnidades, otra } = useCarga('unidades', pedirUnidades)
   const frena = () => {
-    if (!ahora.current.intento && !enCurso.current) return false
+    if (!ahora.current.intento && !enCurso.current && !enPausa.current) return false
     avisar('Termina primero lo que está por registrarse.')
     return true
   }
@@ -125,32 +140,49 @@ export function Taller({ tarea, titulo, explica, hecho, otraVez, children }: {
     }
   }, [pedido, listas]) // eslint-disable-line
 
-  async function registrar(intento: Intento, comprobando: boolean, alFallar?: (e: unknown) => void) {
+  async function registrar(intento: Intento, otraVuelta: boolean, alFallar?: (e: unknown) => void) {
     if (enCurso.current) return
     enCurso.current = true
     setOcupado(true)
+    setComprobando(otraVuelta)
     ponerError('')
     try {
+      const corregir = otraVuelta ? await antesDeComprobar?.(ahora.current, sede.id) : null
+      if (corregir) {
+        cambiar(() => corregir.lista)
+        ponerError(corregir.mensaje)
+        return
+      }
       const una = () => enviar(tarea, intento)
-      const m = await (comprobando ? repetir(una, dudoso) : una())
+      const m = await (otraVuelta ? repetir(una, dudoso) : una())
       const quedo = ahora.current
       cambiar(() => VACIA)
       setResultado(hecho(m, quedo))
     } catch (e) {
-      const seSabe = e instanceof ErrorApi && (comprobando ? !dudoso(e) : seSabeQueNo(e.estado, e.codigo))
+      const seSabe = e instanceof ErrorApi && (otraVuelta ? !dudoso(e) : seSabeQueNo(e.estado, e.codigo))
       if (seSabe) {
         cambiar(rechazada)
         setRechazos((n) => n + 1)
-        ponerError(`${comprobando ? 'No se registró. ' : ''}${explicar(e, ahora.current.renglones)}`)
-      } else if (comprobando) ponerError(mensajeDe(e))
+        ponerError(`${otraVuelta ? 'No se registró. ' : ''}${explicar(e, ahora.current.renglones)}`)
+      } else if (otraVuelta) ponerError(mensajeDe(e))
       alFallar?.(e)
     } finally {
       enCurso.current = false
       setOcupado(false)
+      setComprobando(false)
+    }
+  }
+  async function pausar<T>(consulta: () => Promise<T>): Promise<T> {
+    enPausa.current = true
+    try {
+      return await consulta()
+    } finally {
+      enPausa.current = false
     }
   }
   function mandar(cuerpo: unknown) {
-    if (enCurso.current || ahora.current.intento) return
+    // Si la persona salió de la pantalla mientras se comparaba, ya no se envía.
+    if (!montado.current || enCurso.current || ahora.current.intento) return
     const intento = { clave: claveNueva(), cuerpo }
     cambiar((l) => intentar(l, intento))
     void registrar(intento, false)
@@ -176,14 +208,14 @@ export function Taller({ tarea, titulo, explica, hecho, otraVez, children }: {
           {q.trim() && <Resultados q={q.trim()} alTocar={tocar} />}
         </div>
         <section className="panel vidrio" aria-label="Lista">
-          {lista.intento && !(ocupado && enCurso.current)
+          {lista.intento && (!ocupado || comprobando)
             ? <SinRespuesta lista={lista} error={error} alComprobar={(alFallar) => void registrar(lista.intento!, true, alFallar)}
                 alDescartar={() => { ponerError(''); cambiar(() => VACIA) }} />
             : resultado && !lista.renglones.length
               ? <div className="formulario"><div role="status">{resultado}</div>
                   <button type="button" className="boton" onClick={() => setResultado(null)}>{otraVez}</button></div>
               : lista.renglones.length
-                ? children({ lista, cambiar, mandar, ocupado, error, ponerError, rechazos })
+                ? children({ lista, cambiar, mandar, ocupado, error, ponerError, rechazos, pausar })
                 : <><p className="tenue">{explica}</p><p className="error" role="alert">{error}</p></>}
         </section>
       </div>

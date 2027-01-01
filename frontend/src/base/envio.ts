@@ -39,7 +39,8 @@ export async function repetir<T>(enviar: () => Promise<T>, pendiente: (e: unknow
 
 export const PREFIJO_VENTA = 'serviapp.venta/'
 export const PREFIJO_MERCADERIA = 'serviapp.mercaderia/'
-const PREFIJOS = [PREFIJO_VENTA, PREFIJO_MERCADERIA]
+export const PREFIJO_COMBINACIONES = 'serviapp.combinaciones/'
+const PREFIJOS = [PREFIJO_VENTA, PREFIJO_MERCADERIA, PREFIJO_COMBINACIONES]
 
 function espera(almacen: Storage, llave: string): boolean {
   try {
@@ -50,18 +51,18 @@ function espera(almacen: Storage, llave: string): boolean {
 }
 
 /**
- * Al salir se borra lo que estaba a medias, salvo lo que espera respuesta: sin su clave se podría registrar dos veces. Al
- * entrar queda solo lo de esa persona.
+ * Al salir se borra lo que estaba a medias, y al entrar lo de otras personas. Lo que espera respuesta se conserva siempre:
+ * sin su clave se podría registrar dos veces. Cada llave lleva a su persona, así que nadie más lo ve en la aplicación.
  */
 export function borrarMedias(almacen: Storage, menosDe?: string) {
   for (const k of Object.keys(almacen)) {
     const prefijo = PREFIJOS.find((p) => k.startsWith(p))
     if (!prefijo) continue
-    const queda = menosDe ? k.startsWith(`${prefijo}${menosDe}/`) : espera(almacen, k)
+    const queda = (menosDe && k.startsWith(`${prefijo}${menosDe}/`)) || espera(almacen, k)
     if (!queda) almacen.removeItem(k)
   }
 }
 
-/** Hay un envío cuyo resultado no se conoce. */
-export const hayPendiente = (almacen: Storage) =>
-  Object.keys(almacen).some((k) => PREFIJOS.some((p) => k.startsWith(p)) && espera(almacen, k))
+/** Esa persona tiene un envío cuyo resultado no se conoce. */
+export const hayPendiente = (almacen: Storage, personaId: string) =>
+  Object.keys(almacen).some((k) => PREFIJOS.some((p) => k.startsWith(`${p}${personaId}/`)) && espera(almacen, k))

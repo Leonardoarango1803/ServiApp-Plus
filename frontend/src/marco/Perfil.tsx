@@ -57,7 +57,7 @@ export function Perfil({ sesion }: { sesion: Sesion }) {
           {pendiente && <p className="nota" role="alert">Hay una venta sin respuesta, o mercadería que no sabemos si se registró. Compruébala antes de salir. Si sales, solo tú podrás comprobarla, en esta misma pestaña.</p>}
           <div className="acciones">
             <button type="button" className="linea" disabled={ocupado}
-              onClick={() => { if (!pendiente && hayPendiente(sessionStorage)) setPendiente(true); else void gestor.salir() }}>
+              onClick={() => { if (!pendiente && hayPendiente(sessionStorage, sesion.personaId)) setPendiente(true); else void gestor.salir() }}>
               <Icono nombre="salir" />{pendiente ? 'Salir de todos modos' : 'Salir'}
             </button>
           </div>

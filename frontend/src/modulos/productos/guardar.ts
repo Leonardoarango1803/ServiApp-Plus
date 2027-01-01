@@ -11,11 +11,17 @@ export class Cambiada<T> extends Error {
   }
 }
 
-/** Guardar reemplaza todos los datos: primero se comprueba que nadie los haya cambiado. */
-export async function guardarProducto(abierto: Producto, cambio: Partial<Producto>): Promise<Producto> {
+/** La ficha de ahora, si nadie la cambió desde que se abrió. */
+export async function comprobar(abierto: Producto): Promise<Producto> {
   const ahora = await pedirProducto(abierto.id!)
   const campos = cambios(abierto as Ficha, ahora as Ficha)
   if (campos.length) throw new Cambiada(ahora, enPalabras(campos))
+  return ahora
+}
+
+/** Guardar reemplaza todos los datos: primero se comprueba que nadie los haya cambiado. */
+export async function guardarProducto(abierto: Producto, cambio: Partial<Producto>): Promise<Producto> {
+  const ahora = await comprobar(abierto)
   const { nombre, descripcion, categoriaId, unidad, stockMinimo, rubro, codigosBarras } = { ...ahora, ...cambio }
   // El costo y el precio solo van si se cambian: enviarlos pide otro permiso.
   return datos(api.PUT('/api/v1/productos/{id}', { params: { path: { id: abierto.id! } }, body: { codigo: ahora.codigo!, nombre: nombre!,
@@ -36,9 +42,9 @@ export async function guardarModelo(abierto: Modelo, cambio: Partial<Modelo>): P
 export const vender = (p: Producto, activo: boolean) =>
   datos(api.PATCH('/api/v1/productos/{id}/estado', { params: { path: { id: p.id! } }, body: { activo } }))
 
-/** Al dejar de vender un modelo, el backend apaga sus variantes. Al volver, hay que encenderlas una por una. */
-export async function venderModelo(m: Modelo, activo: boolean) {
+/** Al dejar de vender un modelo, el backend apaga sus variantes. Al volver, se encienden una por una las elegidas. */
+export async function venderModelo(m: Modelo, activo: boolean, cuales: readonly string[]) {
   const params = { path: { modeloId: m.id! } }
   await datos(api.PATCH('/api/v1/modelos-producto/{modeloId}/estado', { params, body: { activo } }))
-  if (activo) for (const v of m.variantes ?? []) await vender(v, true)
+  if (activo) for (const v of m.variantes ?? []) if (cuales.includes(v.id!)) await vender(v, true)
 }

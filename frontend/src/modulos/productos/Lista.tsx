@@ -44,8 +44,12 @@ export function Lista() {
   const { buscador, leer } = useLector(async (codigo) => {
     try {
       const r = await pedirExistencias(sede.id, { q: codigo })
-      if (r.exacto && r.contenido[0]) void ir(enlace(r.contenido[0]))
-      else if (!r.total) avisar(`No encontramos ${codigo}.`)
+      if (r.exacto && r.contenido[0]) return void ir(enlace(r.contenido[0]))
+      if (r.total) return
+      // Un producto que ya no se vende también tiene ficha, y su código sigue ocupado.
+      const antes = await pedirExistencias(sede.id, { q: codigo, estado: 'INACTIVOS' })
+      if (antes.exacto && antes.contenido[0]) void ir(enlace(antes.contenido[0]))
+      else avisar(`No encontramos ${codigo}.`)
     } catch (e) {
       avisar(mensajeDe(e))
     }

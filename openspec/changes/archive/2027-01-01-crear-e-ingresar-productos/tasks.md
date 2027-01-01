@@ -3,7 +3,7 @@
 ## 1. Antes
 
 - [x] 1.1 Pedir a la sesión de backend la ruta de D2, en su propio cambio. No bloquea los grupos 2, 4 y 5.
-- [ ] 1.2 Regenerar el contrato cuando la ruta esté en `main`.
+- [x] 1.2 Regenerar el contrato cuando la ruta esté en `main`.
 
 ## 2. Base
 
@@ -12,7 +12,7 @@
 
 ## 3. Productos
 
-- [ ] 3.1 Lista, búsqueda y filtros (D2).
+- [x] 3.1 Lista, búsqueda y filtros (D2).
 - [x] 3.2 Ficha de un producto y de uno con variantes, con su tabla de stock.
 
 ## 4. Crear y editar
@@ -34,14 +34,14 @@
 
 ## 6. Verificación
 
-- [ ] 6.1 Pruebas en un navegador contra el backend real, en escritorio y celular: los escenarios de las dos specs, y un recorrido que empieza sin productos y termina en una venta.
+- [x] 6.1 Pruebas en un navegador contra el backend real, en escritorio y celular: los escenarios de las dos specs, y un recorrido que empieza sin productos y termina en una venta.
 - [x] 6.2 Revisar a 360 px, con teclado, en los cuatro momentos del día y con menos movimiento.
 - [x] 6.3 Comparar con el prototipo y enviar capturas al dueño.
 - [x] 6.4 Actualizar `frontend/README.md`, el `DISENO.md` del prototipo y `docs/PLAN-FRONTEND.md`, con los tres cambios y el tiempo real.
-- [ ] 6.5 Correr `tsc`, Vitest y todas las pruebas de navegador, una vez, al final.
-- [ ] 6.6 Revisión de seguridad del diff, con aprobación previa del dueño. Anotar el resultado en `docs/seguridad/REGISTRO-AUDITORIA.md`.
+- [x] 6.5 Correr `tsc`, Vitest y todas las pruebas de navegador, una vez, al final.
+- [x] 6.6 Revisión de seguridad del diff, con aprobación previa del dueño. Anotar el resultado en `docs/seguridad/REGISTRO-AUDITORIA.md`.
 
 ## Workflow follow-up
 
 - Aprobada por el dueño el 1 de enero de 2027.
-- Archivar con sincronización de specs y hacer el commit, cuando el dueño lo pida.
+- Archivado con las specs sincronizadas el 1 de enero de 2027, con permiso del dueño.

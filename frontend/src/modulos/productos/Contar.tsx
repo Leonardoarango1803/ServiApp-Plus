@@ -4,9 +4,9 @@ import { cuantos } from '../../base/cantidad'
 import { Fallo } from '../../base/Piezas'
 import { useTrabajo } from '../../marco/trabajo'
 import { pedirStock } from './catalogo'
-import { comparada, diferencia, partes, ponerDato, revisar, type Lista, type Renglon } from './mercaderia'
+import { comparada, diferencia, partes, ponerDato, revisar, revisarConteo, type Lista, type Renglon } from './mercaderia'
 import { Elegir, Renglones, useConfirmaMucho } from './Renglones'
-import { Taller, type EnTaller, type Movimiento } from './Taller'
+import { sinEnter, Taller, type EnTaller, type Movimiento } from './Taller'
 import { useSitios } from './useSitios'
 
 const MOTIVOS = [{ clave: 'CONTEO', nombre: 'No cuadraba al contar' }, { clave: 'DETERIORO', nombre: 'Había dañados o vencidos' }, { clave: 'OTRO', nombre: 'Otro' }]
@@ -19,8 +19,19 @@ function movidos(m: Movimiento, l: Lista): Renglon[] {
   })
 }
 
+/** Lo que dice el sistema ahora en ese lugar. */
+const leerStock = async (l: Lista, sedeId: string, desde: string) => new Map(await Promise.all(l.renglones.map(async (r) => [r.productoId,
+  (await pedirStock(r.productoId, sedeId)).find((x) => x.clave === desde)?.cantidad ?? 0] as const)))
+
+const otraVez = (nombres: readonly string[]) => `Hubo movimiento mientras contabas. Cuenta otra vez: ${nombres.join(', ')}.`
+
+async function antesDeComprobar(l: Lista, sedeId: string) {
+  const { lista, cambiaron } = revisarConteo(l, await leerStock(l, sedeId, l.desde))
+  return cambiaron.length ? { lista, mensaje: otraVez(cambiaron) } : null
+}
+
 export const Contar = () => (
-  <Taller tarea="contar" titulo="Contar" otraVez="Contar más"
+  <Taller tarea="contar" titulo="Contar" otraVez="Contar más" antesDeComprobar={antesDeComprobar}
     explica="Busca o lee cada producto y escribe cuántos ves. Después te diremos si cuadra."
     hecho={(m, l) => {
       const otra = movidos(m, l)
@@ -35,7 +46,7 @@ export const Contar = () => (
   </Taller>
 )
 
-function Formulario({ lista, cambiar, mandar, ocupado, error, ponerError }: EnTaller) {
+function Formulario({ lista, cambiar, mandar, ocupado, error, ponerError, pausar }: EnTaller) {
   const { sede } = useTrabajo()
   const sitios = useSitios(lista.renglones.map((r) => r.productoId))
   const [leyendo, setLeyendo] = useState(false)
@@ -46,13 +57,11 @@ function Formulario({ lista, cambiar, mandar, ocupado, error, ponerError }: EnTa
   const difieren = yaComparada ? lista.renglones.filter((r) => diferencia(r) !== 0) : []
   const motivo = lista.motivo && MOTIVOS.some((m) => m.clave === lista.motivo) ? lista.motivo : ''
 
-  /** Lo que dice el sistema ahora en ese lugar. */
   async function leerSistema(): Promise<Map<string, number> | null> {
     setLeyendo(true)
     ponerError('')
     try {
-      return new Map(await Promise.all(lista.renglones.map(async (r) => [r.productoId,
-        (await pedirStock(r.productoId, sede.id)).find((x) => x.clave === desde)?.cantidad ?? 0] as const)))
+      return await pausar(() => leerStock(lista, sede.id, desde))
     } catch (e) {
       ponerError(mensajeDe(e))
       return null
@@ -71,7 +80,7 @@ function Formulario({ lista, cambiar, mandar, ocupado, error, ponerError }: EnTa
     const { lista: nueva, cambiaron } = revisar(lista, hay)
     if (cambiaron.length) {
       cambiar(() => nueva)
-      ponerError(`Hubo movimiento mientras contabas. Cuenta otra vez: ${cambiaron.join(', ')}.`)
+      ponerError(otraVez(cambiaron))
       return
     }
     mandar({ ...partes(desde), motivo: motivo || 'CONTEO',
@@ -80,7 +89,7 @@ function Formulario({ lista, cambiar, mandar, ocupado, error, ponerError }: EnTa
   const { registrar, dialogo } = useConfirmaMucho(lista, () => void guardar())
   const estantes = sitios.opciones.filter((o) => desde && !desde.includes('/') && o.clave.startsWith(`${desde}/`))
   return (
-    <form className="formulario" onSubmit={(e) => {
+    <form className="formulario" onKeyDown={sinEnter} onSubmit={(e) => {
       e.preventDefault()
       if (quieto || !desde || !escrita) return
       if (!yaComparada) void comparar()

@@ -1,5 +1,4 @@
-import { gestor } from '../../api/cliente'
-import { errorDe } from '../../api/errores'
+import { api, datos } from '../../api/cliente'
 
 /** Un producto suelto o un modelo con todas sus variantes. */
 export interface Tarjeta {
@@ -11,13 +10,12 @@ export interface Tarjeta {
 export interface Hoja { contenido: Tarjeta[]; total: number; pagina: number; exacto: boolean; almacenTiendaId?: string }
 export interface Filtro { q?: string; categoriaId?: string; estado?: 'ACTIVOS' | 'INACTIVOS'; porReponer?: boolean; sinPrecio?: boolean; pagina?: number }
 
-export async function pedirExistencias(sedeId: string, filtro: Filtro): Promise<Hoja> {
-  const url = new URL('/api/v1/inventario/existencias', location.origin)
-  for (const [k, v] of Object.entries({ sedeId, tamano: 24, ...filtro })) if (v) url.searchParams.set(k, String(v))
-  const r = await gestor.pedir(new Request(url))
-  const cuerpo: unknown = await r.json().catch(() => null)
-  if (!r.ok) throw errorDe(r, cuerpo)
-  return cuerpo as Hoja
-}
+export const pedirExistencias = async (sedeId: string, filtro: Filtro) =>
+  (await datos(api.GET('/api/v1/inventario/existencias', { params: { query: { ...filtro, q: filtro.q || undefined,
+    categoriaId: filtro.categoriaId || undefined, sedeId, tamano: 24 } } }))) as Hoja
+
+/** Su tarjeta en esta sede: el precio y el stock de aquí. */
+export const pedirTarjeta = async (sedeId: string, x: { id?: string; codigo?: string; activo?: boolean }) =>
+  (await pedirExistencias(sedeId, { q: x.codigo, estado: x.activo ? 'ACTIVOS' : 'INACTIVOS' })).contenido.find((t) => t.id === x.id)
 
 export const enlace = (t: Pick<Tarjeta, 'id' | 'tipo'>) => `/inventario/${t.tipo === 'MODELO' ? 'modelos' : 'productos'}/${t.id}`

@@ -10,9 +10,10 @@ import { Fallo } from '../../base/Piezas'
 import { useCarga } from '../../base/useCarga'
 import { useTrabajo } from '../../marco/trabajo'
 import { nombreAlmacen, pedirAlmacenes, pedirAtributos, pedirCategorias, pedirLugares, pedirModelo, type Modelo } from './catalogo'
-import { clave } from './combinaciones'
+import { clave, todas } from './combinaciones'
 import { Combinar, completa, elegidas, type Eleccion } from './Combinar'
 import { Editar, PonerPrecio } from './Editar'
+import { pedirTarjeta } from './existencias'
 import { DejarDeVender, NoEsta, Precio } from './Ficha'
 import { anotar, generar, olvidar, pendientes } from './generar'
 
@@ -45,10 +46,10 @@ function Uno({ id }: { id: string }) {
     })
     if (!modelo) return { modelo }
     const una = modelo.variantes?.[0]
-    const [almacenes, categorias, lugares] = await Promise.all([puede('ALMACENES:VER') ? pedirAlmacenes(sede.id) : [], pedirCategorias(),
-      una ? pedirLugares(una.id!, sede.id) : null])
+    const [almacenes, categorias, lugares, tarjeta] = await Promise.all([puede('ALMACENES:VER') ? pedirAlmacenes(sede.id) : [], pedirCategorias(),
+      una ? pedirLugares(una.id!, sede.id) : null, pedirTarjeta(sede.id, modelo)])
     const almacenId = elegido || (almacenes.find((a) => a.tipo === 'TIENDA')?.id ?? lugares?.tiendaId ?? '')
-    return { modelo, almacenes, almacenId, stock: una && almacenId ? await pedirStock(modelo, almacenId) : new Map<string, number>(),
+    return { modelo, tarjeta, almacenes, almacenId, stock: una && almacenId ? await pedirStock(modelo, almacenId) : new Map<string, number>(),
       categoria: categorias.find((c) => c.id === modelo.categoriaId)?.nombre }
   })
   const m = d?.modelo
@@ -61,7 +62,7 @@ function Uno({ id }: { id: string }) {
   const ya = new Set(variantes.map((v) => clave(combo(m, v))))
   const faltan = pendientes(id).filter((c) => !ya.has(clave(c)))
   const editar = puede('INVENTARIO:EDITAR')
-  const hay = [...d.stock.values()].reduce((s, n) => s + n, 0)
+  const hay = d.tarjeta?.stockSede ?? 0
   return (
     <section className="hojas">
       <Link className="enlace" to="/inventario">Volver a Productos</Link>
@@ -72,7 +73,7 @@ function Uno({ id }: { id: string }) {
       {omitidas && <p className="nota" role="alert">{omitidas}</p>}
       <div className="dos-hojas">
         <section className="panel vidrio formulario" aria-label="Producto">
-          <Precio de={m} />
+          <Precio de={m} enSede={d.tarjeta} />
           {variantes.some((v) => v.precioPropio) && <p className="tenue">{variantes.filter((v) => v.precioPropio).map((v) => v.nombre).join(', ')}: con su propio precio.</p>}
           <dl className="cuenta">
             <div><dt>Código</dt><dd>{m.codigo}</dd></div>
@@ -155,7 +156,11 @@ function AgregarCombinaciones({ modelo, ya, alGuardar, alCerrar }: { modelo: Mod
   const [creados, setCreados] = useState<Awaited<ReturnType<typeof pedirAtributos>> | null>(null)
   const codigos = (modelo.atributos ?? []).map((a) => a.codigo!)
   const combos = (modelo.variantes ?? []).map((v) => combo(modelo, v))
-  const [eleccion, setEleccion] = useState<Eleccion>({ ejes: codigos.map((codigo, i) => ({ codigo, opciones: [...new Set(combos.map((c) => c[i]!))] })), quitadas: [] })
+  // Las que faltan hoy se quitaron a propósito: no se proponen otra vez.
+  const [eleccion, setEleccion] = useState<Eleccion>(() => {
+    const ejes = codigos.map((codigo, i) => ({ codigo, opciones: [...new Set(combos.map((c) => c[i]!))] }))
+    return { ejes, quitadas: todas(ejes).map(clave).filter((c) => !ya.includes(c)) }
+  })
   const { crear, error, ocupado } = useCrear(modelo, alGuardar)
   const nuevas = elegidas(eleccion).filter((c) => !ya.includes(clave(c)))
   return (

@@ -173,7 +173,9 @@ test('otra persona ya la abrió, y una sede sin cajas lo explica', async ({ page
   await page.goto('/')
   await page.getByRole('button', { name: 'Tu cuenta' }).click()
   await page.getByRole('button', { name: 'Salir' }).click()
-  await expect(page).toHaveURL(/\/entrar/)
+  // La salida termina con una recarga: antes de eso, otra navegación se cancela.
+  await expect(page).toHaveURL(/motivo=salida/)
+  await page.waitForLoadState()
   await entrar(page, deNorte)
   await page.goto('/caja')
   await expect(page.getByRole('heading', { name: 'Esta sede no tiene cajas' })).toBeVisible()

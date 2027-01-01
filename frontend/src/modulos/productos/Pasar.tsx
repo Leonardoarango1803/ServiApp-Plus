@@ -3,7 +3,7 @@ import { cuantos } from '../../base/cantidad'
 import { Fallo } from '../../base/Piezas'
 import { partes, ponerDato, type Lista } from './mercaderia'
 import { Elegir, Renglones, useConfirmaMucho } from './Renglones'
-import { Taller, type EnTaller } from './Taller'
+import { sinEnter, Taller, type EnTaller } from './Taller'
 import { useSitios } from './useSitios'
 
 export const Pasar = () => (
@@ -25,7 +25,7 @@ function Formulario({ lista, cambiar, mandar, ocupado, error, rechazos }: EnTall
   // Un rechazo suele ser porque ya no alcanza: se vuelve a leer lo que hay.
   useEffect(() => { if (rechazos) sitios.otra() }, [rechazos]) // eslint-disable-line
   const desde = origen(lista, sitios)
-  const hacia = lista.hacia || (desde === sitios.tiendaId ? '' : sitios.tiendaId ?? '')
+  const hacia = lista.hacia ? (sitios.opciones.some((o) => o.clave === lista.hacia) ? lista.hacia : '') : (desde === sitios.tiendaId ? '' : sitios.tiendaId ?? '')
   const completa = sitios.listo && !!desde && !!hacia && desde !== hacia && !ocupado
     && lista.renglones.every((r) => r.cantidad !== null && r.cantidad <= sitios.hay(r.productoId, desde))
   const { registrar, dialogo } = useConfirmaMucho(lista, () => {
@@ -35,7 +35,7 @@ function Formulario({ lista, cambiar, mandar, ocupado, error, rechazos }: EnTall
       lineas: lista.renglones.map((r) => ({ productoId: r.productoId, cantidad: r.cantidad! })) })
   })
   return (
-    <form className="formulario" onSubmit={(e) => { e.preventDefault(); if (completa) registrar() }}>
+    <form className="formulario" onKeyDown={sinEnter} onSubmit={(e) => { e.preventDefault(); if (completa) registrar() }}>
       <div className="dos">
         <Elegir etiqueta="¿De dónde sale?" valor={desde} opciones={sitios.opciones} bloqueado={ocupado} alElegir={(c) => cambiar((l) => ponerDato(l, { desde: c }))} />
         <Elegir etiqueta="¿A dónde va?" valor={hacia} opciones={sitios.opciones} bloqueado={ocupado} alElegir={(c) => cambiar((l) => ponerDato(l, { hacia: c }))} />

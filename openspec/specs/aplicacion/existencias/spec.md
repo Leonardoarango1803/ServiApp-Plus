@@ -3,7 +3,7 @@
 ## Purpose
 Permite que el stock del sistema sea el que hay en la tienda: registrar lo que llega, llevarlo a donde se vende y corregir lo que no cuadra.
 
-## ADDED Requirements
+## Requirements
 
 ### Requirement: Ingresar mercadería
 Una persona con `INVENTARIO:INGRESAR` SHALL poder ingresar varios productos en una sola operación, buscándolos o con el lector. Cada lectura MUST sumar uno. El destino por defecto MUST ser la tienda de la sede que se ve en la pantalla. El ingreso se registra completo o no se registra, y un error MUST señalar la línea.
@@ -15,6 +15,14 @@ Una persona con `INVENTARIO:INGRESAR` SHALL poder ingresar varios productos en u
 #### Scenario: Código desconocido
 - **WHEN** se lee un código que no existe
 - **THEN** la aplicación lo dice, la lista no cambia y, con permiso, ofrece crear el producto con ese código
+
+#### Scenario: Lectura dentro de un campo
+- **WHEN** se lee un código con el cursor en la cantidad, el costo o la guía
+- **THEN** la lista no se registra
+
+#### Scenario: Costo dudoso
+- **WHEN** se escribe "1,500" como costo
+- **THEN** la aplicación no adivina si es 1500 o 1.50 y pide escribirlo de otra forma
 
 #### Scenario: Recargar la página
 - **WHEN** se recarga con 30 productos en la lista
@@ -33,6 +41,14 @@ Un ingreso, un paso a la tienda o un conteo MUST registrarse una sola vez aunque
 #### Scenario: Se pierde la respuesta
 - **WHEN** el ingreso de 10 unidades se registra y la respuesta no llega
 - **THEN** la aplicación ofrece comprobarlo, y el stock sube 10, no 20
+
+#### Scenario: Otra persona usa la misma pestaña
+- **WHEN** Ana sale con un ingreso sin respuesta, entra Luis y después vuelve Ana
+- **THEN** Luis no lo ve, y Ana todavía puede comprobarlo
+
+#### Scenario: Conteo sin respuesta y una venta después
+- **WHEN** el conteo no llegó, se venden 3 y después se toca "Comprobar"
+- **THEN** la aplicación no lo registra y pide contar otra vez
 
 ### Requirement: Pasar a la tienda
 Una persona con `INVENTARIO:TRANSFERIR` SHALL poder pasar mercadería entre almacenes de la sede. La aplicación MUST mostrar cuánto hay en el origen y MUST NOT dejar pasar más.

@@ -3,7 +3,7 @@ import { borrarMedias, hayPendiente } from '../../base/envio'
 import { cambios, enPalabras } from './cambios'
 import { bloques, clave, codigoDe, enOrden, sugerirCodigo, todas } from './combinaciones'
 import { medidas } from './imagen'
-import { comparada, diferencia, guardarLista, intentar, leerCosto, leerLista, llaveLista, partes, ponerCantidad, ponerDato, quitar, rechazada, revisar, sumar, VACIA } from './mercaderia'
+import { comparada, diferencia, guardarLista, intentar, leerCosto, leerLista, llaveLista, partes, ponerCantidad, ponerDato, quitar, rechazada, revisar, revisarConteo, sumar, VACIA } from './mercaderia'
 import { quePaso, seRevierte } from './movimientos'
 
 const arroz = { productoId: 'a', codigo: 'ARR', nombre: 'Arroz', decimales: false }
@@ -53,15 +53,18 @@ describe('lista de mercadería', () => {
     guardarLista(s, una, sumar(VACIA, arroz, 1))
     guardarLista(s, otra, intentar(sumar(VACIA, arroz, 1), { clave: 'k', cuerpo: 1 }))
     expect(leerLista(s, una).renglones).toHaveLength(1)
-    expect(hayPendiente(s)).toBe(true)
+    expect([hayPendiente(s, 'ana'), hayPendiente(s, 'luis')]).toEqual([true, false])
     borrarMedias(s)
     expect(leerLista(s, una)).toBe(VACIA)
     expect(leerLista(s, otra).intento!.clave).toBe('k')
+    // Entra Luis: lo de Ana sigue, y a él no se le avisa.
     borrarMedias(s, 'luis')
-    expect(hayPendiente(s)).toBe(false)
+    expect([hayPendiente(s, 'ana'), hayPendiente(s, 'luis')]).toEqual([true, false])
   })
   it('lee costos de hasta cuatro decimales', () => {
     expect(['3,5', '0.1234', '1.23456', '-1', ''].map(leerCosto)).toEqual([3.5, 0.1234, null, null, null])
+    // ¿Mil quinientos o uno y medio? No se adivina.
+    expect(['1,500', '12,000', '0,500', '1.500'].map(leerCosto)).toEqual([null, null, 0.5, 1.5])
   })
   it('separa almacén y estante', () => {
     expect([partes('a'), partes('a/b')]).toEqual([{ almacenId: 'a' }, { almacenId: 'a', ubicacionId: 'b' }])
@@ -116,4 +119,13 @@ it('cuenta los movimientos en palabras', () => {
   expect(quePaso('SALIDA', 'VENTA', -1)).toBe('Se vendió')
   expect(quePaso('TRANSFERENCIA', 'TRANSFERENCIA', -5)).toBe('Salió a otro lugar de la sede')
   expect([seRevierte('INGRESO', 'COMPRA'), seRevierte('SALIDA', 'VENTA'), seRevierte('REVERSION', 'INGRESO')]).toEqual([true, false, false])
+})
+
+it('un conteo sin respuesta solo se repite si nada se movió', () => {
+  const r = { productoId: 'a', codigo: 'A', nombre: 'Arroz', decimales: false, cantidad: 47, sistema: 50 }
+  const l = { ...VACIA, renglones: [r], intento: { clave: 'x', cuerpo: {} } }
+  // Como al comparar, no llegó; como se contó, ya se registró.
+  expect([50, 47].map((n) => revisarConteo(l, new Map([['a', n]])).cambiaron)).toEqual([[], []])
+  const { lista, cambiaron } = revisarConteo(l, new Map([['a', 44]]))
+  expect([cambiaron, lista.intento, lista.renglones[0]!.cantidad, 'sistema' in lista.renglones[0]!]).toEqual([['Arroz'], null, null, false])
 })

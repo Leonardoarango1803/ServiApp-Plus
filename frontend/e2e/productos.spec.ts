@@ -1,7 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { entrar, sinDesborde } from './pasos'
 import { llamar } from './preparar'
-import { prestar } from './prestar'
 import { abrirCaja, ingresar, perderRespuesta, persona, producto, tienda, verVenta, ficha, type Tienda } from './tienda'
 
 const ALMACENERO = ['INVENTARIO:VER', 'INVENTARIO:EDITAR', 'INVENTARIO:INGRESAR', 'INVENTARIO:TRANSFERIR', 'INVENTARIO:AJUSTAR']
@@ -14,7 +13,6 @@ const porCodigo = async (t: Tienda, codigo: string) =>
   (await llamar('GET', `/productos?q=${codigo}&tamano=100`, t.token)).contenido as { id: string; codigo: string; activo: boolean; precio?: number }[]
 
 async function abrir(page: Page, t: Tienda, ruta: string, correo = t.admin) {
-  await prestar(page, t)
   await entrar(page, correo)
   await page.goto(ruta)
 }
@@ -194,6 +192,9 @@ test('agregar una talla después, y dejar de vender y volver', async ({ page }) 
   await polo(page)
   await page.getByRole('button', { name: 'Agregar combinaciones' }).click()
   const d = page.getByRole('dialog')
+  // La que se quitó al crear no se propone sola.
+  await expect(d.getByRole('button', { name: 'Crear', exact: true })).toBeDisabled()
+  await d.getByRole('button', { name: 'L, Blanco' }).click()
   await expect(d.getByText('Se creará 1 combinación.')).toBeVisible()
   await expect(d.getByRole('button', { name: 'M, Negro' })).toBeDisabled()
   await d.getByRole('button', { name: 'Crear', exact: true }).click()
@@ -203,9 +204,10 @@ test('agregar una talla después, y dejar de vender y volver', async ({ page }) 
   await expect(page.getByText('Ya no se vende.')).toBeVisible()
   expect((await porCodigo(t, 'POLO')).filter((p) => p.activo)).toHaveLength(0)
   await page.getByRole('button', { name: 'Volver a vender' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'S, Blanco' }).click()
   await page.getByRole('dialog').getByRole('button', { name: 'Volver a vender' }).click()
   await expect(page.getByText('S/ 40.00')).toBeVisible()
-  expect((await porCodigo(t, 'POLO')).filter((p) => p.activo)).toHaveLength(6)
+  expect((await porCodigo(t, 'POLO')).filter((p) => p.activo)).toHaveLength(5)
 })
 
 test('ingresar con el lector: suma, avisa lo desconocido y sobrevive a recargar', async ({ page }) => {
@@ -374,6 +376,8 @@ test('las fotos se reducen, se ordenan y se quitan', async ({ page }) => {
   await page.getByRole('button', { name: 'Foto 2' }).click()
   await page.getByRole('button', { name: 'Poner primero' }).click()
   await expect.poll(async () => (await llamar('GET', `/productos/${id}/fotos`, t.token))[0].ancho).toBe(400)
+  // La elegida ya es la primera: la pantalla terminó de leer el orden nuevo.
+  await expect(page.getByRole('button', { name: 'Poner primero' })).toHaveCount(0)
   await page.getByRole('button', { name: 'Foto 1' }).click()
   await page.getByRole('button', { name: 'Quitar foto' }).click()
   await expect.poll(async () => (await llamar('GET', `/productos/${id}/fotos`, t.token)).map((f: { ancho: number }) => f.ancho)).toEqual([1600])
@@ -400,7 +404,7 @@ test('quien solo mira no ve costos ni botones que cambien algo', async ({ page }
 test('solo con el teclado: abrir, ver el precio e ingresar, sin animaciones si así se pidió', async ({ page }) => {
   const t = await tienda(); const id = await producto(t, 'ARR', 'Arroz', 5, 3)
   await page.emulateMedia({ reducedMotion: 'reduce' })
-  await prestar(page, t); await entrar(page, t.admin)
+  await entrar(page, t.admin)
   const hasta = async (n: string | RegExp, rol: 'link' | 'button' | 'combobox' | 'textbox') => {
     for (let i = 0; i < 60; i++) {
       await page.keyboard.press('Tab')
@@ -422,4 +426,115 @@ test('solo con el teclado: abrir, ver el precio e ingresar, sin animaciones si a
   await hasta('Cantidad de Arroz', 'textbox'); await hasta(/^Ingresar 1/, 'button'); await page.keyboard.press('Enter')
   await expect(page.getByText('Ingresaste 1 en total')).toBeVisible()
   expect(await page.evaluate(() => document.getAnimations().filter((a) => a.playState === 'running').length)).toBe(0)
+})
+
+test('comprobar un conteo que no llegó no borra lo que se vendió después', async ({ page }) => {
+  const t = await tienda()
+  const arroz = await producto(t, 'ARR', 'Arroz', 5, 10)
+  await abrir(page, t, `/inventario/contar?producto=${arroz}`)
+  await page.getByLabel('Cantidad de Arroz').fill('9')
+  await page.getByRole('button', { name: 'Comparar' }).click()
+  await page.getByLabel('¿Por qué no cuadra?').selectOption('CONTEO')
+  await page.route('**/api/v1/inventario/ajustes', (r) => r.abort('connectionreset'), { times: 1 })
+  await page.getByRole('button', { name: 'Guardar el conteo' }).click()
+  await expect(page.getByRole('heading', { name: 'No sabemos si se registró' })).toBeVisible()
+  await llamar('POST', '/inventario/salidas', t.token, { almacenId: t.almacen, motivo: 'MERMA', lineas: [{ productoId: arroz, cantidad: 3 }] })
+  await page.getByRole('button', { name: 'Comprobar' }).click()
+  await expect(page.getByText('Cuenta otra vez: Arroz.')).toBeVisible()
+  await expect(page.getByLabel('Cantidad de Arroz')).toHaveValue('')
+  expect(await stock(t, arroz)).toBe(7)
+})
+
+test('leer un código dentro de un campo no envía la lista, y un costo dudoso no pasa', async ({ page }) => {
+  const t = await tienda()
+  const arroz = await producto(t, 'ARR', 'Arroz', 5, 0)
+  await producto(t, 'ACE', 'Aceite', 9, 0)
+  await abrir(page, t, `/inventario/ingresar?producto=${arroz}`)
+  for (const campo of ['Guía o factura', 'Costo de Arroz', 'Cantidad de Arroz']) {
+    await page.getByLabel(campo).click()
+    await page.keyboard.type('4011')
+    await page.keyboard.press('Enter')
+  }
+  await expect(page.getByRole('button', { name: /^Ingresar 4/ })).toBeEnabled()
+  expect(await stock(t, arroz)).toBe(0)
+  // Fuera del campo, la siguiente lectura va al buscador.
+  await page.keyboard.type('ACE')
+  await page.keyboard.press('Enter')
+  await expect(page.getByLabel('Cantidad de Aceite')).toHaveValue('1')
+  await page.getByLabel('Cantidad de Arroz').fill('2')
+  await page.getByLabel('Costo de Arroz').fill('1,500')
+  await expect(page.getByText(/sin separar los miles/)).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Ingresar 3' })).toBeDisabled()
+  await page.getByLabel('Costo de Arroz').fill('77501234')
+  await page.getByRole('button', { name: 'Ingresar 3' }).click()
+  await page.getByRole('dialog', { name: '¿Cuesta tanto?' }).getByRole('button', { name: 'Corregir' }).click()
+  expect(await stock(t, arroz)).toBe(0)
+})
+
+test('si nunca responde, se puede descartar la lista después de revisarla', async ({ page }) => {
+  const t = await tienda()
+  const arroz = await producto(t, 'ARR', 'Arroz', 5, 0)
+  await abrir(page, t, `/inventario/ingresar?producto=${arroz}`)
+  await page.route('**/api/v1/inventario/ingresos', (r) => r.fulfill({ status: 500, json: { codigo: 'ERROR', mensaje: 'Error del sistema' } }))
+  await page.getByRole('button', { name: 'Ingresar 1' }).click()
+  for (let i = 0; i < 3; i++) {
+    await expect(page.getByRole('button', { name: /Descartar/ })).toHaveCount(0)
+    await page.getByRole('button', { name: 'Comprobar' }).click()
+    await expect(page.getByRole('button', { name: 'Comprobar' })).toBeEnabled()
+  }
+  await page.getByRole('button', { name: 'Descartar esta lista' }).click()
+  await page.getByRole('button', { name: 'Ya lo revisé, descartar' }).click()
+  await expect(page.getByText(/Cada lectura suma uno/)).toBeVisible()
+})
+
+test('sin ver los almacenes, el lugar elegido no cambia solo', async ({ page }) => {
+  const t = await tienda()
+  const dep = await deposito(t)
+  const arroz = await producto(t, 'ARR', 'Arroz', 5, 0)
+  await ingresar(t, arroz, 2, dep)
+  await producto(t, 'ACE', 'Aceite', 9, 0)
+  await abrir(page, t, `/inventario/ingresar?producto=${arroz}`, await persona(t, ALMACENERO))
+  await page.getByLabel('¿A dónde va?').selectOption(dep)
+  await leer(page, 'ACE')
+  await leer(page, 'ARR')
+  await expect(page.getByLabel('Cantidad de Arroz')).toHaveValue('2')
+  await expect(page.getByLabel('¿A dónde va?')).toHaveValue(dep)
+  await page.getByRole('button', { name: 'Quitar Arroz' }).click()
+  await expect(page.getByLabel('¿A dónde va?').locator('option:checked')).toHaveText('Elige uno')
+  await expect(page.getByRole('button', { name: 'Ingresar 1' })).toBeDisabled()
+})
+
+test('con precio propio de la sede, la ficha lo muestra', async ({ page }) => {
+  const t = await tienda()
+  const id = await producto(t, 'ARR', 'Arroz', 5, 1)
+  await llamar('PUT', `/productos/${id}/precios-sede/${t.sede}`, t.token, { precio: 6.5 })
+  await abrir(page, t, `/inventario/productos/${id}`)
+  await expect(page.getByText('Es el precio de esta sede. El general es S/ 5.00.')).toBeVisible()
+  await expect(page.getByText('S/ 6.50')).toBeVisible()
+})
+
+test('lo que Ana no pudo comprobar sigue ahí aunque entre Luis, que no lo ve', async ({ page }) => {
+  const t = await tienda()
+  const arroz = await producto(t, 'ARR', 'Arroz', 5, 0)
+  const luis = await persona(t, ALMACENERO)
+  const salir = async () => {
+    await page.getByRole('button', { name: 'Tu cuenta' }).click()
+    await page.getByRole('button', { name: 'Salir' }).click()
+  }
+  const fuera = async () => { await expect(page).toHaveURL(/motivo=salida/); await page.waitForLoadState() }
+  await abrir(page, t, `/inventario/ingresar?producto=${arroz}`)
+  await perderRespuesta(page, '/inventario/ingresos')
+  await page.getByRole('button', { name: 'Ingresar 1' }).click()
+  await expect(page.getByRole('heading', { name: 'No sabemos si se registró' })).toBeVisible()
+  await salir()
+  await page.getByRole('button', { name: /Salir/ }).last().click()
+  await fuera()
+  await abrir(page, t, '/inventario/ingresar', luis)
+  await expect(page.getByText(/Cada lectura suma uno/)).toBeVisible()
+  await salir()
+  await fuera()
+  await abrir(page, t, '/inventario/ingresar')
+  await page.getByRole('button', { name: 'Comprobar' }).click()
+  await expect(page.getByText('Ingresaste 1 en total')).toBeVisible()
+  expect(await stock(t, arroz)).toBe(1)
 })

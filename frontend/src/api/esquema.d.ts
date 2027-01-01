@@ -7260,6 +7260,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/inventario/existencias": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Productos y modelos con su stock en la tienda y en la sede, precio y foto, sin costos; sin sedeId, en la sede del usuario (403 si no tiene acceso) */
+        get: operations["existencias"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/inventario/bajo-minimo": {
         parameters: {
             query?: never;
@@ -15332,6 +15349,53 @@ export interface components {
             sedeDestino?: string;
             cantidad?: number;
         };
+        "pe.gestion.inventario.servicio.ExistenciasServicio.Autor": {
+            /** Format: uuid */
+            id?: string;
+            nombre?: string;
+        };
+        "pe.gestion.inventario.servicio.ExistenciasServicio.Existencia": {
+            /** Format: uuid */
+            id?: string;
+            tipo?: string;
+            codigo?: string;
+            nombre?: string;
+            unidad?: string;
+            /** Format: uuid */
+            categoriaId?: string;
+            activo?: boolean;
+            precio?: number;
+            sinPrecio?: boolean;
+            /** Format: uuid */
+            fotoId?: string;
+            /** Format: uuid */
+            fotoProductoId?: string;
+            stockTienda?: number;
+            stockSede?: number;
+            stockMinimo?: number;
+            porReponer?: boolean;
+            /** Format: uuid */
+            modeloId?: string;
+            /** Format: int32 */
+            variantes?: number;
+            creadoPor?: components["schemas"]["pe.gestion.inventario.servicio.ExistenciasServicio.Autor"];
+            /** Format: date-time */
+            creadoEn?: string;
+        };
+        "pe.gestion.inventario.servicio.ExistenciasServicio.Existencias": {
+            contenido?: components["schemas"]["pe.gestion.inventario.servicio.ExistenciasServicio.Existencia"][];
+            /** Format: int64 */
+            total?: number;
+            /** Format: int32 */
+            pagina?: number;
+            /** Format: int32 */
+            tamano?: number;
+            exacto?: boolean;
+            /** Format: uuid */
+            sedeId?: string;
+            /** Format: uuid */
+            almacenTiendaId?: string;
+        };
         "pe.gestion.inventario.servicio.ConsultasInventario.BajoMinimo": {
             /** Format: uuid */
             productoId?: string;
@@ -16127,6 +16191,16 @@ export interface components {
             neto?: number;
             costo?: number;
             margen?: number;
+            unidadesSinCosto?: number;
+            netoSinCosto?: number;
+        };
+        "pe.gestion.precios.campanas.ResultadosCampanaServicio.ProductoSinCosto": {
+            /** Format: uuid */
+            productoId?: string;
+            codigo?: string;
+            nombre?: string;
+            unidades?: number;
+            neto?: number;
         };
         "pe.gestion.precios.campanas.ResultadosCampanaServicio.Resultados": {
             /** Format: uuid */
@@ -16152,6 +16226,7 @@ export interface components {
             };
             variacionUnidades?: number;
             variacionNeto?: number;
+            productosSinCosto?: components["schemas"]["pe.gestion.precios.campanas.ResultadosCampanaServicio.ProductoSinCosto"][];
         };
         "pe.gestion.precios.campanas.FechasEspecialesServicio.CampanaCorta": {
             /** Format: uuid */
@@ -29880,6 +29955,35 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["pe.gestion.inventario.servicio.MovimientosServicio.MovimientoVista"];
+                };
+            };
+        };
+    };
+    existencias: {
+        parameters: {
+            query?: {
+                sedeId?: string;
+                q?: string;
+                categoriaId?: string;
+                estado?: string;
+                porReponer?: boolean;
+                sinPrecio?: boolean;
+                pagina?: number;
+                tamano?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["pe.gestion.inventario.servicio.ExistenciasServicio.Existencias"];
                 };
             };
         };

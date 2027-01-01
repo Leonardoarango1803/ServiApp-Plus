@@ -6,8 +6,8 @@ import { CampoMonto, Fallo } from '../../base/Piezas'
 import { aCentimos, aSoles, leerMonto } from '../../base/dinero'
 import { useCarga } from '../../base/useCarga'
 import { pedirCategorias, pedirUnidades, type Categoria, type Modelo, type Producto } from './catalogo'
-import { Barras, Campo, ElegirCategoria, Unidad } from './Datos'
-import { Cambiada, guardarModelo, guardarProducto } from './guardar'
+import { Barras, Campo, conSuelto, ElegirCategoria, Unidad } from './Datos'
+import { Cambiada, comprobar, guardarModelo, guardarProducto } from './guardar'
 import { leer } from './Renglones'
 
 /** Guardar una vez a la vez, y decir qué pasó. Si otra persona cambió la ficha, se empieza de nuevo con la suya. */
@@ -65,6 +65,7 @@ function Ficha({ de, aviso, alGuardar, alCambiada }: Comun & { de: Producto | Mo
   const [unidad, setUnidad] = useState(de.unidad ?? '')
   const [minimo, setMinimo] = useState(producto?.stockMinimo ? String(producto.stockMinimo) : '')
   const [barras, setBarras] = useState<string[]>(producto?.codigosBarras ?? [])
+  const [suelto, setSuelto] = useState('')
   const { guardar, ocupado, error } = useGuardar(alGuardar, alCambiada)
   if (sinDatos) return <Fallo error={sinDatos} otra={() => void otra()} />
   if (!d) return <p role="status" className="tenue">Abriendo…</p>
@@ -76,7 +77,7 @@ function Ficha({ de, aviso, alGuardar, alCambiada }: Comun & { de: Producto | Mo
     if (!bien) return
     const comunes = variante ? {} : { nombre: nombre.trim(), descripcion: descripcion.trim() || undefined, categoriaId: categoriaId || undefined, unidad }
     void guardar(() => (esModelo(de) ? guardarModelo(de, comunes)
-      : guardarProducto(de, { ...comunes, stockMinimo: suMinimo!, codigosBarras: barras })))
+      : guardarProducto(de, { ...comunes, stockMinimo: suMinimo!, codigosBarras: conSuelto(barras, suelto) })))
   }
   return (
     <form className="formulario" onSubmit={enviar}>
@@ -92,7 +93,7 @@ function Ficha({ de, aviso, alGuardar, alCambiada }: Comun & { de: Producto | Mo
       {producto && (
         <>
           <Campo etiqueta="Avisar si quedan menos de" valor={minimo} alCambiar={setMinimo} numero />
-          <Barras codigos={barras} alCambiar={setBarras} />
+          <Barras codigos={barras} suelto={suelto} alEscribir={setSuelto} alCambiar={setBarras} />
         </>
       )}
       <p className="error" role="alert">{error}</p>
@@ -127,6 +128,7 @@ function Precio({ de, aviso, alGuardar, alCambiada }: Comun & { de: Producto | M
       if (esModelo(de)) return guardarModelo(de, cambio)
       if (!variante) return guardarProducto(de, cambio)
       if ('costo' in cambio) await guardarProducto(de, { costo: cambio.costo })
+      else await comprobar(de)
       if ('precio' in cambio) await datos(api.PUT('/api/v1/modelos-producto/{modeloId}/variantes/{varianteId}/precio-propio', { ...ruta, body: { precio: cambio.precio! } }))
     })
   }
@@ -143,8 +145,10 @@ function Precio({ de, aviso, alGuardar, alCambiada }: Comun & { de: Producto | M
       <p className="error" role="alert">{error}</p>
       <button type="submit" className="boton" disabled={!bien || ocupado}>{ocupado ? 'Guardando…' : 'Guardar'}</button>
       {variante?.precioPropio && (
-        <button type="button" className="linea" disabled={ocupado} onClick={() => void guardar(() =>
-          datos(api.DELETE('/api/v1/modelos-producto/{modeloId}/variantes/{varianteId}/precio-propio', ruta)))}>Usar el precio de todos</button>
+        <button type="button" className="linea" disabled={ocupado} onClick={() => void guardar(async () => {
+          await comprobar(variante)
+          await datos(api.DELETE('/api/v1/modelos-producto/{modeloId}/variantes/{varianteId}/precio-propio', ruta))
+        })}>Usar el precio de todos</button>
       )}
     </form>
   )

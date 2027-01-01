@@ -37,7 +37,11 @@ Es la misma regla de las ventas. Cada ingreso, paso o conteo lleva una clave pro
 
 La parte común de Ventas se separa para usarla en los dos lados, sin cambiar cómo se comporta Vender.
 
-Lo que se está ingresando también se guarda, para no perder una lista larga al recargar.
+Lo que espera respuesta se conserva aunque otra persona entre en la misma pestaña, y solo lo ve quien lo envió. Vale también para Ventas, donde antes se borraba.
+
+Un conteo es distinto: repetirlo más tarde borraría las ventas hechas entre tanto. Al comprobarlo se relee el stock, y solo se repite si está como al comparar o como se contó. Si no, se pide contar otra vez, que es seguro aunque el primero se haya registrado.
+
+Lo que se está ingresando también se guarda, para no perder una lista larga al recargar. El Enter del lector dentro de un campo no envía la lista.
 
 ### D4. Crear
 
@@ -53,7 +57,7 @@ Al terminar, la pantalla ofrece ingresar la mercadería del producto nuevo, como
 
 Con `INVENTARIO:PRECIOS`, la ficha permite ponerlos y avisa si el precio queda por debajo del costo. Sin el permiso, los campos no aparecen y no se envían: enviarlos haría que el backend rechace todo el cambio.
 
-En un producto con variantes, el precio se pone para todas o para una sola. Cambiarlo para todas no toca las que tienen precio propio.
+En un producto con variantes, el precio se pone para todas o para una sola. Cambiarlo para todas no toca las que tienen precio propio. Si la sede tiene su propio precio, la ficha muestra ese y dice cuál es el general.
 
 ### D6. Dos personas editan la misma ficha
 
@@ -69,7 +73,7 @@ Este cambio no guarda en estantes. La ficha muestra lo que ya está en uno, y se
 
 Se elige el almacén y se escribe lo que se ve, sin mostrar antes cuánto dice el sistema. Al comparar se ve la diferencia. Si la hay, se pide el motivo.
 
-El backend calcula la diferencia al guardar, no al comparar. Si entre tanto hubo una venta, el conteo la borraría. La pantalla vuelve a leer el stock antes de guardar, y si cambió pide contar de nuevo ese producto.
+El backend calcula la diferencia al guardar, no al comparar. Si entre tanto hubo una venta, el conteo la borraría. La pantalla vuelve a leer el stock antes de guardar, y si cambió pide contar de nuevo ese producto. Mientras compara, la lista no acepta lecturas.
 
 ### D9. Movimientos
 

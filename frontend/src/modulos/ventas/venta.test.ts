@@ -39,7 +39,7 @@ test('al comprobar, solo un rechazo del contenido hace pensar que no se registr�
   expect([parecePendiente(422, 'LIMITE_CREDITO'), parecePendiente(409, 'STOCK_INSUFICIENTE'), parecePendiente(400, '')]).toEqual([false, false, false])
 })
 
-test('al salir solo queda la que espera respuesta, y al entrar solo las propias', () => {
+test('al salir solo queda la que espera respuesta, y al entrar también se conserva la ajena que espera', () => {
   const a = { 'serviapp.venta/ana/e/s': JSON.stringify(agregar(VACIA, arroz)),
     'serviapp.venta/ana/e/t': JSON.stringify(intentar(agregar(VACIA, arroz), {}, 'x')), otra: '1' } as unknown as Storage
   Object.defineProperties(a, { getItem: { value: (k: string) => a[k] ?? null }, removeItem: { value: (k: string) => { delete a[k] } } })
@@ -47,8 +47,9 @@ test('al salir solo queda la que espera respuesta, y al entrar solo las propias'
   expect(Object.keys(a)).toEqual(['serviapp.venta/ana/e/t', 'otra'])
   borrarVentas(a, 'ana')
   expect(Object.keys(a)).toHaveLength(2)
+  ;(a as unknown as Record<string, string>)['serviapp.venta/ana/e/s'] = JSON.stringify(agregar(VACIA, arroz))
   borrarVentas(a, 'an')
-  expect(Object.keys(a)).toEqual(['otra'])
+  expect(Object.keys(a)).toEqual(['serviapp.venta/ana/e/t', 'otra'])
 })
 
 test('se recupera al recargar, con su intento, y un guardado dañado no estorba', () => {

@@ -1,4 +1,5 @@
-import { api, datos } from '../../api/cliente'
+import { api, datos, gestor } from '../../api/cliente'
+import { PREFIJO_COMBINACIONES } from '../../base/envio'
 import { bloques } from './combinaciones'
 
 const MOTIVOS: Record<string, string> = {
@@ -20,7 +21,7 @@ export async function generar(modeloId: string, atributos: readonly string[], co
 }
 
 /** Lo que falta crear si se corta a la mitad. Dura lo que dure la pestaña; después se completa desde la ficha. */
-const llave = (modeloId: string) => `serviapp.combinaciones/${modeloId}`
+const llave = (modeloId: string) => `${PREFIJO_COMBINACIONES}${gestor.sesion()?.personaId}/${modeloId}`
 export const anotar = (modeloId: string, combos: readonly string[][]) => sessionStorage.setItem(llave(modeloId), JSON.stringify(combos))
 export const olvidar = (modeloId: string) => sessionStorage.removeItem(llave(modeloId))
 export function pendientes(modeloId: string): string[][] {

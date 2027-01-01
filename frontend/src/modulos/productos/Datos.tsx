@@ -86,12 +86,18 @@ export const Agregar = ({ etiqueta, valor, ocupado, alCambiar, alAgregar, maximo
   </div>
 )
 
-export function Barras({ codigos, alCambiar }: { codigos: readonly string[]; alCambiar: (c: string[]) => void }) {
-  const [nuevo, setNuevo] = useState('')
+/** Con el que quedó escrito sin tocar «Agregar». */
+export const conSuelto = (codigos: readonly string[], suelto: string) => {
+  const c = suelto.trim()
+  return c && !codigos.includes(c) ? [...codigos, c] : [...codigos]
+}
+
+export function Barras({ codigos, suelto, alEscribir, alCambiar }: {
+  codigos: readonly string[]; suelto: string; alEscribir: (v: string) => void; alCambiar: (c: string[]) => void
+}) {
   const agregar = () => {
-    const c = nuevo.trim()
-    if (c && !codigos.includes(c)) alCambiar([...codigos, c])
-    setNuevo('')
+    alCambiar(conSuelto(codigos, suelto))
+    alEscribir('')
   }
   return (
     <div className="campo">Códigos de barras
@@ -100,7 +106,7 @@ export function Barras({ codigos, alCambiar }: { codigos: readonly string[]; alC
           {codigos.map((c) => <button key={c} type="button" aria-label={`Quitar el código ${c}`} onClick={() => alCambiar(codigos.filter((x) => x !== c))}>{c} ×</button>)}
         </div>
       )}
-      <Agregar etiqueta="Lee o escribe un código" valor={nuevo} alCambiar={setNuevo} alAgregar={agregar} />
+      <Agregar etiqueta="Lee o escribe un código" valor={suelto} alCambiar={alEscribir} alAgregar={agregar} />
     </div>
   )
 }

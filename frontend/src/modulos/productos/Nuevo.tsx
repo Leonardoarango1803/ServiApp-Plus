@@ -10,7 +10,7 @@ import { useTrabajo } from '../../marco/trabajo'
 import { buscarCodigo, pedirAtributos, pedirCategorias, pedirUnidades, type Atributo, type Categoria } from './catalogo'
 import { sugerirCodigo } from './combinaciones'
 import { Combinar, completa, elegidas, type Eleccion } from './Combinar'
-import { Barras, Campo, ElegirCategoria, Unidad } from './Datos'
+import { Barras, Campo, conSuelto, ElegirCategoria, Unidad } from './Datos'
 import { anotar, generar, olvidar } from './generar'
 import { leer } from './Renglones'
 
@@ -39,6 +39,7 @@ function Formulario(d: Base) {
   const [nombre, setNombre] = useState('')
   const [codigo, setCodigo] = useState<string | null>(null)
   const [codigosBarras, setCodigosBarras] = useState<string[]>(barras ? [barras] : [])
+  const [suelto, setSuelto] = useState('')
   const [unidad, setUnidad] = useState(d.unidades.find((u) => u.codigo === 'UND')?.codigo ?? d.unidades[0]?.codigo ?? '')
   const [categorias, setCategorias] = useState(d.categorias)
   const [categoriaId, setCategoriaId] = useState('')
@@ -53,6 +54,8 @@ function Formulario(d: Base) {
   const [duda, setDuda] = useState(false)
   const [ocupado, setOcupado] = useState(false)
   const enCurso = useRef(false)
+  /** Lo último que se envió: si queda en duda y la persona cambia algo, se busca eso y no lo que dice ahora la pantalla. */
+  const enviado = useRef({ codigo: '', nombre: '', varias: false })
   const suCodigo = (codigo ?? sugerirCodigo(nombre)).trim()
   const monto = (t: string) => (t.trim() ? leerMonto(t) : undefined)
   const [suCosto, suPrecio] = [monto(costo), monto(precio)]
@@ -60,7 +63,7 @@ function Formulario(d: Base) {
   const bien = !!nombre.trim() && !!suCodigo && !!unidad && suCosto !== null && suPrecio !== null && suMinimo !== null
     && (!varias || completa(eleccion))
 
-  const abrir = (id: string) => ir(`/inventario/${varias ? 'modelos' : 'productos'}/${id}?nuevo=1`, { replace: true })
+  const abrir = (id: string) => ir(`/inventario/productos/${id}?nuevo=1`, { replace: true })
 
   /** Con el producto ya creado, faltan sus combinaciones. Si se corta, la ficha permite terminarlas. */
   async function combinar(id: string) {
@@ -76,9 +79,10 @@ function Formulario(d: Base) {
   }
   /** ¿Ya está ese código? Si el envío quedó en duda y el nombre es el mismo, es el que se acaba de crear. */
   async function revisar(mio: boolean): Promise<boolean> {
-    const ya = await buscarCodigo(suCodigo, varias)
+    const fue = enviado.current
+    const ya = await buscarCodigo(fue.codigo, fue.varias)
     if (!ya) return false
-    if (mio && ya.nombre === nombre.trim()) await (varias ? combinar(ya.id) : abrir(ya.id))
+    if (mio && ya.nombre === fue.nombre) await (fue.varias ? combinar(ya.id) : abrir(ya.id))
     else setRepetido(ya)
     return true
   }
@@ -95,6 +99,8 @@ function Formulario(d: Base) {
         if (await revisar(true)) return
         setDuda(false)
       }
+      const barrasTodas = conSuelto(codigosBarras, suelto)
+      enviado.current = { codigo: suCodigo, nombre: nombre.trim(), varias }
       const comunes = { codigo: suCodigo, nombre: nombre.trim(), unidad, ...(descripcion.trim() ? { descripcion: descripcion.trim() } : {}),
         ...(categoriaId ? { categoriaId } : {}), ...(suCosto !== undefined ? { costo: aSoles(suCosto!) } : {}),
         ...(suPrecio !== undefined ? { precio: aSoles(suPrecio!) } : {}) }
@@ -103,7 +109,7 @@ function Formulario(d: Base) {
         await combinar(m.id!)
       } else {
         const p = await datos(api.POST('/api/v1/productos', { body: { ...comunes, ...(suMinimo !== undefined ? { stockMinimo: suMinimo! } : {}),
-          ...(codigosBarras.length ? { codigosBarras } : {}) } }))
+          ...(barrasTodas.length ? { codigosBarras: barrasTodas } : {}) } }))
         await abrir(p.id!)
       }
     } catch (x) {
@@ -129,15 +135,15 @@ function Formulario(d: Base) {
       <h1 className="titular">Producto nuevo</h1>
       <form className="panel vidrio solido formulario" onSubmit={(e) => void crear(e)}>
         <div className="opciones juntas" role="group" aria-label="Tipo de producto">
-          <button type="button" aria-pressed={!varias} onClick={() => setVarias(false)}>Un solo producto</button>
-          <button type="button" aria-pressed={varias} onClick={() => setVarias(true)}>Con tallas, colores u otra</button>
+          <button type="button" aria-pressed={!varias} disabled={duda} onClick={() => setVarias(false)}>Un solo producto</button>
+          <button type="button" aria-pressed={varias} disabled={duda} onClick={() => setVarias(true)}>Con tallas, colores u otra</button>
         </div>
         <Campo etiqueta="Nombre" valor={nombre} alCambiar={setNombre} maximo={varias ? 160 : 200} obligatorio />
         <Campo etiqueta="Código" valor={codigo ?? sugerirCodigo(nombre)} alCambiar={(v) => { setCodigo(v); setRepetido(null) }} maximo={varias ? 40 : 60}
           obligatorio ayuda="Para encontrarlo rápido. Después no se puede cambiar." />
         {repetido && <p className="nota">Ese código ya es de <b>{repetido.nombre}</b>.{' '}
           <Link className="enlace" to={`/inventario/${varias ? 'modelos' : 'productos'}/${repetido.id}`}>Abrirlo</Link></p>}
-        {!varias && <Barras codigos={codigosBarras} alCambiar={setCodigosBarras} />}
+        {!varias && <Barras codigos={codigosBarras} suelto={suelto} alEscribir={setSuelto} alCambiar={setCodigosBarras} />}
         <div className="dos">
           <Unidad valor={unidad} unidades={d.unidades} alCambiar={setUnidad} />
           {!varias && <Campo etiqueta="Avisar si quedan menos de" valor={minimo} alCambiar={setMinimo} numero />}

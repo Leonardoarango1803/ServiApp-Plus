@@ -85,6 +85,7 @@ Al cerrar cada cambio se anota una fila. Al terminar cada etapa se recalculan la
 | `ocultar-costo-en-inventario` | 2. Vender | Sin estimar aparte | Sin medida completa | Aprobada y programada el 31 | 1 bajo de la revisión, de documentación; corregido |
 | `listar-ventas-y-buscar-para-vender` | 2. Vender | Sin estimar aparte | Sin medida completa | Aprobada y programada el 1 de enero | 2 medios y 6 bajos de la revisión; 6 corregidos y 2 aceptados |
 | `vender-y-cerrar-caja` | 2. Vender | Hasta 4 h para todo Ventas y caja, que ahora son tres cambios | Sin medida completa | Mismo día | 2 de las pruebas y 13 de la revisión (4 medios y 9 bajos); corregidos |
+| `crear-e-ingresar-productos` | 2. Vender | De 1 a 2,5 h para todo Productos, que ahora son tres cambios | Sin medida completa | Aprobada y programada el 1 de enero | Las pruebas encontraron que las ventanas no enfocaban el campo correcto ni devolvían el foco; corregido. La revisión encontró 9 medios y 6 bajos; corregidos |
 
 ## Cuándo se da por terminada una pantalla
 

@@ -68,7 +68,7 @@ La aplicación SHALL permitir hasta cinco fotos por producto, elegir la principa
 - **THEN** se reduce, se sube y se ve en la ficha
 
 ### Requirement: Dejar de vender
-La aplicación SHALL permitir dejar de vender un producto y volver a venderlo, sin borrar su historia. Si todavía hay stock, MUST decir cuánto antes de confirmar.
+La aplicación SHALL permitir dejar de vender un producto y volver a venderlo, sin borrar su historia. Si todavía hay stock, MUST decir cuánto antes de confirmar. Al volver a vender un producto con variantes, MUST permitir elegir cuáles vuelven.
 
 #### Scenario: Con mercadería
 - **WHEN** se deja de vender un producto con 8 unidades
