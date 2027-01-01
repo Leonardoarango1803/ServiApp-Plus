@@ -358,11 +358,16 @@ Hay además una fila `total`. Un indicador cuyo módulo no está activo (`CAJA` 
 
 ## Permiso para ver costos y ganancia (módulo `INVENTARIO`)
 
-`INVENTARIO:COSTOS` permite ver los costos y la ganancia en el [comparativo de sedes](#comparativo-de-sedes-módulo-ventas), en los [reportes personalizados](#reportes-personalizados-módulo-reportes) y en la rentabilidad. Existe en todos los planes, porque el inventario está en todos.
+`INVENTARIO:COSTOS` permite ver los costos y la ganancia en el [comparativo de sedes](#comparativo-de-sedes-módulo-ventas), en los [reportes personalizados](#reportes-personalizados-módulo-reportes) y en la rentabilidad. También en el kárdex, los movimientos y los traslados. Existe en todos los planes, porque el inventario está en todos.
 
-**Al actualizar.** El rol Administrador lo recibe solo. Los demás roles dejan de ver costos y ganancia en los reportes hasta que se les dé: hay que dárselo a la contadora. Los reportes guardados no cambian. Después de desplegar conviene revisar el log: si la sincronización de una empresa falla queda un aviso, y su Administrador no recibe el permiso hasta el siguiente arranque.
+**Al actualizar.** El rol Administrador lo recibe solo. Los demás roles dejan de ver costos y ganancia, en los reportes y en el inventario, hasta que se les dé: hay que dárselo a la contadora. Los reportes guardados no cambian. Después de desplegar conviene revisar el log: si la sincronización de una empresa falla queda un aviso, y su Administrador no recibe el permiso hasta el siguiente arranque.
 
-**Lo que no cubre.** Las consultas de productos, el kárdex y los traslados siguen entregando el costo con `INVENTARIO:VER`, y las fuentes de compras muestran lo que se pagó con `COMPRAS:VER`. Quien tiene `CAJA:VER` ve cuánto salió de la caja para pagar una compra: si fue de un solo producto, junto con las unidades del kárdex puede calcular su costo.
+**En el inventario,** los campos de costo faltan en la respuesta cuando la persona no puede verlos, tanto al consultar como al registrar, recibir o anular:
+- **Productos y modelos:** `costo`, `margen`, `margenPorcentaje` y la advertencia `MARGEN_NEGATIVO`. Aquí también los ve quien tiene `INVENTARIO:PRECIOS`.
+- **Movimientos y kárdex:** `costoUnitario` y `costoPromedio`. Quien tiene `INVENTARIO:INGRESAR` puede anotar el costo de un ingreso, pero la respuesta no se lo devuelve.
+- **Traslados y sus pérdidas:** `costoUnitario`, `costoDiferencia` y `costoTotal`. Las cantidades llegan siempre.
+
+**Lo que no cubre.** La pantalla Precios muestra costos con `PRECIOS:VER` o con `PRECIOS:CAMBIAR`. La exportación de datos de la empresa es completa, y las campañas y los simuladores siguen con sus permisos. Las compras muestran lo que se pagó: las fuentes de reportes, con `COMPRAS:VER`; los pedidos y las recepciones, también a quien anota o recibe. Quien tiene `CAJA:VER` ve cuánto salió de la caja para pagar una compra: si fue de un solo producto, junto con las unidades del kárdex puede calcular su costo.
 
 ## Productos sin precio y permiso de precios (módulo `INVENTARIO`)
 

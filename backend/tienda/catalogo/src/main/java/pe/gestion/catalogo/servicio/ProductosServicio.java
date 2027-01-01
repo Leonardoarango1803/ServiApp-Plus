@@ -44,6 +44,7 @@ import pe.gestion.compartido.api.VerificadorLimites;
 import pe.gestion.compartido.api.VerificadorUsoLista;
 import pe.gestion.compartido.api.UsuariosEmpresa;
 import pe.gestion.compartido.error.ErrorNegocio;
+import pe.gestion.compartido.seguridad.Costos;
 import pe.gestion.compartido.seguridad.UsuarioActual;
 
 /** Productos, códigos de barras, presentaciones y búsqueda. */
@@ -160,7 +161,8 @@ public class ProductosServicio implements CatalogoApi, VerificadorUsoLista {
     }
 
     private ProductoVista vista(Producto p, boolean conPresentaciones, Diccionario d, Map<UUID, String> nombres) {
-        BigDecimal margen = p.isSinPrecio() ? null : p.getPrecio().subtract(p.getCosto());
+        boolean conCosto = Costos.visiblesEnFicha();
+        BigDecimal margen = !conCosto || p.isSinPrecio() ? null : p.getPrecio().subtract(p.getCosto());
         BigDecimal porcentaje = margen != null && p.getCosto().signum() > 0
                 ? margen.multiply(BigDecimal.valueOf(100)).divide(p.getCosto(), 2, RoundingMode.HALF_UP)
                 : null;
@@ -170,9 +172,9 @@ public class ProductosServicio implements CatalogoApi, VerificadorUsoLista {
                 : null;
         List<String> advertencias = margen != null && margen.signum() < 0 ? List.of(MARGEN_NEGATIVO) : null;
         return new ProductoVista(p.getId(), p.getCodigo(), p.getNombre(), p.getDescripcion(), p.getCategoriaId(),
-                p.getUnidad(), p.getCosto(), p.precioPuesto(), margen, porcentaje, p.getStockMinimo(), p.getRubro(),
-                p.isActivo(), List.copyOf(p.getCodigosBarras()), pres, advertencias, p.getModeloId(),
-                atributosDe(p, d), p.isPrecioPropio(), p.getAfectacionIgv(), p.isSinPrecio(),
+                p.getUnidad(), conCosto ? p.getCosto() : null, p.precioPuesto(), margen, porcentaje,
+                p.getStockMinimo(), p.getRubro(), p.isActivo(), List.copyOf(p.getCodigosBarras()), pres,
+                advertencias, p.getModeloId(), atributosDe(p, d), p.isPrecioPropio(), p.getAfectacionIgv(), p.isSinPrecio(),
                 p.getCreadoPor() == null ? null : new Autor(p.getCreadoPor(), nombres.get(p.getCreadoPor())),
                 p.getCreadoEn());
     }

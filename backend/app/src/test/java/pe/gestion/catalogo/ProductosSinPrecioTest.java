@@ -169,7 +169,8 @@ class ProductosSinPrecioTest extends PruebaPrecios {
         assertThat(delete_(MODELOS + "/" + m + "/variantes/" + s + "/precio-propio", luis).estado()).isEqualTo(403);
         JsonNode mod = exigir(put_(MODELOS + "/" + m, luis, modelo("POLO", "descripcion", "Algodón")), 200);
         conPrecio(mod, "40");
-        assertThat(d(mod.path("costo"))).isEqualByComparingTo("22");
+        assertThat(mod.has("costo")).as("quien no pone precios no ve el costo").isFalse();
+        assertThat(d(exigir(get_(MODELOS + "/" + m, e.token()), 200).path("costo"))).isEqualByComparingTo("22");
         conPrecio(producto(s), "40");
         assertThat(producto(s).path("precioPropio").asBoolean()).isFalse();
     }

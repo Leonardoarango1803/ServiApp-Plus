@@ -34,6 +34,7 @@ import pe.gestion.catalogo.servicio.ProductosServicio.ProductoVista;
 import pe.gestion.compartido.api.ListasValores;
 import pe.gestion.compartido.api.VerificadorLimites;
 import pe.gestion.compartido.error.ErrorNegocio;
+import pe.gestion.compartido.seguridad.Costos;
 import pe.gestion.compartido.seguridad.UsuarioActual;
 
 /** Modelos de producto, generación de variantes y herencia del modelo a sus variantes. */
@@ -123,8 +124,9 @@ public class ModelosServicio {
             cantidad = productos.countByModeloId(m.getId());
         }
         return new ModeloVista(m.getId(), m.getCodigo(), m.getNombre(), m.getDescripcion(), m.getCategoriaId(),
-                m.getUnidad(), m.getCosto(), m.isSinPrecio() ? null : m.getPrecio(), m.isActivo(), attrs, cantidad,
-                variantes, m.getAfectacionIgv(), m.isSinPrecio());
+                m.getUnidad(), Costos.visiblesEnFicha() ? m.getCosto() : null,
+                m.isSinPrecio() ? null : m.getPrecio(), m.isActivo(), attrs, cantidad, variantes,
+                m.getAfectacionIgv(), m.isSinPrecio());
     }
 
     private Modelo entidad(UUID id) {

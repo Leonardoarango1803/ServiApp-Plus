@@ -32,6 +32,7 @@ import pe.gestion.compartido.auditoria.RegistroAuditoria;
 import pe.gestion.compartido.error.ErrorNegocio;
 import pe.gestion.compartido.numeros.NumeroFueraDeLimite;
 import pe.gestion.compartido.numeros.NumerosAcotados;
+import pe.gestion.compartido.seguridad.Costos;
 import pe.gestion.compartido.seguridad.Modulos;
 import pe.gestion.compartido.tiempo.Fechas;
 import pe.gestion.inventario.InventarioApi;
@@ -822,12 +823,14 @@ public class MovimientosServicio implements InventarioApi {
     }
 
     private MovimientoVista vista(Movimiento m, List<Kardex> lineas) {
+        boolean conCosto = Costos.visibles();
         Map<UUID, ProductoInfo> productos = catalogo.productos(lineas.stream().map(Kardex::getProductoId).toList());
         return new MovimientoVista(m.getId(), m.getTipo(), m.getMotivo(), m.getFecha(), m.getDocumentoRef(),
                 m.getObservacion(), m.getRevierteA(), m.isRevertido(), m.getCreadoPor(),
                 lineas.stream().map(k -> new LineaVista(k.getProductoId(),
                         productos.containsKey(k.getProductoId()) ? productos.get(k.getProductoId()).codigo() : null,
-                        k.getAlmacenId(), k.getUbicacionId(), k.getCantidad(), k.getCostoUnitario(), k.getSaldo(),
-                        k.getCostoPromedio(), k.getCantidadContada(), k.getCantidadSistema())).toList());
+                        k.getAlmacenId(), k.getUbicacionId(), k.getCantidad(),
+                        conCosto ? k.getCostoUnitario() : null, k.getSaldo(),
+                        conCosto ? k.getCostoPromedio() : null, k.getCantidadContada(), k.getCantidadSistema())).toList());
     }
 }

@@ -21,6 +21,7 @@ import pe.gestion.catalogo.CatalogoApi;
 import pe.gestion.catalogo.CatalogoApi.ProductoInfo;
 import pe.gestion.compartido.api.SedeConsulta;
 import pe.gestion.compartido.error.ErrorNegocio;
+import pe.gestion.compartido.seguridad.Costos;
 import pe.gestion.compartido.tiempo.Fechas;
 import pe.gestion.inventario.InventarioApi.StockSede;
 import pe.gestion.inventario.datos.Kardex;
@@ -278,11 +279,13 @@ public class ConsultasInventario {
                 : kardex.deProductoEnAlmacen(productoId, almacenId, d, h);
         var movs = movimientos.findAllById(lineas.stream().map(Kardex::getMovimientoId).distinct().toList()).stream()
                 .collect(Collectors.toMap(m -> m.getId(), m -> m));
+        boolean conCosto = Costos.visibles();
         return lineas.stream().map(k -> {
             var m = movs.get(k.getMovimientoId());
             return new LineaKardex(k.getId(), k.getMovimientoId(), m.getTipo(), m.getMotivo(), m.getDocumentoRef(),
-                    k.getFecha(), k.getAlmacenId(), k.getUbicacionId(), k.getCantidad(), k.getCostoUnitario(),
-                    k.getSaldo(), k.getCostoPromedio(), k.getCantidadContada(), k.getCantidadSistema(), k.getUsuarioId());
+                    k.getFecha(), k.getAlmacenId(), k.getUbicacionId(), k.getCantidad(),
+                    conCosto ? k.getCostoUnitario() : null, k.getSaldo(), conCosto ? k.getCostoPromedio() : null,
+                    k.getCantidadContada(), k.getCantidadSistema(), k.getUsuarioId());
         }).toList();
     }
 }

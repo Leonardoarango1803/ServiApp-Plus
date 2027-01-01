@@ -75,9 +75,8 @@ En celular, el menú de abajo cambia a estas pantallas.
 
 Falta en el backend:
 
-- **Costo visible:** quien puede ver el inventario recibe también el costo y la ganancia. La pantalla los oculta al almacenero, pero el sistema debería no enviarlos. También afecta al cajero, que necesita ese permiso para buscar productos.
 - **Precio por opción:** el cambio de varios precios acepta una lista de variantes, pero solo con un porcentaje o al sugerido. Para poner un precio fijo a "las de manga larga" hay que enviarlas una por una.
-- **Pérdidas por fechas:** el sistema solo entrega las de traslados. Falta sumar las bajas y los faltantes de conteo, con su costo. La consulta de traslados devuelve el costo a quien solo puede ver el inventario.
+- **Pérdidas por fechas:** el sistema solo entrega las de traslados. Falta sumar las bajas y los faltantes de conteo, con su costo.
 - **Productos por archivo:** solo existe la carga de ingresos. Crear productos desde un archivo no está en la especificación.
 - **Pegar desde Excel:** las celdas llegan separadas por tabulaciones, que el sistema no acepta. La pantalla las convierte antes de enviar.
 - **Tono del color:** las opciones guardan código y nombre, no el tono.

@@ -30,6 +30,7 @@ import pe.gestion.compartido.auditoria.Accion;
 import pe.gestion.compartido.auditoria.Cambios;
 import pe.gestion.compartido.auditoria.RegistroAuditoria;
 import pe.gestion.compartido.error.ErrorNegocio;
+import pe.gestion.compartido.seguridad.Costos;
 import pe.gestion.compartido.seguridad.Modulos;
 import pe.gestion.compartido.seguridad.UsuarioActual;
 import pe.gestion.compartido.tiempo.Fechas;
@@ -520,6 +521,7 @@ public class TrasladosServicio {
                 }).toList();
         Map<UUID, ProductoInfo> productos = catalogo.productos(filas.stream().map(f -> ((Linea) f[1]).productoId)
                 .collect(Collectors.toSet()));
+        boolean conCosto = Costos.visibles();
         return filas.stream().map(f -> {
             Traslado t = (Traslado) f[0];
             Linea l = (Linea) f[1];
@@ -527,7 +529,7 @@ public class TrasladosServicio {
             return new Perdida(t.id, t.numero, t.fechaDespacho, t.fechaRecepcion, t.sedeOrigenId,
                     sedes.nombre(t.sedeOrigenId), t.sedeDestinoId, sedes.nombre(t.sedeDestinoId), l.productoId,
                     Optional.ofNullable(productos.get(l.productoId)).map(ProductoInfo::codigo).orElse(null), cantidad,
-                    l.costoUnitario, cantidad.multiply(l.costoUnitario).setScale(2, java.math.RoundingMode.HALF_UP),
+                    conCosto ? l.costoUnitario : null, conCosto ? alCosto(cantidad, l) : null,
                     l.motivoDiferencia);
         }).toList();
     }
@@ -601,18 +603,23 @@ public class TrasladosServicio {
         return t;
     }
 
+    private static BigDecimal alCosto(BigDecimal cantidad, Linea l) {
+        return cantidad.multiply(l.costoUnitario).setScale(2, java.math.RoundingMode.HALF_UP);
+    }
+
     private TrasladoVista vista(Traslado t) {
         List<Linea> propias = lineas.findByTrasladoIdOrderByOrdenAsc(t.id);
         return vista(t, propias, catalogo.productos(propias.stream().map(l -> l.productoId).toList()));
     }
 
     private TrasladoVista vista(Traslado t, List<Linea> propias, Map<UUID, ProductoInfo> productos) {
+        boolean conCosto = Costos.visibles();
         List<LineaVista> ls = propias.stream().map(l -> {
             ProductoInfo p = productos.get(l.productoId);
             BigDecimal dif = l.diferencia();
             return new LineaVista(l.id, l.productoId, p == null ? null : p.codigo(), p == null ? null : p.nombre(),
-                    l.cantidadEnviada, l.cantidadRecibida, dif, l.costoUnitario,
-                    dif.multiply(l.costoUnitario).setScale(2, java.math.RoundingMode.HALF_UP), l.motivoDiferencia);
+                    l.cantidadEnviada, l.cantidadRecibida, dif, conCosto ? l.costoUnitario : null,
+                    conCosto ? alCosto(dif, l) : null, l.motivoDiferencia);
         }).toList();
         return new TrasladoVista(t.id, t.numero, t.estado, t.sedeOrigenId, sedes.nombre(t.sedeOrigenId),
                 t.almacenOrigenId, t.sedeDestinoId, sedes.nombre(t.sedeDestinoId), t.almacenDestinoId, t.observacion,
