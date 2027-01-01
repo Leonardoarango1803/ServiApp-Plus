@@ -123,4 +123,35 @@ class RentabilidadTest extends PruebaSimuladores {
         desactivarSimuladores();
         assertThat(get_(RENTABILIDAD, e.token()).estado()).isEqualTo(403);
     }
+
+    // ---------- Cambio permiso-costos-y-ganancia ----------
+
+    @Test
+    void contadoraSinSimuladores() {
+        String polo = producto("POLO", 22, 40, null, 20);
+        exigir(post_(VENTAS, e.token(), venta(List.of(linea(polo, 1)), null, 40)), 201);
+        String contadora = usuario("Contadora", Set.of("VENTAS:REPORTE", "INVENTARIO:COSTOS"));
+        JsonNode r = exigir(get_(RENTABILIDAD, contadora), 200);
+        assertThat(fila(r, "Producto POLO").path("margen").decimalValue()).isEqualByComparingTo("18.00");
+        for (String formato : List.of("csv", "xlsx")) {
+            assertThat(estado(RENTABILIDAD + "?formato=" + formato, contadora)).isEqualTo(200);
+        }
+        for (String ruta : List.of("/escenarios", "/configuracion")) {
+            assertThat(get_(SIMULADORES + ruta, contadora).estado()).as(ruta).isEqualTo(403);
+        }
+        String encargada = usuario("Encargada", Set.of("VENTAS:VER", "VENTAS:REPORTE", "INVENTARIO:VER"));
+        assertThat(get_(RENTABILIDAD, encargada).estado()).isEqualTo(403);
+        assertThat(get_(RENTABILIDAD + "?formato=csv", encargada).estado()).isEqualTo(403);
+        desactivarSimuladores();
+        assertThat(get_(RENTABILIDAD, contadora).estado()).isEqualTo(403);
+    }
+
+    private int estado(String url, String token) {
+        try {
+            return mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get(url)
+                    .header("Authorization", "Bearer " + token)).andReturn().getResponse().getStatus();
+        } catch (Exception ex) {
+            throw new IllegalStateException(ex);
+        }
+    }
 }

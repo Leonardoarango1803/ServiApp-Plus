@@ -83,7 +83,6 @@ El servidor ya protege a la última persona administradora, borra roles sin uso,
 - **Cambios hechos por ServiApp Plus:** el historial de una regla entrega solo los de la empresa y sus sedes, aunque la especificación pide también los globales.
 - **Volver a la regla de la empresa:** ninguna ruta borra la regla propia de una sede. Tampoco está en el diseño.
 - **Tope de días del aviso de fechas especiales:** el servidor no tiene uno.
-- **Permiso nuevo:** falta "Ver costos y ganancia", en Reportes. El prototipo ya lo muestra y lo tiene la contadora.
 - **Reglas para cambiar productos:** faltan el plazo y las categorías que no se cambian.
 - **Dar la llave de ver junto con las demás:** el servidor acepta un rol que puede vender y no puede ver las ventas. Aquí lo resuelve la pantalla.
 

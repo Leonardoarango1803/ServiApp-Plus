@@ -50,7 +50,14 @@ public class EjecucionReportes {
     public record GraficoResultado(String tipo, List<Object> categorias, List<Serie> series, boolean truncado) {}
 
     public record Resultado(List<ColumnaResultado> columnas, List<Fila> filas, List<Object> totales, Integer pagina,
-                            Integer tamano, Long totalFilas, Integer totalPaginas, GraficoResultado grafico) {}
+                            Integer tamano, Long totalFilas, Integer totalPaginas, GraficoResultado grafico,
+                            boolean costosOcultos) {
+
+        /** El mismo resultado, con el aviso de que se quitaron costos o ganancia del diseño. */
+        Resultado conCostosOcultos(boolean ocultos) {
+            return new Resultado(columnas, filas, totales, pagina, tamano, totalFilas, totalPaginas, grafico, ocultos);
+        }
+    }
 
     private final EntityManager em;
     private final LimitesReportes limites;
@@ -120,7 +127,7 @@ public class EjecucionReportes {
         }
         int paginas = (int) ((total + tamano - 1) / tamano);
         return new Resultado(columnas, filas, totales, todo ? null : pagina, todo ? null : tamano, total,
-                todo ? null : paginas, null);
+                todo ? null : paginas, null, false);
     }
 
     private Resultado agrupado(Connection con, Definicion d, Plan plan, List<ColumnaResultado> columnas)
@@ -150,7 +157,7 @@ public class EjecucionReportes {
             if (TOTAL.equals(nivel)) totales = valores;
         }
         return new Resultado(columnas, filas, totales, null, null, grupos, null,
-                grafico(d, columnas, filas, plan.niveles()));
+                grafico(d, columnas, filas, plan.niveles()), false);
     }
 
     private static GraficoResultado grafico(Definicion d, List<ColumnaResultado> columnas, List<Fila> filas,

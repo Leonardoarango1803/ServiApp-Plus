@@ -2,7 +2,7 @@
 
 Sistema de gestión (ERP + CRM) para tiendas minoristas de pymes peruanas, ofrecido como servicio en la nube (SaaS). Cada empresa tiene su propia base de datos, que se crea sola al registrarse. Cada una contrata los módulos que necesita según su plan.
 
-> Estado: backend funcional con 1300 pruebas automatizadas. La [aplicación web](frontend/README.md) ya permite entrar, aceptar una invitación, elegir empresa y ver el menú; sus módulos todavía no tienen pantalla.
+> Estado: backend funcional con 1320 pruebas automatizadas. La [aplicación web](frontend/README.md) ya permite entrar, aceptar una invitación, elegir empresa y ver el menú; sus módulos todavía no tienen pantalla.
 
 ## Qué resuelve
 
@@ -133,7 +133,7 @@ Las variables de entorno opcionales (JWT, correo, WhatsApp, captcha, claves de c
 mvn -f backend/pom.xml -o verify
 ```
 
-La suite levanta un PostgreSQL embebido. Crea empresas reales con su propia base y recorre la API de punta a punta: 230 clases y 1300 pruebas, en más de una hora. Incluye pruebas de aislamiento entre empresas, de arquitectura de módulos, de convención de rutas y de documentación OpenAPI de cada ruta.
+La suite levanta un PostgreSQL embebido. Crea empresas reales con su propia base y recorre la API de punta a punta: 232 clases y 1320 pruebas, en más de una hora. Incluye pruebas de aislamiento entre empresas, de arquitectura de módulos, de convención de rutas y de documentación OpenAPI de cada ruta.
 
 ## Cómo se desarrolla
 

@@ -22,6 +22,7 @@ import pe.gestion.compartido.api.InventarioResumen.TrasladosSede;
 import pe.gestion.compartido.api.SedeConsulta;
 import pe.gestion.compartido.api.SedeConsulta.SedeInfo;
 import pe.gestion.compartido.error.ErrorNegocio;
+import pe.gestion.compartido.seguridad.Costos;
 import pe.gestion.compartido.seguridad.Modulos;
 import pe.gestion.compartido.tiempo.Fechas;
 import pe.gestion.ventas.datos.RepositoriosVentas.VentaRepositorio;
@@ -30,7 +31,8 @@ import pe.gestion.ventas.datos.Venta;
 /**
  * Comparativo de sedes en un rango: ventas, número y ticket promedio de las ventas detalladas, margen bruto,
  * diferencias de caja, valor del stock y traslados. Un indicador cuyo módulo no está activo sale vacío y se marca en
- * {@code noDisponibles}.
+ * {@code noDisponibles}. Sin {@code INVENTARIO:COSTOS} salen vacíos los indicadores al costo, nombrados en
+ * {@code ocultos}.
  */
 @Service
 public class ComparativoSedes {
@@ -39,13 +41,20 @@ public class ComparativoSedes {
     public static final String VALOR_STOCK = "VALOR_STOCK";
     public static final String TRASLADOS = "TRASLADOS";
     public static final String MARGEN_BRUTO = "MARGEN_BRUTO";
+    public static final String VALOR_TRASLADOS = "VALOR_TRASLADOS";
 
     public record Fila(UUID sedeId, String codigo, String sede, boolean activa, BigDecimal ventas, int numeroVentas,
                        BigDecimal ticketPromedio, BigDecimal margenBruto, BigDecimal diferenciasCaja,
-                       BigDecimal valorStock, TrasladosSede traslados) {}
+                       BigDecimal valorStock, TrasladosSede traslados) {
+
+        Fila sinCostos() {
+            return new Fila(sedeId, codigo, sede, activa, ventas, numeroVentas, ticketPromedio, null, diferenciasCaja,
+                    null, traslados == null ? null : traslados.sinValores());
+        }
+    }
 
     public record Comparativo(LocalDate desde, LocalDate hasta, List<Fila> sedes, Fila total,
-                              List<String> noDisponibles) {}
+                              List<String> noDisponibles, List<String> ocultos) {}
 
     private final ResumenVentas resumen;
     private final VentaRepositorio ventas;
@@ -99,9 +108,13 @@ public class ComparativoSedes {
             noDisponibles.add(TRASLADOS);
         }
 
+        boolean conCostos = Costos.visibles();
+        List<String> ocultos = inv == null || conCostos ? List.of()
+                : List.of(MARGEN_BRUTO, VALOR_STOCK, VALOR_TRASLADOS);
+
         // Margen bruto de las ventas detalladas: total menos el costo de lo que salió del inventario.
         Map<UUID, BigDecimal> margen = new HashMap<>();
-        if (inv != null) {
+        if (inv != null && conCostos) {
             List<Venta> confirmadas = ventas.entre(d.atStartOfDay(Fechas.ZONA).toOffsetDateTime(),
                             h.plusDays(1).atStartOfDay(Fechas.ZONA).toOffsetDateTime()).stream()
                     .filter(v -> Venta.CONFIRMADA.equals(v.getEstado()) && v.getMovimientoId() != null)
@@ -114,7 +127,7 @@ public class ComparativoSedes {
             }
         }
         Map<UUID, BigDecimal> diferencias = cj == null ? Map.of() : cj.diferencias(d, h);
-        Map<UUID, BigDecimal> stock = inv == null ? Map.of() : inv.valorStock();
+        Map<UUID, BigDecimal> stock = inv == null || !conCostos ? Map.of() : inv.valorStock();
         Map<UUID, TrasladosSede> traslados = inv == null ? Map.of() : inv.traslados(d, h);
 
         boolean todas = sedes.accesoTotal();
@@ -133,7 +146,12 @@ public class ComparativoSedes {
                     inv == null ? null : stock.getOrDefault(s.id(), BigDecimal.ZERO),
                     inv == null ? null : traslados.getOrDefault(s.id(), TrasladosSede.CERO)));
         }
-        return new Comparativo(d, h, filas, total(filas, detallado, inv != null, cj != null), noDisponibles);
+        Fila total = total(filas, detallado, inv != null, cj != null);
+        if (!conCostos) {
+            filas = filas.stream().map(Fila::sinCostos).toList();
+            total = total.sinCostos();
+        }
+        return new Comparativo(d, h, filas, total, noDisponibles, ocultos);
     }
 
     private static BigDecimal ticket(BigDecimal total, int n) {

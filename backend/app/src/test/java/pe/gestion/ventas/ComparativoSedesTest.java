@@ -103,4 +103,48 @@ class ComparativoSedesTest extends PruebaPrecios {
         assertThat(fila(sinCaja, "MIRAFLORES").path("diferenciasCaja").isValueNode()).isFalse();
         assertThat(fila(sinCaja, "MIRAFLORES").path("ventas").decimalValue()).isEqualByComparingTo("28");
     }
+
+    // ---------- Cambio permiso-costos-y-ganancia ----------
+
+    @Test
+    void indicadoresAlCostoSegunElPermiso() {
+        planPro();
+        String norte = exigir(post_("/api/v1/sedes", e.token(), Map.of("codigo", "NORTE", "nombre", "Norte")), 201)
+                .path("id").asText();
+        exigir(post_("/api/v1/almacenes", e.token(), Map.of("codigo", "T-NOR", "nombre", "Tienda Norte",
+                "tipo", "TIENDA", "sedeId", norte)), 201);
+        String martillo = producto("MART-01", 20, 28, null, 50);
+        exigir(post_(VENTAS, e.token(), venta(List.of(linea(martillo, 2)), null, 56)), 201);
+        exigir(post_("/api/v1/inventario/traslados", e.token(), Map.of("almacenOrigenId", tienda,
+                "sedeDestinoId", norte, "lineas", List.of(Map.of("productoId", martillo, "cantidad", 10)))), 201);
+
+        String encargada = usuario("Encargada", Set.of("VENTAS:REPORTE", "CONFIGURACION:TODAS_LAS_SEDES"));
+        JsonNode suyo = exigir(get_(URL, encargada), 200);
+        assertThat(suyo.path("ocultos")).extracting(JsonNode::asText)
+                .containsExactlyInAnyOrder("MARGEN_BRUTO", "VALOR_STOCK", "VALOR_TRASLADOS");
+        assertThat(suyo.path("noDisponibles")).isEmpty();
+        for (JsonNode f : List.of(fila(suyo, "PRINCIPAL"), fila(suyo, "NORTE"), suyo.path("total"))) {
+            for (String campo : List.of("margenBruto", "valorStock")) {
+                assertThat(f.hasNonNull(campo)).as(campo + " en " + f).isFalse();
+            }
+            for (String campo : List.of("valorEnviado", "valorRecibido", "valorPerdido")) {
+                assertThat(f.path("traslados").hasNonNull(campo)).as(campo + " en " + f).isFalse();
+            }
+            assertThat(f.hasNonNull("diferenciasCaja")).isTrue();
+        }
+        JsonNode total = suyo.path("total");
+        assertThat(total.path("ventas").decimalValue()).isEqualByComparingTo("56");
+        assertThat(total.path("ticketPromedio").decimalValue()).isEqualByComparingTo("56");
+        assertThat(total.path("traslados").path("unidadesEnviadas").decimalValue()).isEqualByComparingTo("10");
+
+        String contadora = usuario("Contadora", Set.of("VENTAS:REPORTE", "INVENTARIO:COSTOS",
+                "CONFIGURACION:TODAS_LAS_SEDES"));
+        JsonNode completo = exigir(get_(URL, contadora), 200);
+        assertThat(completo.path("ocultos").isArray()).isTrue();
+        assertThat(completo.path("ocultos")).isEmpty();
+        assertThat(completo.path("total").path("margenBruto").decimalValue()).isEqualByComparingTo("16");
+        assertThat(completo.path("total").path("valorStock").decimalValue()).isEqualByComparingTo("760");
+        assertThat(completo.path("total").path("traslados").path("valorEnviado").decimalValue())
+                .isEqualByComparingTo("200");
+    }
 }

@@ -18,12 +18,22 @@ public interface FuenteReporte {
 
     /**
      * Un campo de la fuente. {@code columna} es la columna de la vista (identificador simple, nunca se expone);
-     * {@code valores}, los valores posibles de una lista cerrada (vacía si es libre).
+     * {@code valores}, los valores posibles de una lista cerrada (vacía si es libre); {@code costo}, si muestra o
+     * permite calcular un costo o una ganancia: solo lo ve quien tiene {@code INVENTARIO:COSTOS}.
      */
-    record Campo(String codigo, String etiqueta, String tipo, String columna, List<String> valores) {
+    record Campo(String codigo, String etiqueta, String tipo, String columna, List<String> valores, boolean costo) {
+
+        public Campo(String codigo, String etiqueta, String tipo, String columna, List<String> valores) {
+            this(codigo, etiqueta, tipo, columna, valores, false);
+        }
 
         public Campo(String codigo, String etiqueta, String tipo, String columna) {
-            this(codigo, etiqueta, tipo, columna, List.of());
+            this(codigo, etiqueta, tipo, columna, List.of(), false);
+        }
+
+        /** El mismo campo, marcado como costo o ganancia. */
+        public Campo deCosto() {
+            return new Campo(codigo, etiqueta, tipo, columna, valores, true);
         }
 
         public boolean numerico() {

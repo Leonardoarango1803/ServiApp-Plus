@@ -354,7 +354,15 @@ Cada aviso lleva la sede de su origen: cuentas por cobrar y por pagar, gastos fi
 - valor del stock actual al costo promedio;
 - traslados enviados, recibidos y perdidos, en unidades y valor.
 
-Hay además una fila `total`. Un indicador cuyo módulo no está activo (`CAJA` o `INVENTARIO`) sale vacío y figura en `noDisponibles`. Las sedes inactivas aparecen solo si tuvieron movimiento y el usuario tiene acceso a todas.
+Hay además una fila `total`. Un indicador cuyo módulo no está activo (`CAJA` o `INVENTARIO`) sale vacío y figura en `noDisponibles`. Sin `INVENTARIO:COSTOS` salen vacíos el margen bruto, el valor del stock y los tres valores de los traslados, también en el total, y `ocultos` los nombra: `MARGEN_BRUTO`, `VALOR_STOCK` y `VALOR_TRASLADOS`. Las unidades trasladadas sí llegan. Las sedes inactivas aparecen solo si tuvieron movimiento y el usuario tiene acceso a todas.
+
+## Permiso para ver costos y ganancia (módulo `INVENTARIO`)
+
+`INVENTARIO:COSTOS` permite ver los costos y la ganancia en el [comparativo de sedes](#comparativo-de-sedes-módulo-ventas), en los [reportes personalizados](#reportes-personalizados-módulo-reportes) y en la rentabilidad. Existe en todos los planes, porque el inventario está en todos.
+
+**Al actualizar.** El rol Administrador lo recibe solo. Los demás roles dejan de ver costos y ganancia en los reportes hasta que se les dé: hay que dárselo a la contadora. Los reportes guardados no cambian. Después de desplegar conviene revisar el log: si la sincronización de una empresa falla queda un aviso, y su Administrador no recibe el permiso hasta el siguiente arranque.
+
+**Lo que no cubre.** Las consultas de productos, el kárdex y los traslados siguen entregando el costo con `INVENTARIO:VER`, y las fuentes de compras muestran lo que se pagó con `COMPRAS:VER`. Quien tiene `CAJA:VER` ve cuánto salió de la caja para pagar una compra: si fue de un solo producto, junto con las unidades del kárdex puede calcular su costo.
 
 ## Productos sin precio y permiso de precios (módulo `INVENTARIO`)
 
@@ -1009,9 +1017,9 @@ Una promoción con usos tampoco puede cambiar sus canales, su horario, su precio
 
 ## Simuladores (módulo `SIMULADORES`)
 
-El módulo viene en los planes PRUEBA y PRO y depende de `PRECIOS`. Sus permisos son `SIMULADORES:VER` (rentabilidad, escenarios y comparaciones) y `SIMULADORES:SIMULAR` (configuración, simulaciones, guardar y eliminar escenarios). Con el módulo inactivo, sus rutas responden 403. Todo usa las ventas detalladas no anuladas; el reporte diario no tiene productos y no entra.
+El módulo viene en los planes PRUEBA y PRO y depende de `PRECIOS`. Sus permisos son `SIMULADORES:VER` (rentabilidad, escenarios y comparaciones; la rentabilidad se abre también con `INVENTARIO:COSTOS`) y `SIMULADORES:SIMULAR` (configuración, simulaciones, guardar y eliminar escenarios). Con el módulo inactivo, sus rutas responden 403. Todo usa las ventas detalladas no anuladas; el reporte diario no tiene productos y no entra.
 
-**Rentabilidad** (`GET /api/v1/simuladores/rentabilidad?desde&hasta&sedeId&categoriaId&agrupar&orden&formato`, VER). Margen bruto, sin gastos fijos:
+**Rentabilidad** (`GET /api/v1/simuladores/rentabilidad?desde&hasta&sedeId&categoriaId&agrupar&orden&formato`, VER o `INVENTARIO:COSTOS`). Margen bruto, sin gastos fijos:
 
 - Por producto (`agrupar=PRODUCTO`, por defecto) o por categoría (`CATEGORIA`, con una fila "Sin categoría"); `categoriaId` incluye sus subcategorías.
 - Cada fila trae `unidades`, `ventaBruta`, `descuentos` (de línea), `cupon`, `ventaNeta = bruta − descuentos − cupón`, `costo`, `margen = neta − costo`, `margenVenta` (% de la venta neta), `margenCosto` (% del costo) y `participacion` (% del margen total), además de la fila `totales`.
@@ -1079,6 +1087,13 @@ El módulo viene en los planes PRUEBA y PRO. Sus permisos son `REPORTES:VER` (ca
 | `CAJA_MOVIMIENTOS`, `CIERRES_CAJA` | CAJA:VER | movimiento de caja (tipo, categoría, naturaleza, medio) y sesión de caja |
 | `GASTOS` | FINANZAS:VER | obligación de gasto fijo: `PENDIENTE`, `PAGADA`, `VENCIDA` u `OMITIDA` (un recibo que no llegó usa el monto estimado) |
 
+**Costos y ganancia.** Sin `INVENTARIO:COSTOS` no se entregan `costo` y `margen` de `VENTAS_LINEAS`; `costoPromedio` y `valorCosto` de `STOCK`; ni `costoUnitario`, `importe` y `costoPromedio` de `KARDEX`:
+- No están en el catálogo de fuentes.
+- Un reporte guardado que los usa se consulta, se ejecuta y se descarga sin esas columnas ni los cálculos, filtros, órdenes y series del gráfico que dependen de ellas. La respuesta trae `costosOcultos: true` y el PDF dice "Sin costos ni ganancia". Al quitar un filtro, el reporte puede traer más filas.
+- Un reporte que se queda sin columnas, o que agrupa por un costo, no aparece en la lista y abrirlo da 403.
+- Guardar o previsualizar un diseño con costos, filtrar por uno al ejecutar, y cambiar, duplicar o eliminar un reporte que los tiene da 403 `COSTOS_NO_PERMITIDOS`.
+- Toda fuente nueva marca sus campos de costo con `Campo.deCosto()`.
+
 De cada fuente se ven `codigo`, `nombre`, `grupo`, `campoFecha` y sus `campos` (`codigo`, `etiqueta`, `tipo` `TEXTO`|`ENTERO`|`DECIMAL`|`DINERO`|`FECHA`|`BOOLEANO` y `valores` si es una lista cerrada).
 
 **Diseño** (`definicion`):
@@ -1110,7 +1125,7 @@ Un diseño no válido da un error de validación con la ruta del elemento, por e
 - `GET` lista y `GET /{id}` consulta (VER). `POST` y `PUT /{id}` con `{"nombre", "descripcion", "fuente", "definicion"}`, `DELETE /{id}` y `POST /{id}/duplicado` ("<nombre> (copia)") son de DISENAR. El nombre (hasta 120) es único sin distinguir mayúsculas: repetido, 409 `REPORTE_DUPLICADO`.
 - `POST /{id}/ejecucion` (VER) con `{"filtros": […], "pagina": 0, "tamano": 100}`, todo opcional. Un filtro adicional sobre un campo que el reporte ya filtra reemplaza a los guardados de ese campo; el reporte guardado no cambia. Sin agrupar se pagina (100 por defecto, hasta 500) con `totalFilas` y `totalPaginas`.
 - `POST /vista-previa` (DISENAR) con `{"fuente", "definicion", "pagina", "tamano"}` ejecuta sin guardar.
-- El resultado trae `columnas` (`codigo`, `etiqueta`, `tipo`), `filas` (`nivel` `DETALLE`|`SUBTOTAL`|`TOTAL` y `valores`), `totales` y `grafico` (`tipo`, `categorias`, `series` con `nombre` y `valores`, `truncado`).
+- El resultado trae `columnas` (`codigo`, `etiqueta`, `tipo`), `filas` (`nivel` `DETALLE`|`SUBTOTAL`|`TOTAL` y `valores`), `totales` y `grafico` (`tipo`, `categorias`, `series` con `nombre` y `valores`, `truncado`) y `costosOcultos`.
 - Límites: más de 5000 grupos da 422 `REPORTE_DEMASIADO_GRANDE` con `grupos`; una consulta de más de 30 segundos se cancela con 422 `REPORTE_TIEMPO_AGOTADO`. Se configuran con `reportes.max-grupos` y `reportes.tiempo-maximo-ms`.
 
 **Descarga** (`POST /api/v1/reportes/{id}/exportacion?formato=xlsx|csv|pdf`, VER) con `{"filtros": […]}` opcional. Tiene todas las filas, con "Subtotal <grupo>" tras cada grupo del primer nivel y "Total" al final (sin agrupar, si alguna columna tiene total). El archivo se llama como el reporte más la fecha de hoy. El Excel tiene números y fechas reales; el CSV va en UTF-8 con BOM, comas, punto decimal y fechas `AAAA-MM-DD`. El PDF se escribe sin librerías: nombre del reporte, filtros con las fechas ya resueltas, fecha y hora de generación, encabezado repetido en cada página, A4 vertical hasta 6 columnas y horizontal desde 7, "Página n de m", textos recortados con "…" y montos a la derecha con 2 decimales. Más de 50 000 filas da 422 `REPORTE_DEMASIADO_GRANDE` con `filas` (`reportes.max-filas-exportacion`).

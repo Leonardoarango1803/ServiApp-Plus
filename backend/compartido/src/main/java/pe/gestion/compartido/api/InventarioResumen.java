@@ -24,6 +24,11 @@ public interface InventarioResumen {
                     unidadesRecibidas.add(o.unidadesRecibidas), valorRecibido.add(o.valorRecibido),
                     unidadesPerdidas.add(o.unidadesPerdidas), valorPerdido.add(o.valorPerdido));
         }
+
+        /** Solo las unidades, para quien no puede ver costos. */
+        public TrasladosSede sinValores() {
+            return new TrasladosSede(unidadesEnviadas, null, unidadesRecibidas, null, unidadesPerdidas, null);
+        }
     }
 
     /** Valor del stock actual de los almacenes de cada sede al costo promedio. */

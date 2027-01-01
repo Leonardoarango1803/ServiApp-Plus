@@ -32,7 +32,7 @@ En celular, el menú de abajo cambia a estas pantallas, y "Diseño" y "Cómo que
 | Ver y diseñar reportes son permisos distintos | Quien solo ve puede abrir y descargar, sin crear ni editar |
 | Cada quien ve solo los datos de sus sedes | La encargada de Sede Norte ve solo Norte y no ve los reportes de compras ni de gastos fijos |
 | La contadora revisa toda la empresa | Ve Ventas, Ganancia, Sedes y los reportes de ventas de todas las sedes, y los descarga. No arma reportes |
-| Los costos y la ganancia los ven quien administra y la contadora (25 de diciembre de 2026) | La encargada de sede no los ve en Sedes, en los reportes guardados ni en lo que descarga. El reporte le avisa que faltan esas columnas |
+| Los costos y la ganancia los ven quien administra y la contadora (25 de diciembre de 2026) | La encargada de sede no los ve en Sedes, en los reportes guardados ni en lo que descarga. En los traslados ve las unidades, sin su valor. El reporte le avisa que faltan esas columnas |
 | Los reportes son de toda la empresa | Lo dice la pantalla. No hay reportes privados |
 
 ## Qué ve cada empresa
@@ -42,7 +42,7 @@ Las cuatro pantallas no dependen del mismo módulo. Se muestra solo lo que la pe
 | Pantalla | Módulo | Permiso | Plan Básico |
 |---|---|---|---|
 | Ventas y Sedes | `VENTAS` | `VENTAS:REPORTE` | Sí, sin diferencias de caja ni lo que más salió |
-| Ganancia | `SIMULADORES` | `REPORTES:GANANCIA`, por crear. Hoy pide `SIMULADORES:VER` | No |
+| Ganancia | `SIMULADORES` | `INVENTARIO:COSTOS` o `SIMULADORES:VER` | No |
 | Tus reportes | `REPORTES` | `REPORTES:VER`, y `REPORTES:DISENAR` para armarlos | No |
 
 El menú Reportes aparece si la persona puede abrir al menos una. Los planes de prueba y Profesional traen los tres módulos.
@@ -70,11 +70,10 @@ El menú Reportes aparece si la persona puede abrir al menos una. Los planes de 
 
 ## Falta en el backend
 
-- **Permiso para ver costos y ganancia:** no existe. Hoy esas columnas llegan con los datos de ventas a cualquiera que vea reportes. El servidor debe quitarlas de Sedes, de los reportes y de las descargas.
 - **Fechas del PDF:** hoy salen como 2026-12-24. El diseño usa 24/12/2026.
 - **Textos del PDF:** los filtros dicen "mes actual" y un grupo sin dato dice "(vacío)". El diseño usa las palabras de la pantalla: "este mes" y "sin dato".
 
-Lo demás ya existe. El total por hora, por día, medio de pago y canal, la ganancia y la comparación de sedes ya existen. El período anterior se obtiene con una segunda consulta.
+Lo demás ya existe. El servidor quita los costos y la ganancia de Sedes, de los reportes y de las descargas a quien no tiene "Ver costos y ganancia". El total por hora, por día, medio de pago y canal, la ganancia y la comparación de sedes ya existen. El período anterior se obtiene con una segunda consulta.
 
 ## Fuera de alcance
 

@@ -32,7 +32,7 @@ class RentabilidadController {
     }
 
     @GetMapping("/rentabilidad")
-    @PreAuthorize("hasAuthority('SIMULADORES:VER')")
+    @PreAuthorize("hasAnyAuthority('SIMULADORES:VER', 'INVENTARIO:COSTOS')")
     @Operation(summary = "Margen bruto por producto o categoría; con formato=csv|xlsx descarga el archivo")
     public ResponseEntity<?> rentabilidad(
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate desde,

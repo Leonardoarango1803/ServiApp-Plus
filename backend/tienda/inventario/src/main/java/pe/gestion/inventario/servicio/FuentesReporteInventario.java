@@ -35,8 +35,8 @@ class FuentesReporteInventario {
                 new Campo("ubicacion", "Ubicación", TEXTO, "ubicacion"),
                 new Campo("cantidad", "Cantidad", DECIMAL, "cantidad"),
                 new Campo("stockMinimo", "Stock mínimo", DECIMAL, "stock_minimo"),
-                new Campo("costoPromedio", "Costo promedio", DINERO, "costo_promedio"),
-                new Campo("valorCosto", "Valor al costo", DINERO, "valor_costo"),
+                new Campo("costoPromedio", "Costo promedio", DINERO, "costo_promedio").deCosto(),
+                new Campo("valorCosto", "Valor al costo", DINERO, "valor_costo").deCosto(),
                 new Campo("precio", "Precio", DINERO, "precio"),
                 new Campo("valorPrecio", "Valor al precio", DINERO, "valor_precio")));
     }
@@ -57,9 +57,9 @@ class FuentesReporteInventario {
                         new Campo("ubicacion", "Ubicación", TEXTO, "ubicacion"),
                         new Campo("entrada", "Entrada", DECIMAL, "entrada"),
                         new Campo("salida", "Salida", DECIMAL, "salida"),
-                        new Campo("costoUnitario", "Costo unitario", DINERO, "costo_unitario"),
-                        new Campo("importe", "Importe", DINERO, "importe"),
+                        new Campo("costoUnitario", "Costo unitario", DINERO, "costo_unitario").deCosto(),
+                        new Campo("importe", "Importe", DINERO, "importe").deCosto(),
                         new Campo("saldo", "Saldo", DECIMAL, "saldo"),
-                        new Campo("costoPromedio", "Costo promedio", DINERO, "costo_promedio")));
+                        new Campo("costoPromedio", "Costo promedio", DINERO, "costo_promedio").deCosto()));
     }
 }

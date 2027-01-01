@@ -60,6 +60,7 @@ El issue y el prototipo no quitaban el valor de los traslados. Se incluye porque
 
 - [Quien tiene `INVENTARIO:VER` todavía recibe el costo en las consultas de productos] → este cambio cubre los reportes; el resto queda en un pendiente propio con el mismo permiso.
 - [La contadora deja de ver la ganancia en Sedes hasta que le den el permiso] → se avisa en las notas de la versión.
+- [Quien tiene `CAJA:VER` ve lo que salió de la caja para pagar una compra y, si fue de un solo producto, puede calcular su costo con el kárdex] → ya ocurría y ocultar el monto rompería el cuadre de caja; queda escrito en el README.
 - [Una fuente nueva olvida marcar un costo] → una prueba revisa los campos de todas las fuentes con nombre de costo, margen o valor.
 - [El acceso de soporte recibe todos los permisos del módulo] → sin cambios: queda auditado como hoy.
 

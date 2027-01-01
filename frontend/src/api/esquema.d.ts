@@ -8599,6 +8599,7 @@ export interface components {
             modificadoPor?: string;
             /** Format: date-time */
             modificadoEn?: string;
+            costosOcultos?: boolean;
         };
         "pe.gestion.compras.servicio.ProveedoresServicio.ProveedorDatos": {
             nombre?: string;
@@ -11423,6 +11424,7 @@ export interface components {
             /** Format: int32 */
             totalPaginas?: number;
             grafico?: components["schemas"]["pe.gestion.reportes.servicio.EjecucionReportes.GraficoResultado"];
+            costosOcultos?: boolean;
         };
         "pe.gestion.reportes.servicio.EjecucionReportes.Serie": {
             nombre?: string;
@@ -13983,6 +13985,7 @@ export interface components {
             sedes?: components["schemas"]["pe.gestion.ventas.servicio.ComparativoSedes.Fila"][];
             total?: components["schemas"]["pe.gestion.ventas.servicio.ComparativoSedes.Fila"];
             noDisponibles?: string[];
+            ocultos?: string[];
         };
         "pe.gestion.ventas.servicio.ComparativoSedes.Fila": {
             /** Format: uuid */
