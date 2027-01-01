@@ -33,6 +33,8 @@ import pe.gestion.inventario.servicio.ConsultasInventario.BajoMinimo;
 import pe.gestion.inventario.servicio.ConsultasInventario.Disponibilidad;
 import pe.gestion.inventario.servicio.ConsultasInventario.LineaKardex;
 import pe.gestion.inventario.servicio.ConsultasInventario.StockProducto;
+import pe.gestion.inventario.servicio.ExistenciasServicio;
+import pe.gestion.inventario.servicio.ExistenciasServicio.Existencias;
 import pe.gestion.inventario.servicio.MovimientosServicio;
 import pe.gestion.inventario.servicio.MovimientosServicio.Cabecera;
 import pe.gestion.inventario.servicio.MovimientosServicio.Conteo;
@@ -68,10 +70,13 @@ class InventarioController {
 
     private final MovimientosServicio movimientos;
     private final ConsultasInventario consultas;
+    private final ExistenciasServicio existencias;
 
-    InventarioController(MovimientosServicio movimientos, ConsultasInventario consultas) {
+    InventarioController(MovimientosServicio movimientos, ConsultasInventario consultas,
+                         ExistenciasServicio existencias) {
         this.movimientos = movimientos;
         this.consultas = consultas;
+        this.existencias = existencias;
     }
 
     private static ResponseEntity<MovimientoVista> respuesta(Resultado r) {
@@ -163,6 +168,21 @@ class InventarioController {
     @Operation(summary = "Disponibilidad en tienda y, si no hay, dónde encontrarlo")
     public Disponibilidad disponibilidad(@PathVariable UUID productoId, @RequestParam(required = false) UUID sedeId) {
         return consultas.disponibilidad(productoId, sedeId);
+    }
+
+    @GetMapping("/existencias")
+    @PreAuthorize("hasAuthority('INVENTARIO:VER')")
+    @Operation(summary = "Productos y modelos con su stock en la tienda y en la sede, precio y foto, sin costos; "
+            + "sin sedeId, en la sede del usuario (403 si no tiene acceso)")
+    public Existencias existencias(@RequestParam(required = false) UUID sedeId,
+                                   @RequestParam(required = false) String q,
+                                   @RequestParam(required = false) UUID categoriaId,
+                                   @RequestParam(defaultValue = ExistenciasServicio.ACTIVOS) String estado,
+                                   @RequestParam(defaultValue = "false") boolean porReponer,
+                                   @RequestParam(required = false) Boolean sinPrecio,
+                                   @RequestParam(defaultValue = "0") int pagina,
+                                   @RequestParam(defaultValue = "20") int tamano) {
+        return existencias.listar(sedeId, q, categoriaId, estado, porReponer, sinPrecio, pagina, tamano);
     }
 
     @GetMapping("/bajo-minimo")

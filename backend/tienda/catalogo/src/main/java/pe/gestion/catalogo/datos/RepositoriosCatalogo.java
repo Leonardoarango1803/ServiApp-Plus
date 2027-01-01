@@ -37,6 +37,11 @@ public final class RepositoriosCatalogo {
 
         List<Producto> findByModeloIdInAndActivoTrueOrderByCodigoAsc(Collection<UUID> modelos);
 
+        List<Producto> findByModeloIdInOrderByCodigoAsc(Collection<UUID> modelos);
+
+        @Query("select p.id from Producto p where p.sinPrecio = true")
+        List<UUID> marcadosSinPrecio();
+
         long countByModeloId(UUID modeloId);
 
         @Query(value = "select count(*) > 0 from producto_atributo where valor_id = ?1", nativeQuery = true)
@@ -69,6 +74,8 @@ public final class RepositoriosCatalogo {
 
     public interface ModeloRepositorio extends JpaRepository<Modelo, UUID> {
         boolean existsByCodigo(String codigo);
+
+        Optional<Modelo> findByCodigo(String codigo);
 
         List<Modelo> findAllByOrderByNombreAsc();
 

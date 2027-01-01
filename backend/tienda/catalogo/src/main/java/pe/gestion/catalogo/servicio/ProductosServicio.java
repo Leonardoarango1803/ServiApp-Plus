@@ -401,13 +401,7 @@ public class ProductosServicio implements CatalogoApi, VerificadorUsoLista {
     public Tarjetas paraVender(String texto, UUID categoriaId, int pagina, int tamano) {
         int tam = Math.min(Math.max(tamano, 1), 60);
         int pag = Math.min(Math.max(pagina, 0), 100_000);
-        String t = texto == null ? "" : texto.trim();
-        if (t.length() > MAX_TEXTO) {
-            throw ErrorNegocio.validacion("q", "El texto admite hasta " + MAX_TEXTO + " caracteres");
-        }
-        if (t.chars().anyMatch(Character::isISOControl)) {
-            throw ErrorNegocio.validacion("q", "El texto tiene caracteres no válidos");
-        }
+        String t = textoBuscado(texto);
         if (!t.isEmpty()) {
             Optional<Producto> exacto = productos.findByCodigo(t).filter(Producto::isActivo)
                     .or(() -> productos.porCodigoBarras(t).filter(Producto::isActivo));
@@ -417,7 +411,115 @@ public class ProductosServicio implements CatalogoApi, VerificadorUsoLista {
             }
         }
         Map<String, Object> valoresFiltro = new LinkedHashMap<>();
-        String filtro = filtroParaVender(t, categoriaId, valoresFiltro);
+        String filtro = filtroTarjetas(new StringBuilder("p.activo"), t, categoriaId, valoresFiltro);
+        return paginarTarjetas(filtro, valoresFiltro, true, pag, tam);
+    }
+
+    /** El texto de una búsqueda por tarjetas, sin espacios a los lados; error de validación si es largo o raro. */
+    private static String textoBuscado(String texto) {
+        String t = texto == null ? "" : texto.trim();
+        if (t.length() > MAX_TEXTO) {
+            throw ErrorNegocio.validacion("q", "El texto admite hasta " + MAX_TEXTO + " caracteres");
+        }
+        if (t.chars().anyMatch(Character::isISOControl)) {
+            throw ErrorNegocio.validacion("q", "El texto tiene caracteres no válidos");
+        }
+        return t;
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Tarjetas tarjetas(FiltroTarjetas f, int pagina, int tamano) {
+        int tam = Math.min(Math.max(tamano, 1), MAX_TARJETAS);
+        int pag = Math.min(Math.max(pagina, 0), 100_000);
+        String t = textoBuscado(f.texto());
+        if (f.ids() != null && f.ids().isEmpty()) {
+            return new Tarjetas(List.of(), 0, pag, tam, false);
+        }
+        if (!t.isEmpty()) {
+            // Lo leído con el lector va solo si cumple los filtros: una variante como su propia tarjeta, con su precio.
+            Optional<Producto> leido = productos.findByCodigo(t).or(() -> productos.porCodigoBarras(t));
+            if (leido.isPresent()) {
+                Map<String, Object> v = new LinkedHashMap<>();
+                String filtro = filtroTarjetas(base(f, true, v), "", f.categoriaId(), v) + " AND p.id = :leido";
+                v.put("leido", leido.get().getId());
+                if (contar("SELECT count(*) FROM producto p WHERE " + filtro, v) > 0) {
+                    return new Tarjetas(List.of(suelto(info(leido.get()))), 1, 0, tam, true);
+                }
+            }
+            Optional<Modelo> modelo = modelos.findByCodigo(t);
+            if (modelo.isPresent()) {
+                Map<String, Object> v = new LinkedHashMap<>();
+                String filtro = filtroTarjetas(base(f, false, v), "", f.categoriaId(), v)
+                        + " AND p.modelo_id = :modelo";
+                v.put("modelo", modelo.get().getId());
+                Tarjetas delModelo = paginarTarjetas(filtro, v, f.activos(), 0, tam);
+                if (delModelo.total() > 0) {
+                    return new Tarjetas(delModelo.contenido(), delModelo.total(), 0, tam, true);
+                }
+            }
+        }
+        Map<String, Object> valores = new LinkedHashMap<>();
+        return paginarTarjetas(filtroTarjetas(base(f, false, valores), t, f.categoriaId(), valores), valores,
+                f.activos(), pag, tam);
+    }
+
+    /**
+     * Estado, precio e ids de {@link #tarjetas}, fila por fila. Un modelo va según su propio estado y, si está activo,
+     * solo con sus variantes activas. Sin precio es una condición de la tarjeta: en un modelo, todas sus variantes del
+     * estado pedido; {@code comoProducto} la evalúa en el producto, para una variante leída con el lector.
+     */
+    private static StringBuilder base(FiltroTarjetas f, boolean comoProducto, Map<String, Object> valores) {
+        StringBuilder filtro = new StringBuilder(f.activos()
+                ? "p.activo AND (p.modelo_id IS NULL OR EXISTS (SELECT 1 FROM modelo mo WHERE mo.id = p.modelo_id "
+                        + "AND mo.activo))"
+                : "(CASE WHEN p.modelo_id IS NULL THEN NOT p.activo ELSE EXISTS (SELECT 1 FROM modelo mo "
+                        + "WHERE mo.id = p.modelo_id AND NOT mo.activo) END)");
+        if (f.sinPrecio() != null) {
+            if (f.quedanSinPrecio() != null) {
+                valores.put("quedan", arreglo(f.quedanSinPrecio()));
+            }
+            String propio = sinPrecioDe("p", f);
+            // Alguna variante del estado pedido tiene precio: el modelo tiene precio.
+            String conPrecio = "EXISTS (SELECT 1 FROM producto v WHERE v.modelo_id = p.modelo_id AND "
+                    + (f.activos() ? "v.activo" : "true") + " AND NOT (" + sinPrecioDe("v", f) + "))";
+            String sinPrecio = comoProducto ? propio
+                    : "(CASE WHEN p.modelo_id IS NULL THEN " + propio + " ELSE NOT " + conPrecio + " END)";
+            filtro.append(" AND ").append(f.sinPrecio() ? sinPrecio : "NOT " + sinPrecio);
+        }
+        if (f.ids() != null) {
+            // Como arreglo: una lista larga no choca con el límite de parámetros de la consulta.
+            filtro.append(" AND p.id = ANY(cast(:ids AS uuid[]))");
+            valores.put("ids", arreglo(f.ids()));
+        }
+        return filtro;
+    }
+
+    private static String sinPrecioDe(String alias, FiltroTarjetas f) {
+        return f.quedanSinPrecio() == null ? alias + ".sin_precio"
+                : alias + ".id = ANY(cast(:quedan AS uuid[]))";
+    }
+
+    /** Ids como literal de arreglo de PostgreSQL, para {@code cast(:x AS uuid[])}. */
+    private static String arreglo(Collection<UUID> ids) {
+        return ids.stream().map(UUID::toString).collect(Collectors.joining(",", "{", "}"));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Set<UUID> marcadosSinPrecio() {
+        return new HashSet<>(productos.marcadosSinPrecio());
+    }
+
+    private long contar(String sql, Map<String, Object> valores) {
+        Query q = em.createNativeQuery(sql);
+        valores.forEach(q::setParameter);
+        return ((Number) q.getSingleResult()).longValue();
+    }
+
+    /** Cuenta y pagina por tarjeta: cada modelo cuenta una sola vez, con sus variantes activas o inactivas. */
+    private Tarjetas paginarTarjetas(String filtro, Map<String, Object> valoresFiltro, boolean activos, int pag,
+                                     int tam) {
         Query cuenta = em.createNativeQuery("SELECT count(DISTINCT coalesce(p.modelo_id, p.id)) FROM producto p WHERE "
                 + filtro);
         // La clave desempata los nombres iguales: sin ella una tarjeta podría salir en dos páginas.
@@ -439,11 +541,12 @@ public class ProductosServicio implements CatalogoApi, VerificadorUsoLista {
             coinciden.put((UUID) f[0], Arrays.stream(((String) f[1]).split(",")).map(UUID::fromString)
                     .collect(Collectors.toSet()));
         }
-        return new Tarjetas(tarjetas(coinciden), total, pag, tam, false);
+        return new Tarjetas(tarjetas(coinciden, activos), total, pag, tam, false);
     }
 
-    private String filtroParaVender(String texto, UUID categoriaId, Map<String, Object> valoresFiltro) {
-        StringBuilder filtro = new StringBuilder("p.activo");
+    /** Agrega al filtro dado la categoría con sus subcategorías y cada palabra del texto. */
+    private String filtroTarjetas(StringBuilder filtro, String texto, UUID categoriaId,
+                                  Map<String, Object> valoresFiltro) {
         if (categoriaId != null) {
             filtro.append(" AND p.categoria_id IN (:categorias)");
             valoresFiltro.put("categorias", descendientes(categoriaId));
@@ -465,23 +568,39 @@ public class ProductosServicio implements CatalogoApi, VerificadorUsoLista {
     }
 
     /** Arma las tarjetas en el orden dado; las claves son ids de modelos o de productos sueltos. */
-    private List<Tarjeta> tarjetas(Map<UUID, Set<UUID>> coinciden) {
+    private List<Tarjeta> tarjetas(Map<UUID, Set<UUID>> coinciden, boolean activos) {
         Map<UUID, Modelo> deModelo = modelos.findByIdIn(coinciden.keySet()).stream()
                 .collect(Collectors.toMap(Modelo::getId, Function.identity()));
-        List<Producto> lista = new ArrayList<>(productos.findByModeloIdInAndActivoTrueOrderByCodigoAsc(deModelo.keySet()));
+        // Un modelo activo va con sus variantes activas; uno inactivo, con todas.
+        List<Producto> lista = new ArrayList<>(deModelo.isEmpty() ? List.of() : activos
+                ? productos.findByModeloIdInAndActivoTrueOrderByCodigoAsc(deModelo.keySet())
+                : productos.findByModeloIdInOrderByCodigoAsc(deModelo.keySet()));
         lista.addAll(productos.findAllById(coinciden.keySet().stream().filter(k -> !deModelo.containsKey(k)).toList()));
         Map<UUID, List<ProductoInfo>> porClave = infos(lista).stream()
                 .collect(Collectors.groupingBy(p -> deModelo.containsKey(p.modeloId()) ? p.modeloId() : p.id()));
+        // Una clave cuyos productos ya no están (cambiaron entre las dos lecturas) se descarta.
         return coinciden.entrySet().stream().filter(x -> porClave.containsKey(x.getKey())).map(x -> {
             List<ProductoInfo> variantes = porClave.get(x.getKey());
             Modelo m = deModelo.get(x.getKey());
             return m == null ? suelto(variantes.getFirst())
-                    : new Tarjeta(m.getId(), m.getCodigo(), m.getNombre(), variantes, x.getValue());
+                    : new Tarjeta(m.getId(), m.getCodigo(), m.getNombre(), variantes, x.getValue(), m.isActivo());
         }).toList();
     }
 
     private static Tarjeta suelto(ProductoInfo p) {
-        return new Tarjeta(null, p.codigo(), p.nombre(), List.of(p), Set.of(p.id()));
+        return new Tarjeta(null, p.codigo(), p.nombre(), List.of(p), Set.of(p.id()), p.activo());
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Map<UUID, Autoria> autorias(Collection<UUID> ids) {
+        if (ids == null || ids.isEmpty()) {
+            return Map.of();
+        }
+        Map<UUID, Autoria> resultado = new java.util.HashMap<>();
+        productos.findAllById(ids).forEach(p -> resultado.put(p.getId(), new Autoria(p.getCreadoPor(), p.getCreadoEn())));
+        modelos.findAllById(ids).forEach(m -> resultado.put(m.getId(), new Autoria(m.getCreadoPor(), m.getCreadoEn())));
+        return resultado;
     }
 
     @Override
