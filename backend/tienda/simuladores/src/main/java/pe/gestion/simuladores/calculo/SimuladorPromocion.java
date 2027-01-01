@@ -138,7 +138,29 @@ public final class SimuladorPromocion {
         if (cupo == null || estimadas.compareTo(cupo) <= 0) {
             return new ConCupo(r, cupo == null ? null : new Cupo(cupo, estimadas, estimadas, false, null, null));
         }
-        BigDecimal k = cupo.divide(estimadas, 8, RoundingMode.HALF_UP);
+        Resultado limitado = conDescuento(r, proporcionCupo(cupo, estimadas));
+        int dias = diasQueRige.size();
+        Integer dia = null;
+        LocalDate fecha = null;
+        if (dias > 0) {
+            dia = cupo.multiply(BigDecimal.valueOf(dias)).divide(estimadas, 0, RoundingMode.CEILING).intValue();
+            dia = Math.max(1, Math.min(dias, dia));
+            fecha = diasQueRige.get(dia - 1);
+        }
+        return new ConCupo(limitado, new Cupo(cupo, estimadas, cupo, true, dia, fecha));
+    }
+
+    /** Parte de las unidades estimadas que lleva la oferta cuando el cupo se agota. */
+    public static BigDecimal proporcionCupo(BigDecimal cupo, BigDecimal estimadas) {
+        return cupo.divide(estimadas, 8, RoundingMode.HALF_UP);
+    }
+
+    /**
+     * El mismo resultado con el descuento con promoción de cada producto multiplicado por {@code k}. El total suma los
+     * productos, y su margen solo los que tienen costo. Sirve para el total y para cada canal (cambio
+     * margen-ventas-sin-costo, D6).
+     */
+    public static Resultado conDescuento(Resultado r, BigDecimal k) {
         List<ProductoSimulado> productos = new ArrayList<>();
         BigDecimal[] con = {BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO,
                 BigDecimal.ZERO};
@@ -157,23 +179,7 @@ public final class SimuladorPromocion {
         Total total = new Total(totalSin, totalCon, totalSin.margen() == null ? null
                 : totalCon.margen().subtract(totalSin.margen()), r.total().aumentoEquilibrio(),
                 r.total().sinEquilibrio());
-        int dias = diasQueRige.size();
-        Integer dia = null;
-        LocalDate fecha = null;
-        if (dias > 0) {
-            dia = cupo.multiply(BigDecimal.valueOf(dias)).divide(estimadas, 0, RoundingMode.CEILING).intValue();
-            dia = Math.max(1, Math.min(dias, dia));
-            fecha = diasQueRige.get(dia - 1);
-        }
-        return new ConCupo(new Resultado(r.diasBase(), r.diasPromocion(), r.aumento(), productos, total),
-                new Cupo(cupo, estimadas, cupo, true, dia, fecha));
-    }
-
-    /** El mismo total con el descuento con promoción multiplicado por {@code k}. */
-    public static Total escalarTotal(Total t, BigDecimal k) {
-        Escenario con = escalarDescuento(t.conPromocion(), k);
-        return new Total(t.sinPromocion(), con, t.sinPromocion().margen() == null || con.margen() == null ? null
-                : con.margen().subtract(t.sinPromocion().margen()), t.aumentoEquilibrio(), t.sinEquilibrio());
+        return new Resultado(r.diasBase(), r.diasPromocion(), r.aumento(), productos, total);
     }
 
     /** El mismo escenario con el descuento multiplicado por {@code k}. */

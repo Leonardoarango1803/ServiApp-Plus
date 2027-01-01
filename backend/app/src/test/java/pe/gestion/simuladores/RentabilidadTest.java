@@ -114,6 +114,41 @@ class RentabilidadTest extends PruebaSimuladores {
         assertThat(pdf.cuerpo().toString()).contains("formato");
     }
 
+    // ---------- Cambio margen-ventas-sin-costo ----------
+
+    @Test
+    void rentabilidadYDescargaConVentasSinCosto() {
+        String polo = producto("POLO", 22, 40, null, 20);
+        String bolsa = producto("BOLSA", 0, 5, null, 20);
+        exigir(post_(VENTAS, e.token(), venta(List.of(linea(polo, 10), linea(bolsa, 10)), null, 450)), 201);
+
+        JsonNode r = rentabilidad("");
+        JsonNode t = r.path("totales");
+        assertThat(t.path("ventaNeta").decimalValue()).isEqualByComparingTo("450.00");
+        assertThat(t.path("costo").decimalValue()).isEqualByComparingTo("220.00");
+        assertThat(t.path("margen").decimalValue()).isEqualByComparingTo("180.00");
+        assertThat(t.path("margenVenta").decimalValue()).isEqualByComparingTo("45.00");
+        assertThat(t.path("unidadesSinCosto").decimalValue()).isEqualByComparingTo("10");
+        assertThat(t.path("ventaNetaSinCosto").decimalValue()).isEqualByComparingTo("50.00");
+        JsonNode b = fila(r, "Producto BOLSA");
+        assertThat(b.path("posicion").asInt()).isEqualTo(2);
+        assertThat(b.path("margen").isNumber()).isFalse();
+        assertThat(b.path("ventaNetaSinCosto").decimalValue()).isEqualByComparingTo("50.00");
+        assertThat(fila(r, "Producto POLO").path("ventaNetaSinCosto").decimalValue()).isEqualByComparingTo("0");
+
+        String hoy = Fechas.hoy().toString();
+        Descarga csv = descargar(RENTABILIDAD + "?desde=" + hoy + "&hasta=" + hoy + "&formato=csv");
+        assertThat(csv.estado()).isEqualTo(200);
+        String[] filas = csv.texto().substring(1).split("\r\n");
+        assertThat(filas).hasSize(4);
+        assertThat(filas[0]).endsWith(",Participación %,Venta sin costo");
+        assertThat(filas[1]).isEqualTo("1,POLO,Producto POLO,10,400.00,0.00,0.00,400.00,220.00,180.00,45.00,81.82,100.00,0.00");
+        assertThat(filas[2]).isEqualTo("2,BOLSA,Producto BOLSA,10,50.00,0.00,0.00,50.00,,,,,,50.00");
+        assertThat(filas[3]).isEqualTo(",,Total,20,450.00,0.00,0.00,450.00,220.00,180.00,45.00,81.82,100.00,50.00");
+        Descarga xlsx = descargar(RENTABILIDAD + "?desde=" + hoy + "&hasta=" + hoy + "&formato=xlsx");
+        assertThat(xlsx.estado()).isEqualTo(200);
+    }
+
     @Test
     void accesoALaRentabilidad() {
         String vendedor = usuario("Vendedor", Set.of("VENTAS:CREAR"));

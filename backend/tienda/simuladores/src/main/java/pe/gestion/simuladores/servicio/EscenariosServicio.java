@@ -63,12 +63,19 @@ public class EscenariosServicio {
     /** Estimado, real y desviación % (nula si lo estimado es 0). */
     public record Medida(BigDecimal estimado, BigDecimal real, BigDecimal desviacion) {}
 
+    /**
+     * {@code realSinCosto}: parte de lo vendido no tiene costo, y el margen real y su desviación quedan vacíos
+     * (cambio margen-ventas-sin-costo). En el total, si le pasa a alguna fila.
+     */
     public record FilaComparacion(UUID productoId, String codigo, String nombre, Medida unidades, Medida descuento,
-                                  Medida ventaNeta, Medida margen) {}
+                                  Medida ventaNeta, Medida margen, boolean realSinCosto) {}
 
-    /** Una fila de la comparación de una campaña por promoción ({@code clave} = id) o por canal (clave = canal). */
+    /**
+     * Una fila de la comparación de una campaña por promoción ({@code clave} = id) o por canal (clave = canal).
+     * {@code realSinCosto}: como en {@link FilaComparacion}.
+     */
     public record FilaGrupo(String clave, String nombre, Medida unidades, Medida descuento, Medida ventaNeta,
-                            Medida margen) {}
+                            Medida margen, boolean realSinCosto) {}
 
     /** {@code promociones} y {@code canales}: solo en los escenarios de campaña. */
     public record Comparacion(UUID escenarioId, String tipo, LocalDate desde, LocalDate hasta, int diasTranscurridos,
@@ -229,19 +236,23 @@ public class EscenariosServicio {
         return new Medida(e, r, desviacion(e, r));
     }
 
-    /** Acumulador de lo real de un producto. */
+    /** Acumulador de lo real de un producto, una promoción o un canal. */
     private static final class Real {
         BigDecimal unidades = BigDecimal.ZERO, descuento = BigDecimal.ZERO, neta = BigDecimal.ZERO,
                 costo = BigDecimal.ZERO;
+        /** Alguna línea sin costo: el margen real queda vacío (D5). */
+        boolean sinCosto;
 
         void sumar(LineaCosteada lc) {
             unidades = unidades.add(lc.linea().cantidad());
             descuento = descuento.add(lc.linea().descuento());
             neta = neta.add(lc.linea().neto());
-            costo = costo.add(lc.costo());
+            if (lc.costo() == null) sinCosto = true;
+            else costo = costo.add(lc.costo());
         }
 
-        BigDecimal margen() { return neta.subtract(costo); }
+        /** Nulo si parte de lo vendido no tiene costo. */
+        BigDecimal margen() { return sinCosto ? null : neta.subtract(costo); }
     }
 
     private static BigDecimal suma(List<FilaComparacion> filas, java.util.function.Function<FilaComparacion, Medida> m,
@@ -262,7 +273,8 @@ public class EscenariosServicio {
                         : medida(suma(filas, FilaComparacion::descuento, true), suma(filas, FilaComparacion::descuento, false)),
                 filas.isEmpty() || filas.get(0).ventaNeta() == null ? null
                         : medida(suma(filas, FilaComparacion::ventaNeta, true), suma(filas, FilaComparacion::ventaNeta, false)),
-                medida(suma(filas, FilaComparacion::margen, true), suma(filas, FilaComparacion::margen, false)));
+                medida(suma(filas, FilaComparacion::margen, true), suma(filas, FilaComparacion::margen, false)),
+                filas.stream().anyMatch(FilaComparacion::realSinCosto));
     }
 
     private static ErrorNegocio noIniciado(LocalDate desde) {
@@ -290,13 +302,14 @@ public class EscenariosServicio {
         return new FilaGrupo(clave, nombre, medida(por(estimado.unidades(), factor), r.unidades),
                 medida(por(estimado.descuento(), factor), r.descuento),
                 medida(por(estimado.ventaNeta(), factor), r.neta),
-                medida(conCosto ? por(estimado.margen(), factor) : null, conCosto ? r.margen() : null));
+                medida(conCosto ? por(estimado.margen(), factor) : null, conCosto ? r.margen() : null), r.sinCosto);
     }
 
     /**
      * Campaña contra lo real: las ventas de sus productos en sus canales durante su vigencia (hasta hoy), contra lo
      * estimado prorrateado por los días transcurridos. Por promoción cuenta las líneas que llevan esa promoción. Si
-     * algún producto no tiene costo, el margen queda vacío en el total, las promociones y los canales.
+     * algún producto no tiene costo, el margen queda vacío en el total, las promociones y los canales. Si parte de lo
+     * vendido de un producto, una promoción o un canal no tiene costo, su margen real queda vacío, y el del total.
      */
     private Comparacion compararCampana(EscenarioSimulacion e) {
         SimulacionCampana r = mapper.convertValue(e.getResultado(), SimulacionCampana.class);
@@ -334,7 +347,7 @@ public class EscenariosServicio {
             filas.add(new FilaComparacion(p.id(), p.codigo(), p.nombre(), medida(por(con.unidades(), factor),
                     real.unidades), medida(por(con.descuento(), factor), real.descuento),
                     medida(por(con.ventaNeta(), factor), real.neta),
-                    medida(por(con.margen(), factor), costo ? real.margen() : null)));
+                    medida(por(con.margen(), factor), costo ? real.margen() : null), real.sinCosto));
         }
         boolean costos = conCosto;
         List<FilaGrupo> promociones = r.resultado().promociones().stream().map(p -> grupo(
@@ -378,7 +391,7 @@ public class EscenariosServicio {
                     medida(con.descuento().multiply(factor), real.descuento),
                     medida(con.ventaNeta().multiply(factor), real.neta),
                     medida(con.margen() == null ? null : con.margen().multiply(factor),
-                            p.costo() == null ? null : real.margen())));
+                            p.costo() == null ? null : real.margen()), real.sinCosto));
         }
         return new Comparacion(e.getId(), e.getTipo(), promo.desde(), fin, transcurridos, totales,
                 fin.isBefore(promo.hasta()), filas, total(filas), null, null);
@@ -408,7 +421,7 @@ public class EscenariosServicio {
             Real real = reales.getOrDefault(p.id(), new Real());
             filas.add(new FilaComparacion(p.id(), p.codigo(), p.nombre(), medida(unidades, real.unidades), null, null,
                     medida(p.margenUnitarioNuevo() == null ? null : unidades.multiply(p.margenUnitarioNuevo()),
-                            p.costo() == null ? null : real.margen())));
+                            p.costo() == null ? null : real.margen()), real.sinCosto));
         }
         return new Comparacion(e.getId(), e.getTipo(), desde, hoy, transcurridos, transcurridos, false, filas,
                 total(filas), null, null);
@@ -492,6 +505,7 @@ public class EscenariosServicio {
             encabezados.add(m + " real");
             encabezados.add(m + " desviación %");
         }
+        encabezados.add("Real sin costo");
         java.util.function.Function<FilaComparacion, List<Object>> fila = f -> {
             List<Object> v = new ArrayList<>(Arrays.asList(f.codigo(), f.nombre()));
             List<Medida> ms = promocion ? Arrays.asList(f.unidades(), f.descuento(), f.ventaNeta(), f.margen())
@@ -501,6 +515,7 @@ public class EscenariosServicio {
                 v.add(m == null ? null : m.real());
                 v.add(m == null ? null : m.desviacion());
             }
+            v.add(f.realSinCosto() ? "Sí" : null);
             return v;
         };
         List<Object> totales = fila.apply(c.total());
@@ -509,7 +524,8 @@ public class EscenariosServicio {
         List<List<Object>> filas = new ArrayList<>(c.productos().stream().map(fila).toList());
         // Campaña: después de los productos, una fila por promoción y una por canal.
         java.util.function.BiFunction<String, FilaGrupo, List<Object>> grupo = (tipo, g) -> fila.apply(
-                new FilaComparacion(null, tipo, g.nombre(), g.unidades(), g.descuento(), g.ventaNeta(), g.margen()));
+                new FilaComparacion(null, tipo, g.nombre(), g.unidades(), g.descuento(), g.ventaNeta(), g.margen(),
+                        g.realSinCosto()));
         if (c.promociones() != null) c.promociones().forEach(g -> filas.add(grupo.apply("Promoción", g)));
         if (c.canales() != null) c.canales().forEach(g -> filas.add(grupo.apply("Canal", g)));
         return new Tabla(nombre, encabezados, filas, totales);

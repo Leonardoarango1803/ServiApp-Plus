@@ -108,7 +108,14 @@ public interface CatalogoApi {
      * {@code coinciden} son las que cumplen lo buscado. Sin {@code modeloId}, {@code variantes} trae un solo producto.
      */
     record Tarjeta(UUID modeloId, String codigo, String nombre, List<ProductoInfo> variantes,
-                   java.util.Set<UUID> coinciden) {}
+                   java.util.Set<UUID> coinciden, boolean activo) {
+
+        /** Tarjeta de algo que se vende. */
+        public Tarjeta(UUID modeloId, String codigo, String nombre, List<ProductoInfo> variantes,
+                       java.util.Set<UUID> coinciden) {
+            this(modeloId, codigo, nombre, variantes, coinciden, true);
+        }
+    }
 
     /** {@code exacto}: el texto es el código o el código de barras del único producto devuelto. */
     record Tarjetas(List<Tarjeta> contenido, long total, int pagina, int tamano, boolean exacto) {}
@@ -119,6 +126,35 @@ public interface CatalogoApi {
      * talla). Un texto igual a un código o código de barras trae solo ese producto.
      */
     Tarjetas paraVender(String texto, UUID categoriaId, int pagina, int tamano);
+
+    /** Tope de tarjetas por página de {@link #tarjetas}. */
+    int MAX_TARJETAS = 100;
+
+    /**
+     * Filtros de {@link #tarjetas}. {@code activos}: los que se venden o, en falso, los que ya no; un modelo va según su
+     * propio estado y, si está activo, solo con sus variantes activas. {@code categoriaId} incluye sus subcategorías.
+     * {@code sinPrecio} nulo no filtra; verdadero deja las tarjetas que quedan sin precio (un modelo, si todas sus
+     * variantes quedan sin precio) y falso, las demás. {@code quedanSinPrecio} son los productos que quedan sin precio
+     * después del precio de la sede; nulo usa la marca del producto. {@code ids} nulo no filtra; vacío no trae nada.
+     */
+    record FiltroTarjetas(String texto, UUID categoriaId, boolean activos, Boolean sinPrecio,
+                          Collection<UUID> quedanSinPrecio, Collection<UUID> ids) {}
+
+    /**
+     * Tarjetas como las de {@link #paraVender}, con filtros que se aplican antes de paginar. El código o el código de
+     * barras de un producto que cumple los filtros trae solo su tarjeta, también si es una variante; el código de un
+     * modelo, solo la del modelo. En los dos casos {@code exacto} es verdadero.
+     */
+    Tarjetas tarjetas(FiltroTarjetas filtro, int pagina, int tamano);
+
+    /** Ids de los productos marcados sin precio, activos o no. */
+    java.util.Set<UUID> marcadosSinPrecio();
+
+    /** Quién creó el producto o el modelo y cuándo; {@code usuarioId} vacío si no se sabe. */
+    record Autoria(UUID usuarioId, OffsetDateTime creadoEn) {}
+
+    /** Autoría de los productos y modelos dados, por su id. Los que no existen no aparecen. */
+    Map<UUID, Autoria> autorias(Collection<UUID> ids);
 
     /** El modelo con todas sus variantes activas; no encontrado si no existe. */
     Tarjeta modeloParaVender(UUID modeloId);

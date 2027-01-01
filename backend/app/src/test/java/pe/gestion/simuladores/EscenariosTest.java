@@ -161,6 +161,79 @@ class EscenariosTest extends PruebaSimuladores {
         assertThat(get_(ESCENARIOS + "/" + manana + "/comparacion", e.token()).estado()).isEqualTo(422);
     }
 
+    // ---------- Cambio margen-ventas-sin-costo ----------
+
+    /** Gorra que se vende 2 veces sin costo (el día indicado) y luego recibe su costo de 10. */
+    private String gorraQueRecibeSuCosto(int diaVenta) {
+        String gorra = producto("GORRA", 0, 30, null, 2);
+        vendido(gorra, 2, 60, hoy.plusDays(diaVenta));
+        ingreso(gorra, "COMPRA", 50, 10);
+        return gorra;
+    }
+
+    private static JsonNode fila(JsonNode c, String codigo) {
+        return elementos(c.path("productos")).stream().filter(f -> f.path("codigo").asText().equals(codigo))
+                .findFirst().orElseThrow();
+    }
+
+    @Test
+    void comparacionDeUnaPromocionConVentasAnterioresAlPrimerCosto() {
+        String polo = producto("POLO", 22, 40, null, 200);
+        String gorra = gorraQueRecibeSuCosto(-2);
+        vendido(polo, 56, 2240, hoy.minusDays(10));
+        vendido(gorra, 28, 840, hoy.minusDays(10));
+        String id = guardar("Polos y gorras", "PROMOCION", simulacionPromocion(List.of(polo, gorra), -4, 5, 0))
+                .path("id").asText();
+        vendido(polo, 10, 400, hoy.minusDays(1));
+        vendido(gorra, 3, 90, null);
+
+        JsonNode c = exigir(get_(ESCENARIOS + "/" + id + "/comparacion", e.token()), 200);
+        JsonNode g = fila(c, "GORRA");
+        assertThat(g.path("unidades").path("real").decimalValue()).isEqualByComparingTo("5");
+        assertThat(g.path("ventaNeta").path("real").decimalValue()).isEqualByComparingTo("150.00");
+        for (JsonNode f : List.of(g, c.path("total"))) {
+            assertThat(f.path("margen").path("estimado").isNumber()).as(f.toString()).isTrue();
+            assertThat(f.path("margen").path("real").isNumber()).as(f.toString()).isFalse();
+            assertThat(f.path("margen").path("desviacion").isNumber()).as(f.toString()).isFalse();
+            assertThat(f.path("realSinCosto").asBoolean()).as(f.toString()).isTrue();
+        }
+        JsonNode p = fila(c, "POLO");
+        assertThat(p.path("margen").path("real").decimalValue()).isEqualByComparingTo("180.00");
+        assertThat(p.path("margen").path("desviacion").isNumber()).isTrue();
+        assertThat(p.path("realSinCosto").asBoolean()).isFalse();
+
+        Descarga csv = descargar(ESCENARIOS + "/" + id + "/comparacion?formato=csv");
+        String[] filas = csv.texto().substring(1).split("\r\n");
+        assertThat(filas[0]).endsWith(",Real sin costo");
+        assertThat(filas).anySatisfy(f -> assertThat(f).startsWith("GORRA,").endsWith(",Sí"));
+        assertThat(filas).anySatisfy(f -> assertThat(f).startsWith("POLO,").doesNotEndWith(",Sí"));
+        assertThat(filas[filas.length - 1]).startsWith("Total,").endsWith(",Sí");
+    }
+
+    @Test
+    void comparacionDeUnPrecioConVentasAnterioresAlPrimerCosto() {
+        String polo = producto("POLO", 22, 40, null, 200);
+        String gorra = gorraQueRecibeSuCosto(-5);
+        vendido(polo, 56, 2240, hoy.minusDays(20));
+        vendido(gorra, 28, 840, hoy.minusDays(20));
+        String id = guardar("Subir", "PRECIO", Map.of("productoIds", List.of(polo, gorra), "porcentaje", 10,
+                "desde", hoy.minusDays(9).toString())).path("id").asText();
+        vendido(polo, 20, 800, hoy.minusDays(5));
+        vendido(gorra, 3, 90, null);
+
+        JsonNode c = exigir(get_(ESCENARIOS + "/" + id + "/comparacion", e.token()), 200);
+        JsonNode g = fila(c, "GORRA");
+        assertThat(g.path("unidades").path("real").decimalValue()).isEqualByComparingTo("5");
+        for (JsonNode f : List.of(g, c.path("total"))) {
+            assertThat(f.path("margen").path("estimado").isNumber()).as(f.toString()).isTrue();
+            assertThat(f.path("margen").path("real").isNumber()).as(f.toString()).isFalse();
+            assertThat(f.path("realSinCosto").asBoolean()).as(f.toString()).isTrue();
+        }
+        JsonNode p = fila(c, "POLO");
+        assertThat(p.path("margen").path("real").decimalValue()).isEqualByComparingTo("360.00");
+        assertThat(p.path("realSinCosto").asBoolean()).isFalse();
+    }
+
     @Test
     void exportacionYAcceso() throws Exception {
         String polo = producto("POLO", 22, 40, null, 100);
