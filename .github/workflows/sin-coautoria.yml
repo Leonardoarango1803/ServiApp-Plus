@@ -18,7 +18,7 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Revisar los mensajes de los commits
+      - name: Revisar los mensajes y autores de los commits
         env:
           ANTES: ${{ github.event.before }}
           BASE: ${{ github.event.pull_request.base.sha }}
@@ -39,7 +39,15 @@ jobs:
             echo "$malos"
             exit 1
           fi
-          echo "Ningún commit atribuye coautoría a Claude."
+          # Autor y quien confirma: el nombre exacto o un correo de Anthropic.
+          ajenos=$(git log --format='%h|%an|%ae|%cn|%ce' "$rango" \
+            | grep -Ei '\|claude( code)?\||@anthropic\.com(\||$)' || true)
+          if [ -n "$ajenos" ]; then
+            echo "::error::Hay commits con Claude como autor:"
+            echo "$ajenos"
+            exit 1
+          fi
+          echo "Ningún commit atribuye autoría ni coautoría a Claude."
 
       - name: Revisar la descripción del pull request
         if: github.event_name == 'pull_request'

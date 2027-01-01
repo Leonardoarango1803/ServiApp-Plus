@@ -7,4 +7,11 @@ if grep -Eiq '^(co-authored-by|generated-by|assisted-by):.*(claude|anthropic|nor
   echo "Regla de oro del proyecto (ver CLAUDE.md): quite esa línea y vuelva a intentarlo." >&2
   exit 1
 fi
+# Autor y quien confirma: el nombre exacto o un correo de Anthropic.
+if printf '%s\n%s\n' "$(git var GIT_AUTHOR_IDENT)" "$(git var GIT_COMMITTER_IDENT)" \
+    | grep -Eiq '^claude( code)? <|@anthropic\.com>'; then
+  echo "Commit rechazado: el autor es Claude." >&2
+  echo "Use el nombre y el correo del dueño (git config user.name y user.email)." >&2
+  exit 1
+fi
 exit 0
