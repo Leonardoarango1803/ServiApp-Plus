@@ -1,7 +1,7 @@
 import { useEffect, useId, useState, type ReactNode } from 'react'
 import { NavLink } from 'react-router'
 import { useTrabajo } from '../marco/trabajo'
-import { Icono } from './Icono'
+import { Icono, type NombreIcono } from './Icono'
 
 /** Campo de un monto en soles. */
 export function CampoMonto({ etiqueta, valor, alCambiar, ayuda, error, enfocar }: {
@@ -11,7 +11,7 @@ export function CampoMonto({ etiqueta, valor, alCambiar, ayuda, error, enfocar }
   return (
     <div className="campo">
       <label htmlFor={id}>{etiqueta}</label>
-      <input id={id} inputMode="decimal" autoComplete="off" autoFocus={enfocar} placeholder="0.00" value={valor}
+      <input id={id} inputMode="decimal" autoComplete="off" autoFocus={enfocar} data-enfocar={enfocar || undefined} placeholder="0.00" value={valor}
         aria-invalid={error ? true : undefined} aria-describedby={ayuda || error ? `${id}a` : undefined} onChange={(e) => alCambiar(e.target.value)} />
       {(error || ayuda) && <small id={`${id}a`} className={error ? 'poco' : undefined}>{error ?? ayuda}</small>}
     </div>
@@ -38,18 +38,25 @@ export function useAviso() {
   }
 }
 
+export type Pestana = [ruta: string, nombre: string, icono: NombreIcono]
+
+/** Partes de un módulo. En el celular reemplazan al menú de abajo. Con una sola no hace falta. */
+export function Barra({ etiqueta, partes, hijasDe }: { etiqueta: string; partes: Pestana[]; hijasDe?: string }) {
+  if (partes.length < 2) return null
+  return (
+    <nav className="pestanas vidrio" aria-label={etiqueta}>
+      <NavLink className="solo-chico" to="/" end><Icono nombre="inicio" />Inicio</NavLink>
+      {partes.map(([ruta, nombre, icono]) => <NavLink key={ruta} to={ruta} end={ruta === hijasDe}><Icono nombre={icono} />{nombre}</NavLink>)}
+    </nav>
+  )
+}
+
 export function Pestanas() {
   const { codigos, puede } = useTrabajo()
-  const partes = [
+  const partes: (Pestana | false)[] = [
     codigos.includes('VENTAS') && puede('VENTAS:CREAR') && ['/ventas', 'Vender', 'ventas'],
     codigos.includes('VENTAS') && puede('VENTAS:VER') && ['/ventas/lista', 'Ventas', 'factura'],
     codigos.includes('CAJA') && puede('CAJA:VER') && ['/caja', 'Caja', 'caja'],
-  ].filter((x) => x !== false) as [string, string, 'ventas' | 'factura' | 'caja'][]
-  if (partes.length < 2) return null
-  return (
-    <nav className="pestanas vidrio" aria-label="Ventas y caja">
-      <NavLink className="solo-chico" to="/" end><Icono nombre="inicio" />Inicio</NavLink>
-      {partes.map(([ruta, nombre, icono]) => <NavLink key={ruta} to={ruta} end={ruta === '/ventas'}><Icono nombre={icono} />{nombre}</NavLink>)}
-    </nav>
-  )
+  ]
+  return <Barra etiqueta="Ventas y caja" hijasDe="/ventas" partes={partes.filter((x) => x !== false)} />
 }

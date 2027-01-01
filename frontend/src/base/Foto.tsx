@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
-import { gestor } from '../../api/cliente'
+import { gestor } from '../api/cliente'
 
 const MAXIMO = 200
 /** Siempre el mismo color para el mismo producto. */

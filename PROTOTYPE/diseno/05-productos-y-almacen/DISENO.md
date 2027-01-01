@@ -111,3 +111,12 @@ Fuera de alcance, según las propuestas ya aprobadas de variantes y del visor de
 - Comprar por tabla de tallas y colores. Aquí la tabla es solo para ingresar mercadería. Las compras están en [Compras](../06-compras/DISENO.md).
 - Convertir productos sueltos en variantes de un modelo.
 - Capacidad y ocupación de los estantes, e importar planos.
+
+## En la aplicación
+
+La primera parte está programada en `crear-e-ingresar-productos`. Se diferencia del prototipo en esto:
+
+- El menú del módulo tiene cuatro pestañas: Productos, Ingresar, Pasar y Contar. Los movimientos están en la ficha de cada producto.
+- El conteo no muestra lo que dice el sistema hasta comparar.
+- Los movimientos dicen "tú" u "otra persona", porque el sistema todavía no entrega el nombre.
+- No guarda en estantes. La ficha avisa si hay mercadería en un estante de la tienda, porque desde ahí no se vende.

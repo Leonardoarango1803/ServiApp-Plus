@@ -4,15 +4,16 @@ import { api, datos } from '../../api/cliente'
 import { mensajeDe } from '../../api/errores'
 import { Icono } from '../../base/Icono'
 import { Mensaje, useTitulo } from '../../base/Mensaje'
+import { Foto } from '../../base/Foto'
 import { Fallo, useAviso } from '../../base/Piezas'
 import { aCentimos, texto } from '../../base/dinero'
 import { useCarga } from '../../base/useCarga'
 import { useDemora } from '../../base/useDemora'
+import { useLector } from '../../base/useLector'
 import { useTrabajo } from '../../marco/trabajo'
 import { pedirLista } from '../caja/caja'
 import { buscar, type Modelo, type Producto, type Tarjeta } from './estante'
 import { impide, queda } from './queda'
-import { Foto } from './Foto'
 import { PanelVenta } from './PanelVenta'
 import { Tallas } from './Tallas'
 import { agregar, guardarVenta, leerVenta, llaveVenta, seMide, type Venta } from './venta'
@@ -61,7 +62,6 @@ function Mostrador({ negativo, medidas }: { negativo: boolean; medidas: Set<stri
   const [modelo, setModelo] = useState<Modelo | null>(null)
   const [vuelta, setVuelta] = useState(0)
   const { aviso, avisar } = useAviso()
-  const buscador = useRef<HTMLInputElement>(null)
   const enVenta = (id: string) => ahora.current.lineas.find((l) => l.productoId === id)?.cantidad ?? 0
 
   function poner(p: Producto) {
@@ -73,34 +73,18 @@ function Mostrador({ negativo, medidas }: { negativo: boolean; medidas: Set<stri
     avisar(`Agregado: ${nombreDe(p)}`, 2000)
   }
 
-  // Cada lectura espera a la anterior, para que ninguna se pierda ni se adelante.
-  const fila = useRef(Promise.resolve())
-  function leer(codigo: string) {
-    setQ('')
-    fila.current = fila.current.then(async () => {
-      try {
-        const r = await buscar(sede.id, codigo, '')
-        const t = r.contenido?.[0]
-        if (r.exacto && t?.productos?.[0]) poner(t.productos[0])
-        else if (r.exacto && t?.modelo) setModelo(t.modelo)
-        else if (r.total) setQ((escrito) => escrito || codigo)
-        else avisar(`No encontramos ${codigo}. La venta no cambió.`)
-      } catch (e) {
-        avisar(`${codigo}: ${mensajeDe(e)}`)
-      }
-    })
-  }
-
-  // El lector escribe como un teclado: lo que llega fuera de un campo va al buscador.
-  useEffect(() => {
-    const tecla = (e: KeyboardEvent) => {
-      if (e.key.length !== 1 || e.key === ' ' || e.ctrlKey || e.metaKey || e.altKey) return
-      if ((e.target as HTMLElement).closest?.('input, select, textarea, dialog')) return
-      buscador.current?.focus()
+  const { buscador, leer } = useLector(async (codigo) => {
+    try {
+      const r = await buscar(sede.id, codigo, '')
+      const t = r.contenido?.[0]
+      if (r.exacto && t?.productos?.[0]) poner(t.productos[0])
+      else if (r.exacto && t?.modelo) setModelo(t.modelo)
+      else if (r.total) setQ((escrito) => escrito || codigo)
+      else avisar(`No encontramos ${codigo}. La venta no cambió.`)
+    } catch (e) {
+      avisar(`${codigo}: ${mensajeDe(e)}`)
     }
-    document.addEventListener('keydown', tecla)
-    return () => document.removeEventListener('keydown', tecla)
-  }, [])
+  }, () => setQ(''))
 
   return (
     <div className="mostrador">

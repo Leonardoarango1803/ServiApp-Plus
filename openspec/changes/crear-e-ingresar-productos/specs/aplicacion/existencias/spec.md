@@ -53,7 +53,7 @@ Una persona con `INVENTARIO:AJUSTAR` SHALL poder contar. La aplicación MUST NOT
 - **THEN** la aplicación no guarda y pide contar de nuevo ese producto
 
 ### Requirement: Ver y corregir movimientos
-La ficha SHALL mostrar los movimientos del producto en la sede, con fecha, cantidad y saldo. Con `INVENTARIO:REVERTIR`, MUST permitir revertir una sola vez lo que se registró a mano. Lo que viene de una venta, una compra o un traslado MUST NOT ofrecer revertirse aquí.
+La ficha SHALL mostrar los movimientos del producto en la sede a quien tiene `ALMACENES:VER`, y los de sus sedes a los demás, diciéndolo, con fecha, cantidad y saldo. Con `INVENTARIO:REVERTIR`, MUST permitir revertir una sola vez lo que se registró a mano. Lo que viene de una venta o un traslado MUST NOT ofrecer revertirse aquí. Si el movimiento viene de la recepción de una compra, la aplicación MUST NOT revertirlo y MUST decir por qué.
 
 #### Scenario: Ingreso equivocado
 - **WHEN** se ingresaron 100 en lugar de 10 y se revierte

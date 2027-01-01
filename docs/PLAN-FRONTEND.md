@@ -40,6 +40,12 @@ Las pantallas de Ventas y caja van en tres cambios:
 2. Devoluciones, por cobrar, compras del personal, descuento a mano y cupones.
 3. Fondo guardado, administrar cajas, total del día, cámara y ticket impreso.
 
+Las de Productos y almacén también:
+
+1. `crear-e-ingresar-productos`: lista, ficha, crear, fotos, precio, ingresar, pasar a la tienda, contar y movimientos.
+2. Precios por lote, metas, traslados entre sedes, bajas y carga desde un archivo.
+3. Plano del almacén, etiquetas, pérdidas y cámara.
+
 Queda para después de la primera prueba: la venta en espera, que no tiene propuesta, y el cambio de productos, que espera la respuesta del contador.
 
 ## Tiempos

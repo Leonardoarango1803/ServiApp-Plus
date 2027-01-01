@@ -8,16 +8,21 @@ export interface Problema {
 
 export const SIN_CONEXION = 'No hay conexión. Revisa tu internet y vuelve a intentar.'
 
+export interface Detalle { linea?: number; campo?: string; mensaje?: string }
+
 /** Error con un texto que la persona puede leer tal cual. */
 export class ErrorApi extends Error {
   readonly estado: number
   readonly codigo: string
+  /** Qué está mal en cada línea o campo, si el backend lo dice. */
+  readonly errores: Detalle[]
 
-  constructor(estado: number, codigo: string, mensaje: string) {
+  constructor(estado: number, codigo: string, mensaje: string, errores: Detalle[] = []) {
     super(mensaje)
     this.name = 'ErrorApi'
     this.estado = estado
     this.codigo = codigo
+    this.errores = errores
   }
 }
 
@@ -39,7 +44,9 @@ export function errorDe(respuesta: Response, cuerpo: unknown): ErrorApi {
     return new ErrorApi(estado, codigo, 'No tienes permiso para hacer esto. Pídelo a quien administra la empresa.')
   }
   // Lo que explica el negocio (4xx con código) ya viene en palabras del usuario.
-  if (estado < 500 && codigo && p.detail) return new ErrorApi(estado, codigo, p.detail)
+  if (estado < 500 && codigo && p.detail) {
+    return new ErrorApi(estado, codigo, p.detail, Array.isArray(p.errores) ? p.errores as Detalle[] : [])
+  }
   const id = p.idSolicitud ?? respuesta.headers.get('X-Id-Solicitud')
   return new ErrorApi(estado, codigo,
     'Algo salió mal de nuestro lado. Vuelve a intentar en un momento.'

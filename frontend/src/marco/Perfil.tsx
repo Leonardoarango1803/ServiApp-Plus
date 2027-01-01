@@ -6,7 +6,7 @@ import { enGestion, GESTION } from '../api/gestion'
 import type { Sesion } from '../api/sesion'
 import { Dialogo } from '../base/Dialogo'
 import { Icono } from '../base/Icono'
-import { hayPendiente } from '../modulos/ventas/venta'
+import { hayPendiente } from '../base/envio'
 import { ListaEmpresas } from '../modulos/acceso/ListaEmpresas'
 
 const DESDE_CUENTA = { state: { desdeCuenta: true } }
@@ -54,7 +54,7 @@ export function Perfil({ sesion }: { sesion: Sesion }) {
             </>
           )}
           <p className="error" role="alert">{error}</p>
-          {pendiente && <p className="nota" role="alert">Hay una venta sin respuesta. Compruébala en Vender antes de salir. Si sales, solo tú podrás comprobarla, en esta misma pestaña.</p>}
+          {pendiente && <p className="nota" role="alert">Hay una venta sin respuesta, o mercadería que no sabemos si se registró. Compruébala antes de salir. Si sales, solo tú podrás comprobarla, en esta misma pestaña.</p>}
           <div className="acciones">
             <button type="button" className="linea" disabled={ocupado}
               onClick={() => { if (!pendiente && hayPendiente(sessionStorage)) setPendiente(true); else void gestor.salir() }}>

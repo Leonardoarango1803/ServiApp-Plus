@@ -39,7 +39,7 @@ test('cada área despliega sus módulos en lista, dentro de la pantalla', async 
 
 test('un módulo sin pantalla lo dice, y una dirección que no existe también', async ({ page }) => {
   await entrar(page, datos().una)
-  await page.goto('/inventario')
+  await page.goto('/almacenes')
   await expect(page.getByText('Esta pantalla todavía no está lista')).toBeVisible()
   await sinDesborde(page)
   await page.goto('/no-existe')

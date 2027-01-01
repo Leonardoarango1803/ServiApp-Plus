@@ -19,7 +19,7 @@
 
 ### D1. Direcciones
 
-`/inventario` abre Productos, `/inventario/productos/<id>` la ficha de un producto, `/inventario/modelos/<id>` la de uno con variantes, `/inventario/ingresar` el ingreso, `/inventario/pasar` el paso a la tienda y `/inventario/contar` el conteo. Las pestañas son Productos, Ingresar, Pasar a tienda y Contar, según los permisos. En el celular van en la barra de abajo.
+`/inventario` abre Productos, `/inventario/productos/<id>` la ficha de un producto, `/inventario/modelos/<id>` la de uno con variantes, `/inventario/ingresar` el ingreso, `/inventario/pasar` el paso a la tienda y `/inventario/contar` el conteo. Las pestañas son Productos, Ingresar, Pasar y Contar, según los permisos. En el celular van en la barra de abajo.
 
 La pantalla se descarga al abrirla, como las demás.
 
@@ -43,9 +43,9 @@ Lo que se está ingresando también se guarda, para no perder una lista larga al
 
 Un producto pide nombre, código, unidad y categoría. El lector puede llenar el código de barras. Si el código ya existe, la pantalla ofrece abrir ese producto. Tras un corte al crear, buscar el código dice si quedó creado.
 
-Con variantes se eligen hasta tres características y sus opciones, y se dice cuántas combinaciones serán antes de crear. El backend crea todas las que se cruzan. Por eso, las que la persona quita se crean y se desactivan después. Si algo falla en el medio, la ficha dice cuáles quedaron activas de más y permite terminar.
+Con variantes se eligen hasta tres características y sus opciones, y se dice cuántas combinaciones serán antes de crear. El backend crea todas las que se cruzan en una solicitud. Por eso se piden solo las elegidas, agrupadas en los bloques más grandes posibles. Así nunca existe una combinación que no se vende. Si algo falla en el medio, faltan combinaciones y no sobran: la ficha dice cuántas y permite terminar. Lo que falta se anota en la pestaña; en otro equipo se completa con "Agregar combinaciones".
 
-Descartado: una solicitud por combinación, que puede dejar el producto a medias sin que se note.
+Descartado: crear todas y desactivar las quitadas, porque un corte las dejaría a la venta.
 
 Al terminar, la pantalla ofrece ingresar la mercadería del producto nuevo, como inventario inicial.
 
@@ -73,7 +73,9 @@ El backend calcula la diferencia al guardar, no al comparar. Si entre tanto hubo
 
 ### D9. Movimientos
 
-La ficha muestra los últimos movimientos en palabras simples: "Ingresó", "Se vendió", "Se contó". El backend entrega quién lo hizo por su identificador, así que la pantalla dice "tú" u "otra persona". Revertir pide confirmar, y solo aparece en lo que se registró a mano. El backend acepta una sola reversión, así que repetir tras un corte no duplica.
+La ficha muestra los últimos movimientos en palabras simples: "Ingresó", "Se vendió", "Se contó". El backend entrega quién lo hizo por su identificador, así que la pantalla dice "tú" u "otra persona". Revertir pide confirmar, y solo aparece en lo que se registró a mano. Los movimientos no traen el almacén por su nombre ni la sede: con `ALMACENES:VER` se filtran los de la sede, y sin ese permiso se muestran como "Movimientos en tus sedes". Una recepción de compra llega igual que un ingreso a mano por compra, así que puede ofrecer revertirse: el backend la rechaza y la pantalla dice por qué.
+
+El backend acepta una sola reversión, así que repetir tras un corte no duplica.
 
 ### D10. Fotos
 
@@ -82,7 +84,6 @@ Se eligen del equipo o se toman con el celular. Una foto de celular suele pasar 
 ## Risks / Trade-offs
 
 - [La lista espera a la ruta nueva] → lo demás se programa mientras tanto. Si se atrasa, no se sube una lista sin stock.
-- [Desactivar las combinaciones quitadas ocupa su código] → si después se venden, se activan en vez de crearse.
 - [Cantidad sin tope en el backend (#80)] → la pantalla pide confirmar cantidades de más de 10 000.
 - [Un producto sin precio no se puede vender] → aparece primero en "Esperan precio" y se dice al crearlo.
 - [Mover código de Ventas a una parte común puede romper el cobro] → se corren todas sus pruebas, sin cambiarlas.

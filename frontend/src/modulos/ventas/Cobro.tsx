@@ -5,32 +5,19 @@ import { ErrorApi, mensajeDe } from '../../api/errores'
 import type { components } from '../../api/esquema'
 import { CampoMonto, Fallo } from '../../base/Piezas'
 import { aCentimos, aSoles, falta, leerMonto, repartir, texto, vuelto, type Centimos, type Parte } from '../../base/dinero'
+import { claveNueva, parecePendiente, repetir, seSabeQueNo } from '../../base/envio'
 import { useCarga } from '../../base/useCarga'
 import { useTrabajo } from '../../marco/trabajo'
 import { atributo, pedirCajas, pedirLista } from '../caja/caja'
 import { destino, type Destino } from '../caja/destino'
-import { claveNueva, intentar, parecePendiente, rechazada, seSabeQueNo, VACIA, type Hecha, type Venta } from './venta'
+import { intentar, rechazada, VACIA, type Hecha, type Venta } from './venta'
 
 type Cuerpo = components['schemas']['pe.gestion.ventas.web.VentasController.VentaSolicitud']
 
 const enviar = (clave: string, cuerpo: unknown) => datos(api.POST('/api/v1/ventas', {
   params: { header: { 'Idempotency-Key': clave } }, body: cuerpo as Cuerpo }))
 
-const ESPERA_OTRA_MS = 3000
-
-/**
- * Repite un cobro del que no llegó la respuesta. Si se rechaza, la primera pudo estar registrándose todavía: se pregunta
- * otra vez antes de darla por no registrada.
- */
-async function repetir(clave: string, cuerpo: unknown) {
-  try {
-    return await enviar(clave, cuerpo)
-  } catch (e) {
-    if (!(e instanceof ErrorApi) || parecePendiente(e.estado, e.codigo)) throw e
-    await new Promise((r) => setTimeout(r, ESPERA_OTRA_MS))
-    return enviar(clave, cuerpo)
-  }
-}
+const dudoso = (e: unknown) => !(e instanceof ErrorApi) || parecePendiente(e.estado, e.codigo)
 
 /** Envía el cobro guardado, el mismo las veces que haga falta, y dice en qué quedó. */
 function useEnvio(cambiar: (f: (v: Venta) => Venta) => void, alTerminar: (h: Hecha) => void, comprobando = false) {
@@ -43,7 +30,8 @@ function useEnvio(cambiar: (f: (v: Venta) => Venta) => void, alTerminar: (h: Hec
     setOcupado(true)
     const pedido = (intento.cuerpo as Cuerpo).comprobante
     try {
-      const v = await (comprobando ? repetir : enviar)(intento.clave, intento.cuerpo)
+      const una = () => enviar(intento.clave, intento.cuerpo)
+      const v = await (comprobando ? repetir(una, dudoso) : una())
       let comprobante: string | undefined
       let sinEmitir: string | undefined
       if (codigos.includes('FACTURACION') && puede('VENTAS:VER')) {
@@ -55,7 +43,7 @@ function useEnvio(cambiar: (f: (v: Venta) => Venta) => void, alTerminar: (h: Hec
       }
       alTerminar({ numero: v.numero ?? 0, total: aCentimos(v.total ?? 0), vuelto: cambio, aviso: v.aviso, comprobante, sinEmitir })
     } catch (e) {
-      const seSabe = e instanceof ErrorApi && (comprobando ? !parecePendiente(e.estado, e.codigo) : seSabeQueNo(e.estado, e.codigo))
+      const seSabe = e instanceof ErrorApi && (comprobando ? !dudoso(e) : seSabeQueNo(e.estado, e.codigo))
       if (seSabe) cambiar(rechazada)
       alFallar(e, seSabe)
     } finally {

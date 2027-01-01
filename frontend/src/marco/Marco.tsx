@@ -8,7 +8,7 @@ import { Icono } from '../base/Icono'
 import { Logo } from '../base/Logo'
 import { Mensaje } from '../base/Mensaje'
 import { Inicio } from '../modulos/inicio/Inicio'
-import { borrarVentas } from '../modulos/ventas/venta'
+import { borrarMedias } from '../base/envio'
 import { Bastidor } from './Bastidor'
 import { areasDe, moduloDeRuta, type Area } from './menu'
 import { sedeInicial, recordarSede, type Sede } from './sede'
@@ -17,6 +17,7 @@ import { Trabajo } from './trabajo'
 
 const Ventas = lazy(() => import('../modulos/ventas/Ventas'))
 const Caja = lazy(() => import('../modulos/caja/Caja'))
+const Productos = lazy(() => import('../modulos/productos/Productos'))
 
 interface Casa {
   areas: Area[]
@@ -61,7 +62,7 @@ export function Marco({ sesion }: { sesion: Sesion }) {
     )
     return () => { vigente = false }
   }, [permisos, intento])
-  useEffect(() => borrarVentas(sessionStorage, sesion.personaId), [sesion.personaId])
+  useEffect(() => borrarMedias(sessionStorage, sesion.personaId), [sesion.personaId])
   const logo = casa?.logo
   useEffect(() => () => { if (logo) URL.revokeObjectURL(logo) }, [logo])
 
@@ -103,6 +104,7 @@ function Armado({ casa, sesion }: { casa: Casa; sesion: Sesion }) {
         <Route index element={<Inicio areas={casa.areas} />} />
         <Route path="/ventas/*" element={pantalla('VENTAS', <Ventas />)} />
         <Route path="/caja/*" element={pantalla('CAJA', <Caja />)} />
+        <Route path="/inventario/*" element={pantalla('INVENTARIO', <Productos />)} />
         <Route path="*" element={<PantallaModulo codigos={casa.codigos} />} />
       </Routes>
     </Bastidor>
@@ -113,7 +115,7 @@ const alInicio = <Link className="boton" to="/">Volver al inicio</Link>
 
 function PantallaModulo({ codigos }: { codigos: string[] }) {
   const { pathname } = useLocation()
-  const modulo = moduloDeRuta(/^\/(ventas|caja)\b/.exec(pathname)?.[0] ?? pathname.replace(/\/$/, ''))
+  const modulo = moduloDeRuta(/^\/(ventas|caja|inventario)\b/.exec(pathname)?.[0] ?? pathname.replace(/\/$/, ''))
   if (!modulo) {
     return <Mensaje titulo="Esta página no existe" accion={alInicio}>Revisa la dirección o vuelve al inicio.</Mensaje>
   }
