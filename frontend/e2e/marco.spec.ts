@@ -121,7 +121,7 @@ test('se entra y se abre un módulo solo con el teclado, con el foco a la vista'
   await page.keyboard.press('Tab')
   await expect(await foco()).toHaveText('Ventas')
   await page.keyboard.press('Enter')
-  await expect(page.getByRole('heading', { name: 'Ventas' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Vender' })).toBeVisible()
 })
 
 test('en el celular el menú es una barra inferior y «Más» muestra todo', async ({ page }, info) => {

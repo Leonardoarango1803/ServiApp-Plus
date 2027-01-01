@@ -22,8 +22,9 @@ trap fin EXIT
 trap 'exit 0' INT TERM
 
 como "$PG/initdb" -D "$DATOS/pg" -U postgres -A trust -E UTF8 --locale=C >/dev/null
+# Cada empresa abre sus conexiones, y las pruebas crean decenas de empresas.
 como "$PG/pg_ctl" -D "$DATOS/pg" -w -l "$DATOS/pg.log" \
-  -o "-p $PG_PUERTO -c listen_addresses=127.0.0.1 -c unix_socket_directories='' -c fsync=off" start >/dev/null
+  -o "-p $PG_PUERTO -c listen_addresses=127.0.0.1 -c unix_socket_directories='' -c fsync=off -c max_connections=600" start >/dev/null
 
 # Las claves son de mentira y viven lo que dura la prueba.
 PUERTO=${PUERTO:-18080} PUERTO_GESTION=${PUERTO_GESTION:-18081} \
@@ -31,6 +32,7 @@ BD_URL_PLANTILLA="jdbc:postgresql://127.0.0.1:$PG_PUERTO/{bd}" BD_USUARIO=postgr
 OPERADOR_CORREO=operador@serviapp.test OPERADOR_CLAVE=ClaveDePrueba123 \
 SPRING_MAIL_HOST=127.0.0.1 SPRING_MAIL_PORT=${CORREO_PUERTO:-12525} \
 NOTIFICACIONES_CORREO_REMITENTE=avisos@serviapp.test INVITACIONES_URL_ACEPTACION=http://localhost/invitacion# CONTRASENA_URL_ENLACE=http://localhost/contrasena# \
+FACTURACION_CLAVE_CIFRADO=MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY= \
 ARCHIVOS_DIR="$DATOS/archivos" APP_AUTH_SOLICITUDESPORMINUTOIP=2000 \
 java -jar "$JAR" &
 APP=$!

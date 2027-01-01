@@ -4,7 +4,7 @@ import { Dialogo } from '../base/Dialogo'
 import { Icono } from '../base/Icono'
 import type { Entrada } from './Bastidor'
 import { Fichas } from './Fichas'
-import type { Area } from './menu'
+import { esDe, type Area } from './menu'
 
 /** En el celular caben dos áreas; el resto se abre con «Más». */
 const EN_CELULAR = 2
@@ -47,7 +47,7 @@ export function Menu({ areas, inicio, todo }: { areas: Area[]; inicio: Entrada; 
                 ? <NavLink to={a.modulos[0]!.ruta} className={clase}><Icono nombre={a.icono} />{a.nombre}</NavLink>
                 : <>
                     <button type="button" aria-expanded={abierta?.nombre === a.nombre}
-                      className={a.modulos.some((m) => m.ruta === pathname) ? 'aqui' : ''}
+                      className={a.modulos.some((m) => esDe(m, pathname)) ? 'aqui' : ''}
                       onClick={(e) => {
                         boton.current = e.currentTarget
                         // Junto a su botón, sin salirse de la ventana. En el celular va encima de la barra.

@@ -83,6 +83,16 @@ En celular, la venta queda resumida en una barra y se abre a pantalla completa. 
 
 El backend permite que cada sede registre venta por venta o solo el total del día. Con el total del día, Vender y Ventas se reemplazan por un formulario con los montos por medio de pago. Al cerrar la caja, lo vendido en efectivo se calcula: contado más egresos, menos el fondo y los otros ingresos.
 
+## Qué ya está en la aplicación
+
+El primer cambio, `vender-y-cerrar-caja`, tiene Vender, tallas, cliente, cobro, Ventas, anular, Caja y Cerrar caja. Se aparta del prototipo en esto:
+
+- Las cajas y los movimientos dicen "tú" u "otra persona", porque el backend no envía el nombre.
+- Sin foto, el producto muestra su inicial sobre un color.
+- Si se corta la conexión al cobrar, la venta queda congelada hasta comprobarla.
+- Con el total del día, las ventas se anotan al cerrar la caja. El formulario aparte va en el tercer cambio.
+- Los adelantos al personal y los depósitos a una cuenta no salen en Egreso: necesitan elegir a la persona o la cuenta.
+
 ## Por definir
 
 Falta en el backend:

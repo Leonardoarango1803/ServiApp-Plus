@@ -126,9 +126,9 @@ test('sin empresa explica qué hacer', async ({ page }) => {
 test('sigue dentro al recargar, en la misma pantalla', async ({ page }) => {
   await entrar(page, datos().una)
   await page.goto('/ventas')
-  await expect(page.getByRole('heading', { name: 'Ventas' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Vender' })).toBeVisible()
   await page.reload()
-  await expect(page.getByRole('heading', { name: 'Ventas' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Vender' })).toBeVisible()
 })
 
 test('dos pestañas que recargan a la vez siguen dentro', async ({ page, context }) => {
@@ -177,7 +177,7 @@ test('salir cierra las dos pestañas y retroceder no muestra la empresa', async 
   await entrar(page, datos().una)
   const otra = await context.newPage()
   await otra.goto('/ventas')
-  await expect(otra.getByRole('heading', { name: 'Ventas' })).toBeVisible()
+  await expect(otra.getByRole('heading', { name: 'Vender' })).toBeVisible()
   await salir(page)
   for (const p of [page, otra]) await expect(p.getByRole('heading', { name: 'Iniciar sesión' })).toBeVisible()
   await expect(page.getByRole('status')).toContainText('Saliste')

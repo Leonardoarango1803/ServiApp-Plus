@@ -45,3 +45,6 @@ export function areasDe(disponibles: readonly string[]): Area[] {
 
 export const moduloDeRuta = (ruta: string) =>
   AREAS.flatMap((a) => a.modulos).find((x) => x.ruta === ruta)
+
+/** La pantalla es del módulo o de una de sus partes, como `/ventas/lista`. */
+export const esDe = (modulo: Modulo, ruta: string) => ruta === modulo.ruta || ruta.startsWith(`${modulo.ruta}/`)

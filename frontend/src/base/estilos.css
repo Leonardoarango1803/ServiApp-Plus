@@ -301,6 +301,110 @@ a.enlace { display: inline-flex; align-items: center }
 .carga.abre .velo { --radio: 150vmax }
 .carga.abre p { opacity: 0 }
 
+/* Ventas y caja */
+.oculto { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
+.poco { color: var(--alerta) }
+.promo { color: var(--pri); font-weight: 500 }
+.viejo { opacity: .5 }
+.monto { white-space: nowrap; font-variant-numeric: tabular-nums }
+.tachado { text-decoration: line-through }
+.espera { margin-top: 24px }
+.alerta { color: var(--alerta) }
+.boton:disabled { opacity: .55 }
+select { font: inherit; color: inherit }
+option { background: var(--papel); color: var(--ink) }
+.sede { grid-column: 1; grid-row: 1; justify-self: start; max-width: 100%; min-height: 52px; border-radius: 99px; padding: 0 16px; cursor: pointer; text-overflow: ellipsis }
+.campo select { border: 0; background: var(--suave); min-height: 54px; border-radius: 18px; padding: 0 14px; width: 100% }
+fieldset { border: 0; padding: 0; margin: 0; display: grid; gap: 16px }
+.pestanas { display: inline-flex; gap: 4px; border-radius: 99px; padding: 5px; margin: 22px 0 16px; max-width: 100% }
+.pestanas a { display: grid; place-items: center; min-height: 46px; padding: 0 20px; border-radius: 99px; font-weight: 500 }
+.pestanas a:hover { background: var(--suave) }
+.pestanas a[aria-current] { background: var(--pri); color: var(--sobre) }
+.pestanas .i, .pestanas .solo-chico, .solo-chico { display: none }
+.hojas { display: grid; gap: 14px }
+.titular { font-size: clamp(34px, 4vw, 50px); font-weight: 500; letter-spacing: -.035em; line-height: 1.1 }
+.angosto { max-width: 560px }
+.panel.formulario { margin-top: 0 }
+.buscador { display: flex; align-items: center; gap: 12px; border-radius: 99px; padding: 5px 5px 5px 21px }
+.buscador input { flex: 1; border: 0; background: none; min-height: 48px; outline-offset: -2px; border-radius: 99px; padding: 0 10px }
+.buscador .boton { min-height: 48px }
+.filtros { display: flex; flex-wrap: wrap; gap: 8px }
+.opciones { display: flex; gap: 7px; overflow-x: auto; padding: 4px; margin: 8px -4px; scrollbar-width: none }
+.opciones.juntas { flex-wrap: wrap; overflow: visible; margin: 0 -4px }
+.opciones p { width: 100% }
+.opciones button { display: inline-flex; align-items: center; gap: 8px; flex: none; min-height: 44px; padding: 0 17px; border-radius: 99px; background: var(--suave); font-weight: 500 }
+.opciones button[aria-pressed='true'] { background: var(--pri); color: var(--sobre) }
+.opciones button:disabled { opacity: .5; cursor: default }
+.mostrador { display: grid; grid-template-columns: minmax(0, 1fr) minmax(330px, 410px); gap: 18px; align-items: start }
+.estante { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; margin-top: 6px }
+.producto { display: grid; align-content: start; gap: 4px; width: 100%; height: 100%; border-radius: 28px; padding: 11px 12px 15px; line-height: 1.3; overflow-wrap: anywhere; transition: transform .15s }
+.producto:hover { transform: translateY(-2px) }
+.producto > b { font-size: 18px }
+.producto > small { font-size: 14px }
+.producto .foto { margin-bottom: 6px }
+.apagado .foto { opacity: .5 }
+.foto { display: grid; place-items: center; height: 92px; border-radius: 18px; font-size: 34px; font-weight: 600; overflow: hidden }
+.foto { background: hsl(var(--tono, 210) 62% 89%); color: hsl(var(--tono, 210) 45% 32%) }
+.foto img { width: 100%; height: 100%; object-fit: cover }
+.ver-mas { display: flex; margin: 16px auto 0 }
+.venta { border-radius: 34px; padding: 18px 22px 22px; position: sticky; top: 18px; max-height: max(400px, calc(100dvh - 188px)); overflow-y: auto }
+.venta h2:focus, .panel h2:focus { outline: 0 }
+.venta .cabeza { margin: 0 }
+.cliente { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 50px; border-radius: 18px; padding: 0 14px; background: var(--suave) }
+.cliente span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.vacia { text-align: center; padding: 54px 20px }
+.lineas li { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; padding: 13px 0; border-bottom: 1px solid var(--suave); overflow-wrap: anywhere }
+.lineas b { font-weight: 500 }
+.lineas small { display: block; font-size: 14px }
+.cantidad { display: inline-flex; align-items: center; grid-column: 1 / -1; margin-inline-start: -10px }
+.cantidad .redondo { font-size: 22px }
+.cantidad input { width: 62px; min-height: 44px; border: 0; border-radius: 14px; background: var(--suave); text-align: center }
+.total { display: grid; gap: 9px; margin-top: 16px }
+.total p:has(> :nth-child(2)) { display: flex; justify-content: space-between; gap: 12px }
+.total p b { font-size: 22px }
+.cobro { display: grid; gap: 14px; margin-top: 8px }
+.cobro .nota { margin: 0 }
+/* Confirmar queda a la vista aunque haya que desplazarse. */
+.cobro .total { position: sticky; bottom: -8px; margin: 0 -10px; padding: 10px; border-radius: 26px; background: var(--solido) }
+.grande { font-size: 44px; font-weight: 500; letter-spacing: -.03em; line-height: 1.15 }
+.vuelto { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; border-radius: 18px; background: var(--suave); padding: 11px 17px }
+.vuelto b { font-size: 22px }
+.barra-venta { display: none }
+.breve { position: fixed; z-index: 8; left: 50%; bottom: 26px; translate: -50% 0; width: max-content; max-width: calc(100vw - 32px); pointer-events: none }
+.breve p { background: var(--ink); color: var(--suelo); border-radius: 22px; padding: 12px 20px; font-weight: 500 }
+.tabla-tallas { overflow-x: auto; margin: 6px 0 10px }
+.tabla-tallas table { border-spacing: 6px; margin: 0 -6px }
+.tabla-tallas th { font-weight: 500; text-align: center; padding: 0 6px }
+.tabla-tallas th[scope='row'] { text-align: start }
+.talla { min-width: 54px; min-height: 48px; width: 100%; border-radius: 16px; background: var(--suave); text-align: center; font-weight: 600 }
+.talla:hover { box-shadow: inset 0 0 0 1.6px var(--pri) }
+.agotada { color: var(--tenue); opacity: .65 }
+.filas { margin-top: 8px }
+.filas li { border-bottom: 1px solid var(--suave) }
+.filas li:last-child { border: 0 }
+.filas li > button, .filas.quietas li { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 62px; padding: 9px 6px }
+.filas li > button:hover { background: var(--suave); border-radius: 16px }
+.filas span { flex: 1; overflow-wrap: anywhere; line-height: 1.35 }
+.filas b { font-weight: 500 }
+.filas small { display: block; font-size: 14px }
+.filas .monto { margin-inline-start: auto }
+.cuenta { margin: 0; display: grid; gap: 7px }
+.cuenta div { display: flex; justify-content: space-between; gap: 14px }
+.cuenta dd { margin: 0; white-space: nowrap; font-variant-numeric: tabular-nums }
+.cuenta .fuerte { font-weight: 600; font-size: 18px }
+.lineas + .cuenta { margin-top: 14px }
+.avisos { display: grid; gap: 7px; list-style: disc; padding-inline-start: 20px }
+.cajon { display: grid; grid-template-columns: minmax(280px, 2fr) 3fr; gap: 18px; align-items: start }
+.cajon .tenue { margin-top: 12px }
+.cajon .filas .tenue { margin: 0 }
+.billetes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px 18px }
+.billetes label { display: flex; align-items: center; justify-content: space-between; gap: 10px }
+.billetes span { white-space: nowrap }
+.billetes input { width: 72px; flex: none; min-height: 46px; border: 0; border-radius: 14px; background: var(--suave); text-align: center }
+.billetes input[aria-invalid='true'], .cantidad input[aria-invalid='true'], .campo input[aria-invalid='true'] { box-shadow: inset 0 0 0 2px var(--alerta) }
+.casilla { display: flex; align-items: center; gap: 12px; min-height: 44px }
+.casilla input { width: 22px; height: 22px; accent-color: var(--pri) }
+
 @media (max-width: 860px) {
   .contenido { padding: 10px 16px 132px }
   .escena { height: 520px }
@@ -356,6 +460,37 @@ a.enlace { display: inline-flex; align-items: center }
   .fotocheck .empresa, .portada:has(.fotocheck) .firma { display: none }
   .portada:has(.fotocheck) .sol { opacity: 0 }
   .portada:has(.fotocheck) .escena > .calle { opacity: .45 }
+  .arriba:has(.sede) { grid-template-columns: minmax(0, 1fr) auto }
+  .arriba:has(.sede) .marca { grid-row: 1; grid-column: 1 / -1; text-align: center }
+  .arriba .sede { grid-row: 2 }
+  .arriba:has(.sede) .pastilla { grid-row: 2 }
+  .solo-chico { display: grid }
+  /* En el celular las pestañas reemplazan al menú de abajo, con una salida al inicio. */
+  .marco:has(.pestanas) .menu { display: none }
+  .pestanas {
+    position: fixed; z-index: 4; left: 12px; right: 12px; bottom: max(12px, env(safe-area-inset-bottom, 0px)); margin: 0;
+    display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; border-radius: 36px; padding: 7px; background: var(--solido);
+  }
+  .pestanas a { min-height: 54px; padding: 0 4px; font-size: 13px; align-content: center; gap: 3px }
+  .pestanas .i { display: block }
+  .pestanas .solo-chico { display: grid }
+  .pestanas a[aria-current], .pestanas a[aria-current]:hover { background: none; color: var(--pri); font-weight: 600 }
+  .mostrador { grid-template-columns: minmax(0, 1fr); margin-top: 14px; padding-bottom: 60px }
+  .hojas { margin-top: 18px }
+  .estante { grid-template-columns: repeat(2, minmax(0, 1fr)) }
+  .venta { display: none }
+  .venta.abierta {
+    display: block; position: fixed; z-index: 6; inset: 0; max-height: none; border-radius: 0; border: 0; background: var(--papel);
+    padding: 12px 18px max(24px, env(safe-area-inset-bottom, 0px));
+  }
+  .cobro .total { background: var(--papel) }
+  .barra-venta {
+    display: flex; justify-content: space-between; align-items: center; position: fixed; z-index: 4; left: 12px; right: 12px;
+    bottom: calc(max(12px, env(safe-area-inset-bottom, 0px)) + 78px); min-height: 60px; border-radius: 99px; padding: 0 24px;
+    background: var(--pri); color: var(--sobre); font-weight: 600; box-shadow: var(--sombra);
+  }
+  .breve { bottom: 164px }
+  .cajon { grid-template-columns: minmax(0, 1fr) }
 }
 
 @media (prefers-reduced-motion: reduce) {

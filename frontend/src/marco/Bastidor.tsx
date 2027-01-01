@@ -9,12 +9,13 @@ import { Perfil } from './Perfil'
 export interface Entrada { nombre: string; ruta: string }
 
 /** Paisaje, menú y cabecera alrededor de cualquier pantalla. */
-export function Bastidor({ areas, inicio, todo, marca, sesion, aviso, pie, children }: {
+export function Bastidor({ areas, inicio, todo, marca, sede, sesion, aviso, pie, children }: {
   areas: Area[]
   inicio: Entrada
   /** Título de la ventana que muestra todo el menú en el celular. */
   todo: string
   marca: ReactNode
+  sede?: ReactNode
   sesion: Sesion
   aviso?: ReactNode
   pie?: ReactNode
@@ -38,6 +39,7 @@ export function Bastidor({ areas, inicio, todo, marca, sesion, aviso, pie, child
       <Menu areas={areas} inicio={inicio} todo={todo} />
       <div className="contenido">
         <header className="arriba">
+          {sede}
           <div className="marca">{marca}</div>
           <Perfil sesion={sesion} />
         </header>

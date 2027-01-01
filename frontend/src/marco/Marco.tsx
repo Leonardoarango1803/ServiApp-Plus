@@ -1,14 +1,22 @@
-import { useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react'
 import { Link, Route, Routes, useLocation, useSearchParams } from 'react-router'
 import { api, datos, gestor } from '../api/cliente'
 import { mensajeDe } from '../api/errores'
 import type { Sesion } from '../api/sesion'
+import { Barrera } from '../base/Barrera'
 import { Icono } from '../base/Icono'
 import { Logo } from '../base/Logo'
 import { Mensaje } from '../base/Mensaje'
 import { Inicio } from '../modulos/inicio/Inicio'
+import { borrarVentas } from '../modulos/ventas/venta'
 import { Bastidor } from './Bastidor'
 import { areasDe, moduloDeRuta, type Area } from './menu'
+import { sedeInicial, recordarSede, type Sede } from './sede'
+import { SelectorSede } from './SelectorSede'
+import { Trabajo } from './trabajo'
+
+const Ventas = lazy(() => import('../modulos/ventas/Ventas'))
+const Caja = lazy(() => import('../modulos/caja/Caja'))
 
 interface Casa {
   areas: Area[]
@@ -16,12 +24,14 @@ interface Casa {
   nombre: string
   logo: string | null
   pie: boolean
+  sedes: Sede[]
 }
 
 async function cargar(): Promise<Casa> {
-  const [modulos, marca] = await Promise.all([
+  const [modulos, marca, sedes] = await Promise.all([
     datos(api.GET('/api/v1/modulos/disponibles')),
     datos(api.GET('/api/v1/marca')),
+    datos(api.GET('/api/v1/sedes')),
   ])
   let logo: string | null = null
   if (marca.logo) {
@@ -30,7 +40,8 @@ async function cargar(): Promise<Casa> {
     if (r?.ok) logo = URL.createObjectURL(await r.blob())
   }
   const codigos = modulos.map((m) => m.codigo ?? '')
-  return { areas: areasDe(codigos), codigos, nombre: marca.nombre ?? 'ServiApp Plus', logo, pie: marca.mostrarPie ?? false }
+  return { areas: areasDe(codigos), codigos, nombre: marca.nombre ?? 'ServiApp Plus', logo, pie: marca.mostrarPie ?? false,
+    sedes: sedes.map((s) => ({ id: s.id!, nombre: s.nombre ?? '', porDefecto: s.porDefecto ?? false })) }
 }
 
 /** Todo lo que rodea a los módulos. Se vuelve a crear al cambiar de empresa, así no queda nada de la anterior. */
@@ -50,6 +61,7 @@ export function Marco({ sesion }: { sesion: Sesion }) {
     )
     return () => { vigente = false }
   }, [permisos, intento])
+  useEffect(() => borrarVentas(sessionStorage, sesion.personaId), [sesion.personaId])
   const logo = casa?.logo
   useEffect(() => () => { if (logo) URL.revokeObjectURL(logo) }, [logo])
 
@@ -71,12 +83,26 @@ export function Marco({ sesion }: { sesion: Sesion }) {
 }
 
 function Armado({ casa, sesion }: { casa: Casa; sesion: Sesion }) {
+  const empresaId = sesion.empresaId!
+  const [sede, setSede] = useState(() => sedeInicial(casa.sedes, localStorage, sesion.personaId, empresaId))
+  const cambiar = (s: Sede) => { recordarSede(localStorage, sesion.personaId, empresaId, s.id); setSede(s) }
+  const pantalla = (codigo: string, hijo: ReactNode) => (casa.codigos.includes(codigo) && sede
+    ? <Barrera><Suspense fallback={<p role="status" className="tenue espera">Abriendo…</p>}>
+        <Trabajo value={{ sesion, sede, codigos: casa.codigos, puede: (p) => sesion.permisos.includes(p) }}>
+          {/* Al cambiar de sede se empieza de nuevo: no queda nada de la anterior. */}
+          <div key={sede.id}>{hijo}</div>
+        </Trabajo></Suspense></Barrera>
+    : <PantallaModulo codigos={casa.codigos} />)
   return (
     <Bastidor areas={casa.areas} inicio={{ nombre: 'Inicio', ruta: '/' }} todo="Todos tus módulos" sesion={sesion}
-      marca={<>{casa.logo && <img src={casa.logo} alt="" />}{casa.nombre}</>} aviso={<AvisoCambio nombre={casa.nombre} />}
+      marca={<>{casa.logo && <img src={casa.logo} alt="" />}{casa.nombre}</>}
+      sede={sede && casa.sedes.length > 1 && <SelectorSede sesion={sesion} sedes={casa.sedes} sede={sede} alCambiar={cambiar} />}
+      aviso={<AvisoCambio nombre={casa.nombre} />}
       pie={casa.pie && <footer className="pie tenue"><Logo />Funciona con ServiApp Plus</footer>}>
       <Routes>
         <Route index element={<Inicio areas={casa.areas} />} />
+        <Route path="/ventas/*" element={pantalla('VENTAS', <Ventas />)} />
+        <Route path="/caja/*" element={pantalla('CAJA', <Caja />)} />
         <Route path="*" element={<PantallaModulo codigos={casa.codigos} />} />
       </Routes>
     </Bastidor>
@@ -87,7 +113,7 @@ const alInicio = <Link className="boton" to="/">Volver al inicio</Link>
 
 function PantallaModulo({ codigos }: { codigos: string[] }) {
   const { pathname } = useLocation()
-  const modulo = moduloDeRuta(pathname.replace(/\/$/, ''))
+  const modulo = moduloDeRuta(/^\/(ventas|caja)\b/.exec(pathname)?.[0] ?? pathname.replace(/\/$/, ''))
   if (!modulo) {
     return <Mensaje titulo="Esta página no existe" accion={alInicio}>Revisa la dirección o vuelve al inicio.</Mensaje>
   }

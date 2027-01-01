@@ -1,6 +1,6 @@
 # ServiApp Plus: aplicación web
 
-React con TypeScript y Vite. Hoy permite entrar, crear o recuperar la contraseña, aceptar una invitación, elegir empresa, cambiarla, salir y ver el menú según los permisos. El equipo de ServiApp Plus entra a Gestión de empresas (`/gestion`). Los módulos y las secciones de Gestión todavía no tienen pantalla.
+React con TypeScript y Vite. Hoy permite entrar, crear o recuperar la contraseña, aceptar una invitación, elegir empresa, cambiarla, salir y ver el menú según los permisos. El equipo de ServiApp Plus entra a Gestión de empresas (`/gestion`). Tienen pantalla Ventas (`/ventas`, `/ventas/lista`) y Caja (`/caja`, `/caja/cierre`). Los demás módulos y las secciones de Gestión todavía no.
 
 ## Desarrollo
 
@@ -20,7 +20,7 @@ La cookie de sesión solo viaja por HTTPS. Los navegadores aceptan `localhost` c
 | Orden | Qué hace |
 |---|---|
 | `npm run tipos` | Revisa los tipos |
-| `npm test` | Pruebas de la sesión, la contraseña, el menú y el tema |
+| `npm test` | Pruebas de la sesión, la contraseña, el menú, el tema, el dinero y la venta a medias |
 | `npm run build` | Revisa los tipos y genera `dist/` |
 | `npm run contrato` | Regenera `src/api/esquema.d.ts` desde el backend en marcha (`API=…` para otra dirección) |
 | `npm run e2e -- --trace off` | Pruebas en un navegador contra el backend real |
@@ -44,6 +44,11 @@ src/
 - **Los tokens no se guardan.** El de acceso vive en la memoria de la página y el de renovación en una cookie que la página no puede leer. En `localStorage` solo queda quién entró y en qué empresa.
 - **Hay una empresa abierta por navegador.** Si otra pestaña cambia de empresa, de persona o sale, las demás se recargan antes de enviar nada. Las de Gestión de empresas se recargan sin salir de donde estaban.
 - **Tras un corte solo se repiten solas las consultas.** Lo que registra algo espera a que la persona lo pida, y debe llevar `Idempotency-Key`.
+- **Lo que no tiene clave, se comprueba.** Los movimientos de caja todavía no la aceptan (#72): tras un corte se vuelve a leer la caja y solo se envía otra vez si la persona lo decide.
+- **El dinero se suma en céntimos enteros** (`base/dinero.ts`). Los totales y promociones los calcula el backend.
+- **Nada que deba saberse recién al contar se calcula en la pantalla.** El efectivo esperado se muestra solo si el backend lo envía.
+- **La sede de trabajo sale de `useTrabajo()`** y va en cada llamada. Al cambiarla, la pantalla empieza de nuevo.
+- **Si un formulario reemplaza a otro en el mismo lugar, cada uno lleva su `key`.** Sin ella, el botón que se acaba de tocar puede enviar el formulario nuevo.
 - **El menú no es la seguridad.** Ocultar un módulo solo ordena la pantalla; quien decide es el backend. Lo mismo vale para el rol del equipo, que la página lee del token.
 - Probar a 360 px de ancho, con teclado y con los cuatro momentos del día.
 

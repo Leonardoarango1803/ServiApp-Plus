@@ -34,6 +34,12 @@ Cada etapa termina en algo que se puede usar. Los cambios del backend van antes 
 | 3. Administrar | `exigir-finanzas-al-pagar-desde-cuenta`, `ocultar-deuda-de-proveedores`, `limitar-casos-por-responsable`, `cobrar-ultimo-mes-alquiler`, `inicio-por-rol-y-persona`, `tareas-y-agenda-del-inicio` | Facturación, Compras, Clientes y mesa de ayuda, Finanzas, Ajustes | Llevar el negocio completo |
 | 4. Crecer | `margen-ventas-sin-costo`, `margen-reportes-sin-costo`, `cuadrar-stock-al-revertir-y-mudar`, `no-redondear-cantidades-del-inventario`, `separar-cese-y-acceso` | Personal, Reportes, Promociones, Simuladores, Tienda web, Pagos en línea, Gestión de empresas, Web pública | Vender por internet y ofrecer el sistema a otras empresas |
 
+Las pantallas de Ventas y caja van en tres cambios:
+
+1. `vender-y-cerrar-caja`: vender, cobrar, ver y anular ventas, abrir, mover dinero y cerrar.
+2. Devoluciones, por cobrar, compras del personal, descuento a mano y cupones.
+3. Fondo guardado, administrar cajas, total del día, cámara y ticket impreso.
+
 Queda para después de la primera prueba: la venta en espera, que no tiene propuesta, y el cambio de productos, que espera la respuesta del contador.
 
 ## Tiempos
@@ -72,6 +78,7 @@ Al cerrar cada cambio se anota una fila. Al terminar cada etapa se recalculan la
 | `permiso-costos-y-ganancia` | 2. Vender | Sin estimar aparte | Sin medida completa | Aprobada el 25; programada el 31 | 1 bajo de la revisión: un reporte dañado impedía ver la lista; corregido |
 | `ocultar-costo-en-inventario` | 2. Vender | Sin estimar aparte | Sin medida completa | Aprobada y programada el 31 | 1 bajo de la revisión, de documentación; corregido |
 | `listar-ventas-y-buscar-para-vender` | 2. Vender | Sin estimar aparte | Sin medida completa | Aprobada y programada el 1 de enero | 2 medios y 6 bajos de la revisión; 6 corregidos y 2 aceptados |
+| `vender-y-cerrar-caja` | 2. Vender | Hasta 4 h para todo Ventas y caja, que ahora son tres cambios | Sin medida completa | Mismo día | 2 de las pruebas y 13 de la revisión (4 medios y 9 bajos); corregidos |
 
 ## Cuándo se da por terminada una pantalla
 

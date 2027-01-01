@@ -268,6 +268,25 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/roles/{rolId}/inicio": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Inicio del rol y lo que puede llevar según sus permisos */
+        get: operations["consultar_1"];
+        /** Guarda el inicio del rol; no cambia el de quien ya personalizó el suyo */
+        put: operations["guardar"];
+        post?: never;
+        /** Vuelve al inicio original del rol */
+        delete: operations["volver"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/roles/{id}": {
         parameters: {
             query?: never;
@@ -293,7 +312,7 @@ export interface paths {
             cookie?: never;
         };
         /** Reporte guardado con su diseño */
-        get: operations["consultar_1"];
+        get: operations["consultar_2"];
         /** Cambia el nombre, la fuente o el diseño de un reporte */
         put: operations["actualizar_2"];
         post?: never;
@@ -311,7 +330,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["consultar_2"];
+        get: operations["consultar_3"];
         put: operations["editar"];
         post?: never;
         delete?: never;
@@ -327,7 +346,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["consultar_3"];
+        get: operations["consultar_4"];
         /** Edita una promoción; con usos, solo el nombre o adelantar el fin */
         put: operations["actualizar_3"];
         post?: never;
@@ -379,7 +398,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["consultar_4"];
+        get: operations["consultar_5"];
         put: operations["actualizar_4"];
         post?: never;
         delete?: never;
@@ -548,7 +567,7 @@ export interface paths {
             cookie?: never;
         };
         /** Marca guardada de una empresa, se muestre o no */
-        get: operations["consultar_5"];
+        get: operations["consultar_6"];
         /** Cambia el nombre comercial (nulo lo quita); 409 PLAN_SIN_MARCA con plan de prueba */
         put: operations["cambiarNombre"];
         post?: never;
@@ -699,7 +718,7 @@ export interface paths {
             cookie?: never;
         };
         /** Modelo con sus atributos y variantes */
-        get: operations["consultar_6"];
+        get: operations["consultar_7"];
         /** Edita el modelo y lleva los cambios a sus variantes; los atributos no cambian si tiene variantes */
         put: operations["actualizar_5"];
         post?: never;
@@ -813,6 +832,24 @@ export interface paths {
         patch: operations["cambiarItem"];
         trace?: never;
     };
+    "/api/v1/inicio": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Inicio propio: el guardado, el del rol principal o el original, sin lo que no se puede usar */
+        get: operations["consultar_8"];
+        put: operations["guardar_1"];
+        post?: never;
+        /** Borra el inicio propio y vuelve al del rol principal */
+        delete: operations["volver_1"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/gastos-fijos/{id}": {
         parameters: {
             query?: never;
@@ -821,7 +858,7 @@ export interface paths {
             cookie?: never;
         };
         /** Detalle de un gasto fijo */
-        get: operations["consultar_7"];
+        get: operations["consultar_9"];
         /** Edita el gasto; los cambios se aplican a las obligaciones sin pagos ni recibo */
         put: operations["editar_1"];
         post?: never;
@@ -941,7 +978,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["consultar_8"];
+        get: operations["consultar_10"];
         /** Edita un cupón; con usos no cambia código ni descuento ni alarga la vigencia */
         put: operations["actualizar_6"];
         post?: never;
@@ -975,7 +1012,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["consultar_9"];
+        get: operations["consultar_11"];
         put: operations["editar_3"];
         post?: never;
         delete?: never;
@@ -1012,6 +1049,23 @@ export interface paths {
         get?: never;
         /** Completa o corrige el comprobante de una compra vigente */
         put: operations["corregirComprobante"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/compras/recepciones/{id}/llegada-esperada": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Cambia o quita la fecha esperada de llegada de una recepción en camino o en el terminal */
+        put: operations["cambiarLlegadaEsperada"];
         post?: never;
         delete?: never;
         options?: never;
@@ -1092,7 +1146,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["consultar_10"];
+        get: operations["consultar_12"];
         /** Edita una campaña; las promociones y cupones que ya no estén quedan sin campaña */
         put: operations["actualizar_7"];
         post?: never;
@@ -1298,7 +1352,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["consultar_11"];
+        get: operations["consultar_13"];
         put: operations["actualizar_9"];
         post?: never;
         delete?: never;
@@ -1760,7 +1814,7 @@ export interface paths {
         get: operations["listar_2"];
         put?: never;
         /** Guarda una simulación (PROMOCION o PRECIO), recalculada en el servidor */
-        post: operations["guardar"];
+        post: operations["guardar_2"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1963,7 +2017,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Inicia el chat con nombre, primer mensaje, captcha y teléfono opcional; exige Idempotency-Key y devuelve el token de la conversación; 404 CHAT_NO_DISPONIBLE */
+        /**
+         * Inicia el chat con nombre, primer mensaje, captcha y teléfono opcional; exige Idempotency-Key y devuelve el token de la conversación; 404 CHAT_NO_DISPONIBLE
+         * @description Idempotency-Key debe ser aleatoria (generador seguro) y nueva en cada inicio, nunca armada con datos del visitante ni con la fecha. Repetirla devuelve la misma conversación con un token nuevo solo dentro de los 10 minutos, desde la misma IP y con el mismo nombre, teléfono y primer mensaje; si no, 409 CONFLICTO sin historial ni token.
+         */
         post: operations["iniciar"];
         delete?: never;
         options?: never;
@@ -4236,7 +4293,7 @@ export interface paths {
             cookie?: never;
         };
         /** Compras por sede, proveedor, estado y fechas, con totales comprado, pagado y a crédito */
-        get: operations["consultar_12"];
+        get: operations["consultar_14"];
         put?: never;
         /** Registra una compra (acepta Idempotency-Key); los pagos salen de la caja, el fondo o un medio externo y el resto queda como deuda con el proveedor */
         post: operations["registrar_8"];
@@ -4305,7 +4362,7 @@ export interface paths {
             cookie?: never;
         };
         /** Recepciones de la sede por estado y fechas; porLlegar=true muestra las EN_CAMINO y EN_TERMINAL */
-        get: operations["consultar_13"];
+        get: operations["consultar_15"];
         put?: never;
         /** Registra una encomienda (agencia, guía, bultos, tienda o terminal) o una entrega directa, con lo que se espera recibir: compras, un pedido o líneas a mano */
         post: operations["registrar_9"];
@@ -5897,7 +5954,7 @@ export interface paths {
             cookie?: never;
         };
         /** Escenario con su resultado congelado; con formato=csv|xlsx descarga el archivo */
-        get: operations["consultar_14"];
+        get: operations["consultar_16"];
         put?: never;
         post?: never;
         /** Elimina un escenario */
@@ -6340,7 +6397,7 @@ export interface paths {
             cookie?: never;
         };
         /** Detalle con cuotas o períodos, pagos, historial, interés pactado y compras */
-        get: operations["consultar_15"];
+        get: operations["consultar_17"];
         put?: never;
         post?: never;
         delete?: never;
@@ -6976,7 +7033,7 @@ export interface paths {
             cookie?: never;
         };
         /** Indicadores de conversaciones, mensajes y tickets, y mensajes entrantes por día y hora de Lima; por defecto los últimos 30 días */
-        get: operations["consultar_16"];
+        get: operations["consultar_18"];
         put?: never;
         post?: never;
         delete?: never;
@@ -7254,6 +7311,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/inicio/tareas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Tareas de hoy según los permisos, módulos y sedes de la persona; sedeId la limita a una */
+        get: operations["tareas"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/inicio/catalogo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Tarjetas y accesos que la persona puede poner en su inicio */
+        get: operations["catalogo"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/inicio/agenda": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Agenda de la semana, de lunes a domingo, que contiene la fecha (por defecto, hoy en Lima) */
+        get: operations["agenda"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/gastos-fijos/{id}/obligaciones": {
         parameters: {
             query?: never;
@@ -7313,7 +7421,7 @@ export interface paths {
             cookie?: never;
         };
         /** Saldo general, apartados (avance y aporte sugerido) y saldo total del fondo de la sede */
-        get: operations["consultar_17"];
+        get: operations["consultar_19"];
         put?: never;
         post?: never;
         delete?: never;
@@ -7803,7 +7911,7 @@ export interface paths {
             cookie?: never;
         };
         /** Pedidos de la sede por estado y rango de fechas, con su avance */
-        get: operations["consultar_18"];
+        get: operations["consultar_20"];
         put?: never;
         post?: never;
         delete?: never;
@@ -8138,7 +8246,7 @@ export interface paths {
             cookie?: never;
         };
         /** Detalle: cuotas con renta, cargos y mora, cobros, garantía, servicios e historial */
-        get: operations["consultar_19"];
+        get: operations["consultar_21"];
         put?: never;
         post?: never;
         delete?: never;
@@ -8567,6 +8675,34 @@ export interface components {
             direccion?: string;
             telefono?: string;
             principal?: boolean;
+        };
+        "pe.gestion.plataforma.inicio.InicioServicio.Datos": {
+            accesos?: string[];
+            tarjetas?: components["schemas"]["pe.gestion.plataforma.inicio.InicioServicio.TarjetaVista"][];
+        };
+        "pe.gestion.plataforma.inicio.InicioServicio.TarjetaVista": {
+            codigo?: string;
+            /** Format: int32 */
+            ancho?: number;
+        };
+        "pe.gestion.plataforma.inicio.InicioServicio.CatalogoVista": {
+            tarjetas?: components["schemas"]["pe.gestion.plataforma.inicio.InicioServicio.TarjetaCatalogo"][];
+            accesos?: string[];
+        };
+        "pe.gestion.plataforma.inicio.InicioServicio.InicioRolVista": {
+            /** Format: uuid */
+            rolId?: string;
+            origen?: string;
+            accesos?: string[];
+            tarjetas?: components["schemas"]["pe.gestion.plataforma.inicio.InicioServicio.TarjetaVista"][];
+            catalogo?: components["schemas"]["pe.gestion.plataforma.inicio.InicioServicio.CatalogoVista"];
+        };
+        "pe.gestion.plataforma.inicio.InicioServicio.TarjetaCatalogo": {
+            codigo?: string;
+            /** Format: int32 */
+            anchoInicial?: number;
+            /** Format: int32 */
+            anchoMinimo?: number;
         };
         "pe.gestion.auth.web.RolesController.RolSolicitud": {
             nombre: string;
@@ -9402,6 +9538,7 @@ export interface components {
             adelantosPendientes?: number;
             cargosPendientes?: number;
             liquidacionPendiente?: boolean;
+            accesoPendiente?: boolean;
         };
         "pe.gestion.personal.servicio.CondicionesPagoServicio.CondicionesVista": {
             /** Format: uuid */
@@ -9488,6 +9625,8 @@ export interface components {
                 [key: string]: components["schemas"]["pe.gestion.mesaayuda.datos.MesaAyuda.Plazo"];
             };
             horario?: components["schemas"]["pe.gestion.mesaayuda.servicio.ConfiguracionAtencion.Tramo"][];
+            /** Format: int32 */
+            minutosEspera?: number;
         };
         "pe.gestion.mesaayuda.servicio.ConversacionesServicio.AdjuntoVista": {
             /** Format: uuid */
@@ -9507,6 +9646,7 @@ export interface components {
             /** Format: uuid */
             clienteId?: string;
             anonimizado?: boolean;
+            telefonoSinVerificar?: string;
         };
         "pe.gestion.mesaayuda.servicio.ConversacionesServicio.ConversacionDetalle": {
             conversacion?: components["schemas"]["pe.gestion.mesaayuda.servicio.ConversacionesServicio.ConversacionResumen"];
@@ -9607,6 +9747,11 @@ export interface components {
             saldo?: number;
             ultimasVentas?: components["schemas"]["pe.gestion.ventas.VentasApi.VentaResumen"][];
         };
+        "pe.gestion.mesaayuda.servicio.ContactosServicio.ContactoBreve": {
+            /** Format: uuid */
+            id?: string;
+            nombre?: string;
+        };
         "pe.gestion.mesaayuda.servicio.ContactosServicio.ConversacionBreve": {
             /** Format: uuid */
             id?: string;
@@ -9631,6 +9776,8 @@ export interface components {
             pedidos?: components["schemas"]["pe.gestion.compartido.api.PedidosWebConsulta.PedidoResumen"][];
             /** Format: date-time */
             creadoEn?: string;
+            telefonoSinVerificar?: string;
+            mismoTelefono?: components["schemas"]["pe.gestion.mesaayuda.servicio.ContactosServicio.ContactoBreve"];
         };
         "pe.gestion.mesaayuda.servicio.TicketsServicio.ContactoResumen": {
             /** Format: uuid */
@@ -9746,6 +9893,13 @@ export interface components {
                 [key: string]: unknown;
             };
             origen?: string;
+        };
+        "pe.gestion.plataforma.inicio.InicioServicio.InicioVista": {
+            origen?: string;
+            /** Format: uuid */
+            rolId?: string;
+            accesos?: string[];
+            tarjetas?: components["schemas"]["pe.gestion.plataforma.inicio.InicioServicio.TarjetaVista"][];
         };
         "pe.gestion.finanzas.servicio.GastosFijosServicio.GastoDatos": {
             nombre?: string;
@@ -10175,23 +10329,9 @@ export interface components {
             /** Format: int64 */
             diasVencidos?: number;
         };
-        "pe.gestion.compras.servicio.RecepcionesServicio.ConteoDatos": {
-            lineas?: components["schemas"]["pe.gestion.compras.servicio.RecepcionesServicio.ConteoLinea"][];
-            noEsperadas?: components["schemas"]["pe.gestion.compras.servicio.RecepcionesServicio.NoEsperada"][];
-            quitar?: string[];
-        };
-        "pe.gestion.compras.servicio.RecepcionesServicio.ConteoLinea": {
-            /** Format: uuid */
-            lineaId?: string;
-            partes?: string;
-        };
-        "pe.gestion.compras.servicio.RecepcionesServicio.NoEsperada": {
-            descripcion?: string;
-            /** Format: uuid */
-            productoId?: string;
-            partes?: string;
-            tallas?: string[];
-            colores?: string[];
+        "pe.gestion.compras.web.RecepcionesController.LlegadaEsperada": {
+            /** Format: date */
+            llegadaEsperada?: string;
         };
         "pe.gestion.compras.servicio.RecepcionesServicio.Comparacion": {
             unidadesEsperadas?: number;
@@ -10289,6 +10429,8 @@ export interface components {
             fletePorPagar?: number;
             /** Format: date */
             fecha?: string;
+            /** Format: date */
+            llegadaEsperada?: string;
             estado?: string;
             /** Format: date-time */
             llegadaTerminalEn?: string;
@@ -10314,6 +10456,24 @@ export interface components {
             costo?: components["schemas"]["pe.gestion.compras.servicio.RecepcionesServicio.Costo"];
             historial?: components["schemas"]["pe.gestion.compras.servicio.RecepcionesServicio.EventoVista"][];
             adjuntos?: components["schemas"]["pe.gestion.compras.servicio.AdjuntosServicio.AdjuntoVista"][];
+        };
+        "pe.gestion.compras.servicio.RecepcionesServicio.ConteoDatos": {
+            lineas?: components["schemas"]["pe.gestion.compras.servicio.RecepcionesServicio.ConteoLinea"][];
+            noEsperadas?: components["schemas"]["pe.gestion.compras.servicio.RecepcionesServicio.NoEsperada"][];
+            quitar?: string[];
+        };
+        "pe.gestion.compras.servicio.RecepcionesServicio.ConteoLinea": {
+            /** Format: uuid */
+            lineaId?: string;
+            partes?: string;
+        };
+        "pe.gestion.compras.servicio.RecepcionesServicio.NoEsperada": {
+            descripcion?: string;
+            /** Format: uuid */
+            productoId?: string;
+            partes?: string;
+            tallas?: string[];
+            colores?: string[];
         };
         "pe.gestion.compras.servicio.PedidosServicio.LineaDatos": {
             descripcion?: string;
@@ -10659,6 +10819,8 @@ export interface components {
             saldoMora?: number;
             estado?: string;
             detalleCargos?: components["schemas"]["pe.gestion.finanzas.servicio.AlquileresServicio.CargoVista"][];
+            rentaCompleta?: number;
+            rentaDevuelta?: number;
         };
         "pe.gestion.finanzas.servicio.AlquileresServicio.EventoVista": {
             tipo?: string;
@@ -13290,6 +13452,8 @@ export interface components {
             /** Format: uuid */
             pedidoId?: string;
             lineas?: components["schemas"]["pe.gestion.compras.servicio.RecepcionesServicio.LineaManual"][];
+            /** Format: date */
+            llegadaEsperada?: string;
         };
         "pe.gestion.compras.servicio.RecepcionesServicio.Vinculo": {
             /** Format: uuid */
@@ -13727,6 +13891,7 @@ export interface components {
             cuentaId?: string;
             danos?: components["schemas"]["pe.gestion.finanzas.servicio.AlquileresServicio.DanoDatos"][];
             nota?: string;
+            ultimoMes?: string;
         };
         "pe.gestion.finanzas.servicio.AlquileresServicio.CondonacionDatos": {
             /** Format: uuid */
@@ -13847,6 +14012,8 @@ export interface components {
             sla?: {
                 [key: string]: components["schemas"]["pe.gestion.mesaayuda.datos.MesaAyuda.Plazo"];
             };
+            /** Format: int32 */
+            minutosEspera?: number;
         };
         "pe.gestion.finanzas.web.GastosFijosController.EstadoSolicitud": {
             activo: boolean;
@@ -15061,6 +15228,8 @@ export interface components {
             conversaciones?: components["schemas"]["pe.gestion.mesaayuda.servicio.ConversacionesServicio.ConversacionResumen"][];
             /** Format: date-time */
             hasta?: string;
+            /** Format: int32 */
+            minutosEspera?: number;
         };
         "pe.gestion.plataforma.marca.MarcaEmpresas.MarcaVisible": {
             nombre?: string;
@@ -15261,6 +15430,55 @@ export interface components {
             ubicacionId?: string;
             codigoUbicacion?: string;
             ruta?: string;
+        };
+        "pe.gestion.plataforma.inicio.TareasAgendaServicio.TareaVista": {
+            codigo?: string;
+            /** Format: uuid */
+            sedeId?: string;
+            sede?: string;
+            /** Format: int64 */
+            pendientes?: number;
+            /** Format: int64 */
+            hechas?: number;
+            estado?: string;
+        };
+        "pe.gestion.plataforma.inicio.TareasAgendaServicio.TareasVista": {
+            /** Format: date */
+            fecha?: string;
+            /** Format: int32 */
+            total?: number;
+            /** Format: int32 */
+            hechas?: number;
+            tareas?: components["schemas"]["pe.gestion.plataforma.inicio.TareasAgendaServicio.TareaVista"][];
+            siguiente?: components["schemas"]["pe.gestion.plataforma.inicio.TareasAgendaServicio.TareaVista"];
+            incompletas?: string[];
+        };
+        "pe.gestion.plataforma.inicio.TareasAgendaServicio.AgendaVista": {
+            /** Format: date */
+            desde?: string;
+            /** Format: date */
+            hasta?: string;
+            dias?: components["schemas"]["pe.gestion.plataforma.inicio.TareasAgendaServicio.DiaVista"][];
+            incompletas?: string[];
+        };
+        "pe.gestion.plataforma.inicio.TareasAgendaServicio.DiaVista": {
+            /** Format: date */
+            fecha?: string;
+            /** Format: int32 */
+            total?: number;
+            eventos?: components["schemas"]["pe.gestion.plataforma.inicio.TareasAgendaServicio.EventoVista"][];
+        };
+        "pe.gestion.plataforma.inicio.TareasAgendaServicio.EventoVista": {
+            tipo?: string;
+            /** Format: uuid */
+            sedeId?: string;
+            sede?: string;
+            /** Format: uuid */
+            referenciaId?: string;
+            titulo?: string;
+            detalle?: string;
+            monto?: number;
+            vencido?: boolean;
         };
         "pe.gestion.finanzas.servicio.GastosFijosServicio.Vencimiento": {
             /** Format: uuid */
@@ -16739,6 +16957,76 @@ export interface operations {
             };
         };
     };
+    consultar_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                rolId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["pe.gestion.plataforma.inicio.InicioServicio.InicioRolVista"];
+                };
+            };
+        };
+    };
+    guardar: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                rolId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["pe.gestion.plataforma.inicio.InicioServicio.Datos"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["pe.gestion.plataforma.inicio.InicioServicio.InicioRolVista"];
+                };
+            };
+        };
+    };
+    volver: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                rolId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["pe.gestion.plataforma.inicio.InicioServicio.InicioRolVista"];
+                };
+            };
+        };
+    };
     actualizar_1: {
         parameters: {
             query?: never;
@@ -16785,7 +17073,7 @@ export interface operations {
             };
         };
     };
-    consultar_1: {
+    consultar_2: {
         parameters: {
             query?: never;
             header?: never;
@@ -16853,7 +17141,7 @@ export interface operations {
             };
         };
     };
-    consultar_2: {
+    consultar_3: {
         parameters: {
             query?: never;
             header?: never;
@@ -16901,7 +17189,7 @@ export interface operations {
             };
         };
     };
-    consultar_3: {
+    consultar_4: {
         parameters: {
             query?: never;
             header?: never;
@@ -17027,7 +17315,7 @@ export interface operations {
             };
         };
     };
-    consultar_4: {
+    consultar_5: {
         parameters: {
             query?: never;
             header?: never;
@@ -17411,7 +17699,7 @@ export interface operations {
             };
         };
     };
-    consultar_5: {
+    consultar_6: {
         parameters: {
             query?: never;
             header?: never;
@@ -17829,7 +18117,7 @@ export interface operations {
             };
         };
     };
-    consultar_6: {
+    consultar_7: {
         parameters: {
             query?: never;
             header?: never;
@@ -18124,7 +18412,71 @@ export interface operations {
             };
         };
     };
-    consultar_7: {
+    consultar_8: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["pe.gestion.plataforma.inicio.InicioServicio.InicioVista"];
+                };
+            };
+        };
+    };
+    guardar_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["pe.gestion.plataforma.inicio.InicioServicio.Datos"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["pe.gestion.plataforma.inicio.InicioServicio.InicioVista"];
+                };
+            };
+        };
+    };
+    volver_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["pe.gestion.plataforma.inicio.InicioServicio.InicioVista"];
+                };
+            };
+        };
+    };
+    consultar_9: {
         parameters: {
             query?: never;
             header?: never;
@@ -18394,7 +18746,7 @@ export interface operations {
             };
         };
     };
-    consultar_8: {
+    consultar_10: {
         parameters: {
             query?: never;
             header?: never;
@@ -18468,7 +18820,7 @@ export interface operations {
             };
         };
     };
-    consultar_9: {
+    consultar_11: {
         parameters: {
             query?: never;
             header?: never;
@@ -18582,6 +18934,32 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["pe.gestion.compras.servicio.ComprasServicio.CompraVista"];
+                };
+            };
+        };
+    };
+    cambiarLlegadaEsperada: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["pe.gestion.compras.web.RecepcionesController.LlegadaEsperada"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["pe.gestion.compras.servicio.RecepcionesServicio.RecepcionVista"];
                 };
             };
         };
@@ -18734,7 +19112,7 @@ export interface operations {
             };
         };
     };
-    consultar_10: {
+    consultar_12: {
         parameters: {
             query?: never;
             header?: never;
@@ -19213,7 +19591,7 @@ export interface operations {
             };
         };
     };
-    consultar_11: {
+    consultar_13: {
         parameters: {
             query?: never;
             header?: never;
@@ -20162,7 +20540,7 @@ export interface operations {
             };
         };
     };
-    guardar: {
+    guardar_2: {
         parameters: {
             query?: never;
             header?: never;
@@ -24785,7 +25163,7 @@ export interface operations {
             };
         };
     };
-    consultar_12: {
+    consultar_14: {
         parameters: {
             query?: {
                 sedeId?: string;
@@ -24973,7 +25351,7 @@ export interface operations {
             };
         };
     };
-    consultar_13: {
+    consultar_15: {
         parameters: {
             query?: {
                 sedeId?: string;
@@ -27672,7 +28050,7 @@ export interface operations {
             };
         };
     };
-    consultar_14: {
+    consultar_16: {
         parameters: {
             query?: {
                 formato?: string;
@@ -28335,7 +28713,7 @@ export interface operations {
             };
         };
     };
-    consultar_15: {
+    consultar_17: {
         parameters: {
             query?: never;
             header?: never;
@@ -29179,7 +29557,7 @@ export interface operations {
             };
         };
     };
-    consultar_16: {
+    consultar_18: {
         parameters: {
             query?: {
                 desde?: string;
@@ -29578,6 +29956,71 @@ export interface operations {
             };
         };
     };
+    tareas: {
+        parameters: {
+            query?: {
+                sedeId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["pe.gestion.plataforma.inicio.TareasAgendaServicio.TareasVista"];
+                };
+            };
+        };
+    };
+    catalogo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["pe.gestion.plataforma.inicio.InicioServicio.CatalogoVista"];
+                };
+            };
+        };
+    };
+    agenda: {
+        parameters: {
+            query?: {
+                fecha?: string;
+                sedeId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["pe.gestion.plataforma.inicio.TareasAgendaServicio.AgendaVista"];
+                };
+            };
+        };
+    };
     obligaciones: {
         parameters: {
             query?: never;
@@ -29647,7 +30090,7 @@ export interface operations {
             };
         };
     };
-    consultar_17: {
+    consultar_19: {
         parameters: {
             query?: {
                 sedeId?: string;
@@ -30388,7 +30831,7 @@ export interface operations {
             };
         };
     };
-    consultar_18: {
+    consultar_20: {
         parameters: {
             query?: {
                 sedeId?: string;
@@ -30846,7 +31289,7 @@ export interface operations {
             };
         };
     };
-    consultar_19: {
+    consultar_21: {
         parameters: {
             query?: never;
             header?: never;
