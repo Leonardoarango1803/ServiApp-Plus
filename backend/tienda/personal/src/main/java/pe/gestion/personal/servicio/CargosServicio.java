@@ -84,6 +84,13 @@ public class CargosServicio implements CargosPersonal {
     }
 
     @Override
+    @Transactional(readOnly = true)
+    public java.util.Map<UUID, String> nombres(java.util.Collection<UUID> empleadoIds) {
+        return empleados.findAllById(empleadoIds).stream()
+                .collect(java.util.stream.Collectors.toMap(Empleado::getId, Empleado::nombreCompleto));
+    }
+
+    @Override
     @Transactional
     public UUID registrarCargo(String tipo, UUID empleadoId, LocalDate fecha, BigDecimal monto, String descripcion,
                                String origen, UUID referenciaId) {

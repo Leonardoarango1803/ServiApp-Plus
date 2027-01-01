@@ -39,6 +39,13 @@ public final class RepositoriosInventario {
         @Query("select s.productoId, sum(s.cantidad) from Stock s where s.productoId in ?1 group by s.productoId")
         List<Object[]> totales(Collection<UUID> productos);
 
+        List<Stock> findByProductoIdIn(Collection<UUID> productos);
+
+        /** Stock sin ubicación en un almacén: (productoId, cantidad). */
+        @Query("select s.productoId, s.cantidad from Stock s where s.productoId in ?1 and s.almacenId = ?2 "
+                + "and s.ubicacionId is null")
+        List<Object[]> sinUbicacionDe(Collection<UUID> productos, UUID almacenId);
+
         @Query("select s.productoId, sum(s.cantidad) from Stock s where s.productoId in ?1 and s.almacenId in ?2 group by s.productoId")
         List<Object[]> totalesEnAlmacenes(Collection<UUID> productos, Collection<UUID> almacenes);
     }

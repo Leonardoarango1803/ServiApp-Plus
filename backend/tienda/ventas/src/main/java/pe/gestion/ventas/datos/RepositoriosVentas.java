@@ -7,6 +7,8 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
@@ -103,6 +105,23 @@ public final class RepositoriosVentas {
         @Query("select v from Venta v where v.fechaHora >= ?1 and v.fechaHora < ?2 order by v.fechaHora")
         List<Venta> entre(OffsetDateTime desde, OffsetDateTime hasta);
 
+        Optional<Venta> findBySedeIdAndNumero(UUID sedeId, long numero);
+
+        /**
+         * Ventas de una sede entre dos momentos, de la más reciente a la más antigua. {@code medio} y {@code estado}
+         * vacíos no filtran; con {@code corregidas}, solo las anuladas, las devueltas y las que tienen una devolución.
+         */
+        @Query("""
+                select v from Venta v
+                 where v.sedeId = :sede and v.fechaHora >= :desde and v.fechaHora < :hasta
+                   and (:estado = '' or v.estado = :estado)
+                   and (:medio = '' or exists (select 1 from VentaPago p where p.ventaId = v.id and p.medioPago = :medio))
+                   and (:corregidas = false or v.estado <> 'CONFIRMADA'
+                        or exists (select 1 from VentaDevolucion d where d.ventaId = v.id))
+                 order by v.fechaHora desc, v.numero desc""")
+        Page<Venta> listar(UUID sede, OffsetDateTime desde, OffsetDateTime hasta, String estado, String medio,
+                           boolean corregidas, Pageable pagina);
+
         /** Lee la venta bloqueando su fila hasta el fin de la transacción (devoluciones y anulación). */
         @Lock(LockModeType.PESSIMISTIC_WRITE)
         @Query("select v from Venta v where v.id = ?1")
@@ -112,12 +131,19 @@ public final class RepositoriosVentas {
     public interface LineaVentaRepositorio extends JpaRepository<VentaDetalle.Linea, UUID> {
         List<VentaDetalle.Linea> findByVentaId(UUID ventaId);
 
+        /** Cuántos productos distintos lleva cada venta: (ventaId, productos). */
+        @Query("select l.ventaId, count(distinct l.productoId) from VentaLinea l where l.ventaId in ?1 group by l.ventaId")
+        List<Object[]> productosPorVenta(Collection<UUID> ventas);
+
         /** Líneas en el orden de su id en la base, el mismo que usan las vistas de reportes para el prorrateo. */
         List<VentaDetalle.Linea> findByVentaIdOrderByIdAsc(UUID ventaId);
     }
 
     public interface DevolucionRepositorio extends JpaRepository<VentaDevolucion, UUID> {
         List<VentaDevolucion> findByVentaIdOrderByFechaHoraAsc(UUID ventaId);
+
+        @Query("select distinct d.ventaId from VentaDevolucion d where d.ventaId in ?1")
+        java.util.Set<UUID> conDevolucion(Collection<UUID> ventas);
 
         @Query("select d from VentaDevolucion d where d.fechaHora >= ?1 and d.fechaHora < ?2 order by d.fechaHora")
         List<VentaDevolucion> entre(OffsetDateTime desde, OffsetDateTime hasta);

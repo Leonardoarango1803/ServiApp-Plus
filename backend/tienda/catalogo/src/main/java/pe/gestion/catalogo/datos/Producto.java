@@ -65,6 +65,7 @@ public class Producto extends EntidadAuditada {
     @ElementCollection(fetch = FetchType.EAGER)
     @CollectionTable(name = "producto_codigo_barras", joinColumns = @JoinColumn(name = "producto_id"))
     @Column(name = "codigo")
+    @BatchSize(size = 100)
     private Set<String> codigosBarras = new LinkedHashSet<>();
 
     protected Producto() {}

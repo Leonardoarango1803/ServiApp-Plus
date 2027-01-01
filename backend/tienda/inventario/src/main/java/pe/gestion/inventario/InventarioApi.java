@@ -80,6 +80,24 @@ public interface InventarioApi {
      */
     Map<UUID, BigDecimal> stockPorProductos(Collection<UUID> productoIds, UUID almacenId);
 
+    /**
+     * Lo que puede sacar una venta de cada producto en el almacén, en una sola consulta: el stock sin ubicación. El que
+     * está en una ubicación hay que sacarlo antes de ella. Los productos sin stock registrado no aparecen.
+     */
+    Map<UUID, BigDecimal> vendibles(Collection<UUID> productoIds, UUID almacenId);
+
+    /**
+     * Otro lugar con stock: un almacén de la misma sede por su nombre, o el total de otra sede. {@code ubicacion} viene
+     * solo en el almacén de la venta, para el stock que está en un estante.
+     */
+    record OtroLugar(String almacen, String ubicacion, String sede, BigDecimal cantidad) {}
+
+    /**
+     * Dónde más hay stock de cada producto, en una sola consulta: primero las ubicaciones del almacén indicado, luego
+     * los demás almacenes de la sede y al final las otras sedes con su total, de mayor a menor. Los productos sin otro lugar no aparecen.
+     */
+    Map<UUID, List<OtroLugar>> otrosLugares(Collection<UUID> productoIds, UUID sedeId, UUID almacenId);
+
     /** Línea que no alcanza: lo pedido y lo disponible (stock menos reservas vigentes). */
     record FaltanteReserva(UUID productoId, BigDecimal solicitado, BigDecimal disponible) {}
 

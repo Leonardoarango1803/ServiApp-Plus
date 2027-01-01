@@ -7,6 +7,8 @@ import java.util.UUID;
 
 import jakarta.persistence.CollectionTable;
 import jakarta.persistence.Column;
+import org.hibernate.annotations.BatchSize;
+
 import jakarta.persistence.ElementCollection;
 import jakarta.persistence.Embeddable;
 import jakarta.persistence.Entity;
@@ -65,6 +67,7 @@ public class Modelo extends EntidadAuditada {
     @ElementCollection(fetch = FetchType.EAGER)
     @CollectionTable(name = "modelo_atributo", joinColumns = @JoinColumn(name = "modelo_id"))
     @OrderBy("orden")
+    @BatchSize(size = 100)
     private List<AtributoModelo> atributos = new ArrayList<>();
 
     protected Modelo() {}

@@ -32,6 +32,12 @@ class PersonalVentas {
         return c;
     }
 
+    /** Nombres de los empleados que compraron; no exige el módulo: la venta ya está hecha. */
+    java.util.Map<UUID, String> nombres(java.util.Collection<UUID> empleadoIds) {
+        CargosPersonal c = empleadoIds.isEmpty() ? null : cargos.getIfAvailable();
+        return c == null ? java.util.Map.of() : c.nombres(empleadoIds);
+    }
+
     /** Aviso para las respuestas: verdadero si el cargo haría que la deuda supere el próximo pago; si no, nulo. */
     Boolean superaProximoPago(UUID empleadoId, BigDecimal cargo) {
         return disponible().superaProximoPago(empleadoId, cargo) ? Boolean.TRUE : null;

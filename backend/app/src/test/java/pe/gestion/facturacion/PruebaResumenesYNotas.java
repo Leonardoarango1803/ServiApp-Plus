@@ -19,7 +19,7 @@ import pe.gestion.facturacion.servicio.ProcesamientoComprobantes;
  * para correr el ciclo de facturación, el envío del resumen de una fecha y la resolución de sus tickets (el simulado
  * responde desde la segunda consulta), y atajos de ventas (anular, devolver).
  */
-abstract class PruebaResumenesYNotas extends PruebaFacturacion {
+public abstract class PruebaResumenesYNotas extends PruebaFacturacion {
 
     protected static final String RESUMENES = "/api/v1/facturacion/resumenes";
 

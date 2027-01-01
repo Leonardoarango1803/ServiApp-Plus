@@ -47,7 +47,7 @@ class FotosController {
     }
 
     @GetMapping
-    @PreAuthorize("hasAuthority('INVENTARIO:VER')")
+    @PreAuthorize("hasAnyAuthority('INVENTARIO:VER', 'VENTAS:CREAR')")
     @Operation(summary = "Fotos del producto en orden; la primera es la principal")
     public List<FotoVista> listar(@PathVariable UUID productoId) {
         return fotos.listar(productoId);
@@ -78,7 +78,7 @@ class FotosController {
     }
 
     @GetMapping("/{fotoId}")
-    @PreAuthorize("hasAuthority('INVENTARIO:VER')")
+    @PreAuthorize("hasAnyAuthority('INVENTARIO:VER', 'VENTAS:CREAR')")
     @Operation(summary = "Imagen de la foto")
     public ResponseEntity<byte[]> contenido(@PathVariable UUID productoId, @PathVariable UUID fotoId) {
         FotoArchivo a = fotos.descargar(productoId, fotoId);

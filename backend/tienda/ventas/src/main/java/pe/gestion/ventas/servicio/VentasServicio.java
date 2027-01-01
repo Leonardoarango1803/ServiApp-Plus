@@ -237,11 +237,7 @@ public class VentasServicio {
         String comprobante = comprobantePedido(s.comprobante());
         UUID sede = sedes.resolverParaEscribir(s.sedeId());
         modo.exigirDetallado(sede);
-        AlmacenInfo almacen = s.almacenId() != null
-                ? almacenes.activoRequerido(s.almacenId(), "almacenId")
-                : almacenes.tiendaDeSede(sede).orElseThrow(() -> ErrorNegocio.regla("SIN_ALMACEN_TIENDA",
-                        "La sede no tiene un almacén de tienda activo; indique el almacén de la venta"));
-        exigirDeSede(almacen, sede);
+        AlmacenInfo almacen = almacenDeVenta(sede, s.almacenId());
         Calculado c = calcular(sede, s);
         if (c.promociones() != null && !c.motor().cupoAlcanza(c.promociones())) {
             // Otra venta o pedido consumió el cupo de una oferta: con las promociones ya bloqueadas, se recalcula.
@@ -634,6 +630,16 @@ public class VentasServicio {
             cv.alAnular(anulada.getId());
         }
         return vista(anulada, enLinea ? AVISO_REEMBOLSO_PENDIENTE : null);
+    }
+
+    /** Almacén del que sale la venta: el indicado, que debe ser de la sede, o la tienda de la sede. */
+    AlmacenInfo almacenDeVenta(UUID sede, UUID almacenId) {
+        AlmacenInfo almacen = almacenId != null
+                ? almacenes.activoRequerido(almacenId, "almacenId")
+                : almacenes.tiendaDeSede(sede).orElseThrow(() -> ErrorNegocio.regla("SIN_ALMACEN_TIENDA",
+                        "La sede no tiene un almacén de tienda activo; indique el almacén de la venta"));
+        exigirDeSede(almacen, sede);
+        return almacen;
     }
 
     /** El stock de una venta sale de un almacén de su sede: sacarlo de otra sede es un traslado. */

@@ -790,6 +790,22 @@ public class MovimientosServicio implements InventarioApi {
     }
 
     @Override
+    @Transactional(readOnly = true)
+    public java.util.Map<UUID, BigDecimal> vendibles(java.util.Collection<UUID> productoIds, UUID almacenId) {
+        java.util.Map<UUID, BigDecimal> resultado = new java.util.HashMap<>();
+        if (!productoIds.isEmpty()) {
+            stock.sinUbicacionDe(productoIds, almacenId).forEach(f -> resultado.put((UUID) f[0], (BigDecimal) f[1]));
+        }
+        return resultado;
+    }
+
+    @Override
+    public java.util.Map<UUID, List<OtroLugar>> otrosLugares(java.util.Collection<UUID> productoIds, UUID sedeId,
+                                                             UUID almacenId) {
+        return consultas.otrosLugares(productoIds, sedeId, almacenId);
+    }
+
+    @Override
     public List<Faltante> bajoMinimoEnSede(UUID sedeId) {
         return consultas.bajoMinimoEnSede(sedeId);
     }

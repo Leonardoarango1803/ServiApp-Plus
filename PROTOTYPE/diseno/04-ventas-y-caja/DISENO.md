@@ -87,9 +87,7 @@ El backend permite que cada sede registre venta por venta o solo el total del d�
 
 Falta en el backend:
 
-- **Lista de ventas:** se puede pedir una venta o el resumen, pero no la lista del día. La pantalla Ventas la necesita.
 - **Efectivo recibido y vuelto:** no se guardan. La pantalla los calcula y se pierden al terminar.
-- **Buscar productos:** exige el permiso de ver inventario, así que el rol de cajero también debe tenerlo.
 - **Venta a uno mismo:** el servidor no la marca.
 - **Buscar al equipo:** la lista de empleados y lo que tienen por descontar piden el permiso de ver personal, que también muestra cuánto gana cada uno. El cajero necesita solo los nombres y ese total.
 - **Venta en espera:** no existe. Si se guardara solo en el equipo, otra caja no podría retomarla.

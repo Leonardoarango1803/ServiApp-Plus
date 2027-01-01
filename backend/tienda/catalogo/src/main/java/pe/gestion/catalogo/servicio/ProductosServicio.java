@@ -9,6 +9,7 @@ import java.util.Arrays;
 import java.util.Comparator;
 import java.util.Collection;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -23,6 +24,9 @@ import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.PersistenceContext;
+import jakarta.persistence.Query;
 import pe.gestion.catalogo.CatalogoApi;
 import pe.gestion.catalogo.datos.Atributo;
 import pe.gestion.catalogo.datos.AtributoValor;
@@ -103,6 +107,8 @@ public class ProductosServicio implements CatalogoApi, VerificadorUsoLista {
     private final AtributoRepositorio atributos;
     private final AtributoValorRepositorio valores;
     private final UsuariosEmpresa usuarios;
+    @PersistenceContext
+    private EntityManager em;
 
     ProductosServicio(ProductoRepositorio productos, CategoriaRepositorio categorias,
                       PresentacionRepositorio presentaciones, ListasValores listas, VerificadorLimites limites,
@@ -383,6 +389,108 @@ public class ProductosServicio implements CatalogoApi, VerificadorUsoLista {
                         UsuariosEmpresa.Destinatario::nombre))
                 : Map.of();
         return Pagina.de(resultado, p -> vista(p, false, d, nombres));
+    }
+
+    // ---------- Búsqueda para vender ----------
+
+    /** Nombre normalizado en la base, como la columna {@code busqueda} pero sin el código. */
+    private static final String NOMBRE = "lower(translate(p.nombre, 'ÁÉÍÓÚÜÑáéíóúüñ', 'AEIOUUNaeiouun'))";
+
+    @Override
+    @Transactional(readOnly = true)
+    public Tarjetas paraVender(String texto, UUID categoriaId, int pagina, int tamano) {
+        int tam = Math.min(Math.max(tamano, 1), 60);
+        int pag = Math.min(Math.max(pagina, 0), 100_000);
+        String t = texto == null ? "" : texto.trim();
+        if (t.length() > MAX_TEXTO) {
+            throw ErrorNegocio.validacion("q", "El texto admite hasta " + MAX_TEXTO + " caracteres");
+        }
+        if (t.chars().anyMatch(Character::isISOControl)) {
+            throw ErrorNegocio.validacion("q", "El texto tiene caracteres no válidos");
+        }
+        if (!t.isEmpty()) {
+            Optional<Producto> exacto = productos.findByCodigo(t).filter(Producto::isActivo)
+                    .or(() -> productos.porCodigoBarras(t).filter(Producto::isActivo));
+            if (exacto.isPresent()) {
+                ProductoInfo p = info(exacto.get());
+                return new Tarjetas(List.of(suelto(p)), 1, 0, tam, true);
+            }
+        }
+        Map<String, Object> valoresFiltro = new LinkedHashMap<>();
+        String filtro = filtroParaVender(t, categoriaId, valoresFiltro);
+        Query cuenta = em.createNativeQuery("SELECT count(DISTINCT coalesce(p.modelo_id, p.id)) FROM producto p WHERE "
+                + filtro);
+        // La clave desempata los nombres iguales: sin ella una tarjeta podría salir en dos páginas.
+        Query consulta = em.createNativeQuery("SELECT coalesce(p.modelo_id, p.id) AS clave, "
+                + "string_agg(cast(p.id AS text), ',') FROM producto p LEFT JOIN modelo m ON m.id = p.modelo_id WHERE "
+                + filtro + " GROUP BY 1 ORDER BY min(lower(coalesce(m.nombre, p.nombre))), 1");
+        valoresFiltro.forEach((k, v) -> {
+            cuenta.setParameter(k, v);
+            consulta.setParameter(k, v);
+        });
+        long total = ((Number) cuenta.getSingleResult()).longValue();
+        if (total == 0) {
+            return new Tarjetas(List.of(), 0, pag, tam, false);
+        }
+        @SuppressWarnings("unchecked")
+        List<Object[]> filas = consulta.setFirstResult(pag * tam).setMaxResults(tam).getResultList();
+        Map<UUID, Set<UUID>> coinciden = new LinkedHashMap<>();
+        for (Object[] f : filas) {
+            coinciden.put((UUID) f[0], Arrays.stream(((String) f[1]).split(",")).map(UUID::fromString)
+                    .collect(Collectors.toSet()));
+        }
+        return new Tarjetas(tarjetas(coinciden), total, pag, tam, false);
+    }
+
+    private String filtroParaVender(String texto, UUID categoriaId, Map<String, Object> valoresFiltro) {
+        StringBuilder filtro = new StringBuilder("p.activo");
+        if (categoriaId != null) {
+            filtro.append(" AND p.categoria_id IN (:categorias)");
+            valoresFiltro.put("categorias", descendientes(categoriaId));
+        }
+        int i = 0;
+        for (String palabra : normalizar(texto).split("\\s+")) {
+            if (palabra.isBlank()) continue;
+            String nombre = "w" + i++;
+            if (palabra.length() == 1 && Character.isLetterOrDigit(palabra.charAt(0))) {
+                filtro.append(" AND ").append(NOMBRE).append(" ~ :").append(nombre);
+                valoresFiltro.put(nombre, "(^|[^a-z0-9])" + palabra + "([^a-z0-9]|$)");
+            } else {
+                filtro.append(" AND p.busqueda LIKE :").append(nombre);
+                valoresFiltro.put(nombre, "%" + palabra.replace("\\", "\\\\").replace("%", "\\%")
+                        .replace("_", "\\_") + "%");
+            }
+        }
+        return filtro.toString();
+    }
+
+    /** Arma las tarjetas en el orden dado; las claves son ids de modelos o de productos sueltos. */
+    private List<Tarjeta> tarjetas(Map<UUID, Set<UUID>> coinciden) {
+        Map<UUID, Modelo> deModelo = modelos.findByIdIn(coinciden.keySet()).stream()
+                .collect(Collectors.toMap(Modelo::getId, Function.identity()));
+        List<Producto> lista = new ArrayList<>(productos.findByModeloIdInAndActivoTrueOrderByCodigoAsc(deModelo.keySet()));
+        lista.addAll(productos.findAllById(coinciden.keySet().stream().filter(k -> !deModelo.containsKey(k)).toList()));
+        Map<UUID, List<ProductoInfo>> porClave = infos(lista).stream()
+                .collect(Collectors.groupingBy(p -> deModelo.containsKey(p.modeloId()) ? p.modeloId() : p.id()));
+        return coinciden.entrySet().stream().filter(x -> porClave.containsKey(x.getKey())).map(x -> {
+            List<ProductoInfo> variantes = porClave.get(x.getKey());
+            Modelo m = deModelo.get(x.getKey());
+            return m == null ? suelto(variantes.getFirst())
+                    : new Tarjeta(m.getId(), m.getCodigo(), m.getNombre(), variantes, x.getValue());
+        }).toList();
+    }
+
+    private static Tarjeta suelto(ProductoInfo p) {
+        return new Tarjeta(null, p.codigo(), p.nombre(), List.of(p), Set.of(p.id()));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Tarjeta modeloParaVender(UUID modeloId) {
+        Modelo m = modelos.findById(modeloId).orElseThrow(() -> ErrorNegocio.noEncontrado("Modelo no encontrado"));
+        List<ProductoInfo> variantes = infos(productos.findByModeloIdInAndActivoTrueOrderByCodigoAsc(List.of(modeloId)));
+        return new Tarjeta(m.getId(), m.getCodigo(), m.getNombre(), variantes,
+                variantes.stream().map(ProductoInfo::id).collect(Collectors.toSet()));
     }
 
     private Set<UUID> descendientes(UUID raiz) {

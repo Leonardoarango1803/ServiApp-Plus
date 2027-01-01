@@ -1,5 +1,8 @@
 package pe.gestion.compartido.api;
 
+import java.util.Collection;
+import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 
 /**
@@ -29,4 +32,13 @@ public interface ComprobantesVenta {
 
     /** Se registró una devolución parcial de la venta: emite la nota de crédito por devolución, si hay comprobante. */
     void alDevolver(UUID ventaId, UUID devolucionId);
+
+    /**
+     * Número de la boleta o factura de cada venta (B001-84), en una sola consulta; las que no tienen no aparecen. Un
+     * comprobante rechazado no cuenta. Vacío sin el módulo.
+     */
+    Map<UUID, String> numeros(Collection<UUID> ventaIds);
+
+    /** La venta de un comprobante por su serie y número; una nota de crédito lleva a la venta que corrige. */
+    Optional<UUID> ventaDe(String serie, long numero);
 }

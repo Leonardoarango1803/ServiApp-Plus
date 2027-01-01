@@ -488,6 +488,21 @@ Al migrar la base de una empresa ya aprovisionada se vuelven a sincronizar sus m
 
 ## Descuento a mano y aviso de deuda (módulo `VENTAS`)
 
+**Lista de ventas.** `GET /api/v1/ventas` (`VENTAS:VER`) trae, por páginas de hasta 100, las ventas detalladas de una sede (`sedeId`; sin él, la sede por defecto del usuario), de la más reciente a la más antigua.
+
+- Cada fila trae `numero`, `fechaHora`, `cliente` o `empleado`, `productos` (cuántos distintos), `pagos`, `total`, `estado`, `conDevolucion`, `canal` y `comprobante`. No hay importes acumulados: el total vendido sigue en `GET /ventas/resumen`.
+- Filtros: `medioPago` y `estado` (`CONFIRMADA`, `ANULADA`, `DEVUELTA` o `ANULADAS_Y_DEVUELTAS`, que incluye las que tienen alguna devolución).
+- Sin fechas trae las de hoy, según la hora de Perú. Otra fecha en `desde` u `hasta` exige además `VENTAS:REPORTE` (403 `ACCESO_DENEGADO`), con un rango de hasta 92 días.
+
+**Venta por su número.** `GET /api/v1/ventas/busqueda?numero=` (`VENTAS:VER`) encuentra una venta de la sede, de cualquier fecha, por su número (`1396`) o el de su comprobante (`B001-84`), sin importar mayúsculas ni espacios. Una nota de crédito lleva a la venta que corrige. Responde con la misma fila de la lista, o 404 si no existe o es de otra sede. Los comprobantes necesitan el módulo FACTURACION activo.
+
+**Buscar productos para vender.** `GET /api/v1/ventas/productos` (`VENTAS:CREAR`) busca los productos activos por `q` (palabras del código o del nombre, o el código de barras) y `categoriaId`, con el precio de la sede y el stock del almacén que usaría la venta. No trae costos.
+
+- Cada tarjeta es un producto suelto (en `productos`) o un `modelo`, con su precio más bajo, su stock sumado, cuántas variantes tiene y cuántas coinciden. Si coinciden solo algunas y son 6 o menos, vienen en `productos`. Con `modeloId` trae todas las variantes activas.
+- Una palabra de un solo carácter debe ser una palabra completa del nombre: `polo m` encuentra la talla M. Un texto igual a un código o código de barras trae solo ese producto, con `exacto: true`.
+- `sinPrecio: true` marca los que todavía no se pueden vender. `stock` es lo que la venta puede sacar: no cuenta lo que está en una ubicación del almacén. Si es 0 o menos, `otrosLugares` dice dónde hay: las ubicaciones del almacén de la venta, los demás almacenes de la sede por su nombre y las otras sedes con su total.
+- **El cajero ya no necesita `INVENTARIO:VER` para vender.** Con `VENTAS:CREAR` consulta también `GET /categorias` y las fotos de los productos. Los roles que ya tienen `INVENTARIO:VER` lo conservan hasta que alguien se lo quite. Ese permiso abre el módulo de inventario: fichas, kárdex y stock de todos los almacenes.
+
 **Descuento a mano.** Una línea con `descuento` mayor que cero, o con un `precioUnitario` menor al vigente en la sede, pide el permiso `VENTAS:DESCONTAR`, además de `VENTAS:CREAR`. Rige en `POST /api/v1/ventas` y en `POST /api/v1/ventas/calculo`. Sin el permiso responde 403 `ACCESO_DENEGADO` con el campo de la línea en `errores`, y no se registra nada. Un precio igual o mayor, un descuento de 0, las promociones, los cupones y el descuento de personal no lo piden. El rol Administrador recibe el permiso; a los demás roles hay que dárselo.
 
 **Aviso de deuda.** `superaProximoPago` viene en `true` cuando lo cargado al sueldo de una persona, sumado a lo que tiene por descontar, pasa de su próximo pago estimado. Aparece al registrar la venta y al anotar un consumo del personal. El cálculo previo no lo trae, para que nadie averigüe un sueldo probando montos. Tampoco viene al consultar la venta ni al repetirla con la misma `Idempotency-Key`. Es solo un aviso: no impide la operación ni muestra el sueldo, el pago estimado o la deuda.

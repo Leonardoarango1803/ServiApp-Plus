@@ -30,6 +30,8 @@ public final class RepositoriosCatalogo {
 
         List<Producto> findByModeloIdOrderByCodigoAsc(UUID modeloId);
 
+        List<Producto> findByModeloIdInAndActivoTrueOrderByCodigoAsc(Collection<UUID> modelos);
+
         long countByModeloId(UUID modeloId);
 
         @Query(value = "select count(*) > 0 from producto_atributo where valor_id = ?1", nativeQuery = true)

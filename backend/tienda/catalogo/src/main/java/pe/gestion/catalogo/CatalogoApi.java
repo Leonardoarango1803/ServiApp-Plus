@@ -100,6 +100,29 @@ public interface CatalogoApi {
      */
     boolean cambiarPrecio(UUID productoId, BigDecimal precio, String origen, String motivo);
 
+    /** Tope de caracteres del texto de {@link #paraVender}. */
+    int MAX_TEXTO = 100;
+
+    /**
+     * Tarjeta de la búsqueda para vender: un producto suelto, o un modelo con sus variantes activas por código.
+     * {@code coinciden} son las que cumplen lo buscado. Sin {@code modeloId}, {@code variantes} trae un solo producto.
+     */
+    record Tarjeta(UUID modeloId, String codigo, String nombre, List<ProductoInfo> variantes,
+                   java.util.Set<UUID> coinciden) {}
+
+    /** {@code exacto}: el texto es el código o el código de barras del único producto devuelto. */
+    record Tarjetas(List<Tarjeta> contenido, long total, int pagina, int tamano, boolean exacto) {}
+
+    /**
+     * Productos activos para vender, por tarjetas y ordenados por nombre: cada modelo cuenta una sola vez. Todas las
+     * palabras deben estar en el código o el nombre; una de un solo carácter, como palabra completa del nombre (una
+     * talla). Un texto igual a un código o código de barras trae solo ese producto.
+     */
+    Tarjetas paraVender(String texto, UUID categoriaId, int pagina, int tamano);
+
+    /** El modelo con todas sus variantes activas; no encontrado si no existe. */
+    Tarjeta modeloParaVender(UUID modeloId);
+
     /** Modelo con sus atributos y variantes. */
     Optional<ModeloInfo> modelo(UUID id);
 

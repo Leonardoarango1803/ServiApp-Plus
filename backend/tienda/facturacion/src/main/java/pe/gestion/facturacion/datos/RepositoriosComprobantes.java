@@ -22,6 +22,13 @@ public final class RepositoriosComprobantes {
         /** Comprobantes de una venta (boletas, facturas y notas), del más antiguo al más reciente. */
         List<Comprobante> findByVentaIdOrderByCreadoEnAsc(UUID ventaId);
 
+        /** Boletas y facturas no rechazadas de varias ventas, de la más antigua a la más reciente: (ventaId, serie, numero). */
+        @Query("select c.ventaId, c.serie, c.numero from Comprobante c where c.ventaId in ?1 "
+                + "and c.tipo in ('BOLETA', 'FACTURA') and c.estado <> 'RECHAZADO' order by c.creadoEn")
+        List<Object[]> numerosDeVentas(Collection<UUID> ventas);
+
+        Optional<Comprobante> findBySerieAndNumero(String serie, long numero);
+
         /** La boleta o factura vigente de la venta (no rechazada ni dada de baja); a lo sumo una. */
         @Query("select c from Comprobante c where c.ventaId = ?1 and c.tipo in ('BOLETA', 'FACTURA') "
                 + "and c.estado not in ('RECHAZADO', 'ANULADO')")

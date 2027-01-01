@@ -1,6 +1,10 @@
 package pe.gestion.facturacion.servicio;
 
+import java.util.Collection;
+import java.util.HashMap;
 import java.util.Locale;
+import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 
 import org.springframework.stereotype.Service;
@@ -13,6 +17,7 @@ import pe.gestion.compartido.api.VentasComprobante;
 import pe.gestion.compartido.error.ErrorNegocio;
 import pe.gestion.compartido.seguridad.Modulos;
 import pe.gestion.facturacion.datos.Comprobante;
+import pe.gestion.facturacion.datos.RepositoriosComprobantes.ComprobanteRepositorio;
 import pe.gestion.facturacion.datos.RepositoriosConfiguracionFacturacion.CuentaFacturacionRepositorio;
 import pe.gestion.facturacion.servicio.EmisionComprobantes.Emision;
 
@@ -43,10 +48,13 @@ public class ComprobantesVentaServicio implements ComprobantesVenta {
     private final EmisionDeVentas deVentas;
     private final CuentaFacturacionRepositorio cuentas;
     private final NotasCredito notas;
+    private final ComprobanteRepositorio comprobantes;
 
     ComprobantesVentaServicio(AccesoModulo acceso, VentasComprobante ventas, Parametros parametros,
                               EmisionComprobantes emision, EmisionDeVentas deVentas,
-                              CuentaFacturacionRepositorio cuentas, NotasCredito notas) {
+                              CuentaFacturacionRepositorio cuentas, NotasCredito notas,
+                              ComprobanteRepositorio comprobantes) {
+        this.comprobantes = comprobantes;
         this.cuentas = cuentas;
         this.notas = notas;
         this.acceso = acceso;
@@ -101,6 +109,24 @@ public class ComprobantesVentaServicio implements ComprobantesVenta {
             return;
         }
         notas.alDevolver(ventaId, devolucionId);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Map<UUID, String> numeros(Collection<UUID> ventaIds) {
+        if (ventaIds.isEmpty() || !acceso.activo(Modulos.FACTURACION)) {
+            return Map.of();
+        }
+        Map<UUID, String> numeros = new HashMap<>();
+        comprobantes.numerosDeVentas(ventaIds).forEach(f -> numeros.put((UUID) f[0], f[1] + "-" + f[2]));
+        return numeros;
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Optional<UUID> ventaDe(String serie, long numero) {
+        return acceso.activo(Modulos.FACTURACION)
+                ? comprobantes.findBySerieAndNumero(serie, numero).map(c -> c.ventaId) : Optional.empty();
     }
 
     // ---------- Internos ----------

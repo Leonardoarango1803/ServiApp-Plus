@@ -1382,7 +1382,8 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /** Ventas de una sede, de la más reciente a la más antigua y sin importes acumulados. Sin fechas, las de hoy; otras fechas exigen VENTAS:REPORTE, hasta 92 días. estado: CONFIRMADA, ANULADA, DEVUELTA o ANULADAS_Y_DEVUELTAS (incluye las que tienen alguna devolución) */
+        get: operations["listarVentas"];
         put?: never;
         /** Registra una venta detallada (acepta Idempotency-Key) */
         post: operations["registrar_1"];
@@ -5729,6 +5730,40 @@ export interface paths {
         };
         /** Resumen por día, medio de pago y canal; ?canal= deja solo las ventas detalladas de ese canal */
         get: operations["resumen"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ventas/productos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Productos para vender, con el precio de la sede y el stock del almacén de la venta; cada modelo es una sola tarjeta. Con modeloId trae todas sus variantes activas */
+        get: operations["paraVender"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ventas/busqueda": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Venta de una sede, de cualquier fecha, por su número o el de su comprobante (B001-84); una nota de crédito lleva a la venta que corrige */
+        get: operations["porNumero"];
         put?: never;
         post?: never;
         delete?: never;
@@ -13837,6 +13872,37 @@ export interface components {
         "pe.gestion.almacenes.web.AlmacenesController.EstadoSolicitud": {
             activo: boolean;
         };
+        "pe.gestion.compartido.api.PaginaPe.gestion.ventas.servicio.ListaVentasServicio.VentaFila": {
+            contenido?: components["schemas"]["pe.gestion.ventas.servicio.ListaVentasServicio.VentaFila"][];
+            /** Format: int64 */
+            total?: number;
+            /** Format: int32 */
+            pagina?: number;
+            /** Format: int32 */
+            tamano?: number;
+        };
+        "pe.gestion.ventas.servicio.ListaVentasServicio.PagoFila": {
+            medioPago?: string;
+            monto?: number;
+        };
+        "pe.gestion.ventas.servicio.ListaVentasServicio.VentaFila": {
+            /** Format: uuid */
+            id?: string;
+            /** Format: int64 */
+            numero?: number;
+            /** Format: date-time */
+            fechaHora?: string;
+            cliente?: string;
+            empleado?: string;
+            /** Format: int32 */
+            productos?: number;
+            pagos?: components["schemas"]["pe.gestion.ventas.servicio.ListaVentasServicio.PagoFila"][];
+            total?: number;
+            estado?: string;
+            conDevolucion?: boolean;
+            canal?: string;
+            comprobante?: string;
+        };
         "pe.gestion.ventas.servicio.ResumenVentas.Dia": {
             /** Format: date */
             fecha?: string;
@@ -13885,6 +13951,63 @@ export interface components {
             };
             porHora?: components["schemas"]["pe.gestion.ventas.servicio.ResumenVentas.Hora"][];
             sinHora?: number;
+        };
+        "pe.gestion.inventario.InventarioApi.OtroLugar": {
+            almacen?: string;
+            ubicacion?: string;
+            sede?: string;
+            cantidad?: number;
+        };
+        "pe.gestion.ventas.servicio.ProductosParaVender.ModeloVenta": {
+            /** Format: uuid */
+            id?: string;
+            codigo?: string;
+            nombre?: string;
+            precioDesde?: number;
+            sinPrecio?: boolean;
+            stock?: number;
+            /** Format: int32 */
+            variantes?: number;
+            /** Format: int32 */
+            coinciden?: number;
+            /** Format: uuid */
+            fotoId?: string;
+            /** Format: uuid */
+            fotoProductoId?: string;
+        };
+        "pe.gestion.ventas.servicio.ProductosParaVender.ProductoVenta": {
+            /** Format: uuid */
+            id?: string;
+            codigo?: string;
+            nombre?: string;
+            unidad?: string;
+            /** Format: uuid */
+            categoriaId?: string;
+            /** Format: uuid */
+            modeloId?: string;
+            atributos?: components["schemas"]["pe.gestion.catalogo.CatalogoApi.ValorVariante"][];
+            /** Format: uuid */
+            fotoId?: string;
+            precio?: number;
+            sinPrecio?: boolean;
+            stock?: number;
+            otrosLugares?: components["schemas"]["pe.gestion.inventario.InventarioApi.OtroLugar"][];
+        };
+        "pe.gestion.ventas.servicio.ProductosParaVender.ResultadoBusqueda": {
+            contenido?: components["schemas"]["pe.gestion.ventas.servicio.ProductosParaVender.TarjetaVenta"][];
+            /** Format: int64 */
+            total?: number;
+            /** Format: int32 */
+            pagina?: number;
+            /** Format: int32 */
+            tamano?: number;
+            exacto?: boolean;
+            /** Format: uuid */
+            almacenId?: string;
+        };
+        "pe.gestion.ventas.servicio.ProductosParaVender.TarjetaVenta": {
+            modelo?: components["schemas"]["pe.gestion.ventas.servicio.ProductosParaVender.ModeloVenta"];
+            productos?: components["schemas"]["pe.gestion.ventas.servicio.ProductosParaVender.ProductoVenta"][];
         };
         "pe.gestion.notificaciones.tributos.TributosServicio.Calendario": {
             grupo?: string;
@@ -19302,6 +19425,34 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["pe.gestion.almacenes.servicio.AlmacenesServicio.NivelVista"][];
+                };
+            };
+        };
+    };
+    listarVentas: {
+        parameters: {
+            query?: {
+                sedeId?: string;
+                desde?: string;
+                hasta?: string;
+                medioPago?: string;
+                estado?: string;
+                pagina?: number;
+                tamano?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["pe.gestion.compartido.api.PaginaPe.gestion.ventas.servicio.ListaVentasServicio.VentaFila"];
                 };
             };
         };
@@ -27313,6 +27464,56 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["pe.gestion.ventas.servicio.ResumenVentas.Resumen"];
+                };
+            };
+        };
+    };
+    paraVender: {
+        parameters: {
+            query?: {
+                q?: string;
+                categoriaId?: string;
+                modeloId?: string;
+                sedeId?: string;
+                pagina?: number;
+                tamano?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["pe.gestion.ventas.servicio.ProductosParaVender.ResultadoBusqueda"];
+                };
+            };
+        };
+    };
+    porNumero: {
+        parameters: {
+            query: {
+                numero: string;
+                sedeId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["pe.gestion.ventas.servicio.ListaVentasServicio.VentaFila"];
                 };
             };
         };

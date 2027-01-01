@@ -23,6 +23,7 @@ import pe.gestion.compartido.api.SedeConsulta;
 import pe.gestion.compartido.error.ErrorNegocio;
 import pe.gestion.compartido.seguridad.Costos;
 import pe.gestion.compartido.tiempo.Fechas;
+import pe.gestion.inventario.InventarioApi.OtroLugar;
 import pe.gestion.inventario.InventarioApi.StockSede;
 import pe.gestion.inventario.datos.Kardex;
 import pe.gestion.inventario.datos.RepositoriosInventario.KardexRepositorio;
@@ -113,6 +114,48 @@ public class ConsultasInventario {
     @Transactional(readOnly = true)
     public List<StockSede> stockEnOtrasSedes(UUID productoId) {
         return enOtrasSedes(stock.findByProductoId(productoId), almacenesVisibles());
+    }
+
+    @Transactional(readOnly = true)
+    public Map<UUID, List<OtroLugar>> otrosLugares(java.util.Collection<UUID> productoIds, UUID sedeId,
+                                                   UUID almacenId) {
+        if (productoIds == null || productoIds.isEmpty()) {
+            return Map.of();
+        }
+        List<Stock> filas = stock.findByProductoIdIn(productoIds).stream()
+                .filter(f -> f.getCantidad().signum() > 0)
+                .filter(f -> !f.getAlmacenId().equals(almacenId) || f.getUbicacionId() != null).toList();
+        Map<UUID, AlmacenInfo> alm = almacenes.almacenes(filas.stream().map(Stock::getAlmacenId).distinct().toList());
+        Map<UUID, UbicacionInfo> ubi = almacenes.ubicaciones(filas.stream()
+                .filter(f -> f.getAlmacenId().equals(almacenId)).map(Stock::getUbicacionId).distinct().toList());
+        // Una fila por lugar: cada ubicación del almacén de la venta, cada otro almacén de la sede y cada otra sede.
+        Map<UUID, Map<OtroLugar, BigDecimal>> porLugar = new HashMap<>();
+        Map<UUID, String> nombres = new HashMap<>();
+        for (Stock f : filas) {
+            AlmacenInfo a = alm.get(f.getAlmacenId());
+            if (a == null) {
+                continue;
+            }
+            OtroLugar lugar;
+            if (a.id().equals(almacenId)) {
+                UbicacionInfo u = ubi.get(f.getUbicacionId());
+                lugar = new OtroLugar(a.nombre(), u == null ? null : u.ruta(), null, null);
+            } else if (sedeId.equals(a.sedeId())) {
+                lugar = new OtroLugar(a.nombre(), null, null, null);
+            } else {
+                lugar = new OtroLugar(null, null, nombres.computeIfAbsent(a.sedeId(), sedes::nombre), null);
+            }
+            porLugar.computeIfAbsent(f.getProductoId(), k -> new HashMap<>())
+                    .merge(lugar, f.getCantidad(), BigDecimal::add);
+        }
+        Comparator<OtroLugar> orden = Comparator.comparing((OtroLugar o) -> o.ubicacion() == null)
+                .thenComparing(o -> o.almacen() == null)
+                .thenComparing(OtroLugar::cantidad, Comparator.reverseOrder());
+        Map<UUID, List<OtroLugar>> resultado = new HashMap<>();
+        porLugar.forEach((producto, lugares) -> resultado.put(producto, lugares.entrySet().stream()
+                .map(x -> new OtroLugar(x.getKey().almacen(), x.getKey().ubicacion(), x.getKey().sede(), x.getValue()))
+                .sorted(orden).toList()));
+        return resultado;
     }
 
     private ProductoInfo producto(UUID id) {

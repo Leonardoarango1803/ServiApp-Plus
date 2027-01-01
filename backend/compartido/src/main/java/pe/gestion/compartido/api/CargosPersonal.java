@@ -2,6 +2,8 @@ package pe.gestion.compartido.api;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.Collection;
+import java.util.Map;
 import java.util.UUID;
 
 /** Empleados y cargos al personal (adelantos y consumos) para la caja y las ventas. Lo implementa el módulo de personal. */
@@ -15,6 +17,9 @@ public interface CargosPersonal {
 
     /** Como {@link #verificarActivo}, pero antes exige que el empleado sea de una sede del usuario: 403 si no. */
     void verificarActivoEnSede(UUID empleadoId, String campo);
+
+    /** Nombre completo de cada empleado, en una sola consulta; los que no existen no aparecen. */
+    Map<UUID, String> nombres(Collection<UUID> empleadoIds);
 
     /** Registra un cargo pendiente de descontar en planilla, ligado a su origen (movimiento de caja, venta o consumo). */
     UUID registrarCargo(String tipo, UUID empleadoId, LocalDate fecha, BigDecimal monto, String descripcion,

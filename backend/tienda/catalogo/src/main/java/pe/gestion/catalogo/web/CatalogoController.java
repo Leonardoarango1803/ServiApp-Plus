@@ -118,7 +118,7 @@ class CatalogoController {
     }
 
     @GetMapping("/categorias")
-    @PreAuthorize("hasAuthority('INVENTARIO:VER')")
+    @PreAuthorize("hasAnyAuthority('INVENTARIO:VER', 'VENTAS:CREAR')")
     public List<CategoriaVista> categorias() {
         return categorias.listar();
     }

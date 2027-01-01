@@ -27,13 +27,16 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
+import pe.gestion.compartido.api.Pagina;
 import pe.gestion.compartido.seguridad.Modulos;
 import pe.gestion.compartido.seguridad.RequiereModulo;
 import pe.gestion.ventas.servicio.ClientesServicio;
 import pe.gestion.ventas.servicio.ConsumosPersonalServicio;
 import pe.gestion.ventas.servicio.DevolucionesServicio;
 import pe.gestion.ventas.servicio.ClientesServicio.ClienteVista;
+import pe.gestion.ventas.servicio.ListaVentasServicio;
 import pe.gestion.ventas.servicio.ModoVentas;
+import pe.gestion.ventas.servicio.ProductosParaVender;
 import pe.gestion.ventas.servicio.ReportesDiariosServicio;
 import pe.gestion.ventas.servicio.ReportesDiariosServicio.ReporteVista;
 import pe.gestion.ventas.servicio.ResumenVentas;
@@ -87,9 +90,14 @@ class VentasController {
     private final ResumenVentas resumen;
     private final ConsumosPersonalServicio consumos;
     private final DevolucionesServicio devoluciones;
+    private final ListaVentasServicio lista;
+    private final ProductosParaVender paraVender;
 
     VentasController(ModoVentas modo, ReportesDiariosServicio reportes, VentasServicio ventas, ClientesServicio clientes,
-                     ResumenVentas resumen, ConsumosPersonalServicio consumos, DevolucionesServicio devoluciones) {
+                     ResumenVentas resumen, ConsumosPersonalServicio consumos, DevolucionesServicio devoluciones,
+                     ListaVentasServicio lista, ProductosParaVender paraVender) {
+        this.lista = lista;
+        this.paraVender = paraVender;
         this.devoluciones = devoluciones;
         this.consumos = consumos;
         this.modo = modo;
@@ -214,6 +222,40 @@ class VentasController {
                                                          @RequestBody DevolucionSolicitud s) {
         return devoluciones.devolver(id, new DevolucionesServicio.Solicitud(s.lineas(), s.motivo(), s.almacenId(),
                 s.cajaId()));
+    }
+
+    @GetMapping("/ventas")
+    @PreAuthorize("hasAuthority('VENTAS:VER')")
+    @Operation(summary = "Ventas de una sede, de la más reciente a la más antigua y sin importes acumulados. Sin fechas, las de hoy; otras fechas exigen VENTAS:REPORTE, hasta 92 días. estado: CONFIRMADA, ANULADA, DEVUELTA o ANULADAS_Y_DEVUELTAS (incluye las que tienen alguna devolución)")
+    public Pagina<ListaVentasServicio.VentaFila> listarVentas(
+            @RequestParam(required = false) UUID sedeId,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate desde,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate hasta,
+            @RequestParam(required = false) String medioPago,
+            @RequestParam(required = false) String estado,
+            @RequestParam(defaultValue = "0") int pagina,
+            @RequestParam(defaultValue = "50") int tamano) {
+        return lista.listar(sedeId, desde, hasta, medioPago, estado, pagina, tamano);
+    }
+
+    @GetMapping("/ventas/busqueda")
+    @PreAuthorize("hasAuthority('VENTAS:VER')")
+    @Operation(summary = "Venta de una sede, de cualquier fecha, por su número o el de su comprobante (B001-84); una nota de crédito lleva a la venta que corrige")
+    public ListaVentasServicio.VentaFila porNumero(@RequestParam String numero,
+                                                   @RequestParam(required = false) UUID sedeId) {
+        return lista.porNumero(sedeId, numero);
+    }
+
+    @GetMapping("/ventas/productos")
+    @PreAuthorize("hasAuthority('VENTAS:CREAR')")
+    @Operation(summary = "Productos para vender, con el precio de la sede y el stock del almacén de la venta; cada modelo es una sola tarjeta. Con modeloId trae todas sus variantes activas")
+    public ProductosParaVender.ResultadoBusqueda paraVender(@RequestParam(required = false) String q,
+                                                            @RequestParam(required = false) UUID categoriaId,
+                                                            @RequestParam(required = false) UUID modeloId,
+                                                            @RequestParam(required = false) UUID sedeId,
+                                                            @RequestParam(defaultValue = "0") int pagina,
+                                                            @RequestParam(defaultValue = "20") int tamano) {
+        return paraVender.buscar(q, categoriaId, modeloId, sedeId, pagina, tamano);
     }
 
     @GetMapping("/ventas/resumen")

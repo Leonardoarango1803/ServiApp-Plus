@@ -30,7 +30,7 @@ Cada etapa termina en algo que se puede usar. Los cambios del backend van antes 
 | Etapa | Backend antes | Pantallas | Al terminar se puede |
 |---|---|---|---|
 | 1. Entrar | Sesión con cookie, `clave-temporal`, `recuperar-contrasena`, ver la invitación y logo en la lista de empresas | Base común, inicio de sesión | Entrar, elegir empresa y recuperar la contraseña |
-| 2. Vender | Lista de ventas y búsqueda de productos para el cajero, `permisos-ventas-y-aviso-deuda`, `proteger-arqueo-y-fondo`, `crear-productos-sin-precio`, `permiso-costos-y-ganancia`, `ocultar-costo-en-inventario` | Inicio y menú, Productos y almacén, Ventas y caja | Abrir caja, vender, cobrar y cerrar. **Primera prueba en una tienda** |
+| 2. Vender | `listar-ventas-y-buscar-para-vender`, `permisos-ventas-y-aviso-deuda`, `proteger-arqueo-y-fondo`, `crear-productos-sin-precio`, `permiso-costos-y-ganancia`, `ocultar-costo-en-inventario` | Inicio y menú, Productos y almacén, Ventas y caja | Abrir caja, vender, cobrar y cerrar. **Primera prueba en una tienda** |
 | 3. Administrar | `exigir-finanzas-al-pagar-desde-cuenta`, `ocultar-deuda-de-proveedores`, `limitar-casos-por-responsable`, `cobrar-ultimo-mes-alquiler`, `inicio-por-rol-y-persona`, `tareas-y-agenda-del-inicio` | Facturación, Compras, Clientes y mesa de ayuda, Finanzas, Ajustes | Llevar el negocio completo |
 | 4. Crecer | `margen-ventas-sin-costo`, `margen-reportes-sin-costo`, `cuadrar-stock-al-revertir-y-mudar`, `no-redondear-cantidades-del-inventario`, `separar-cese-y-acceso` | Personal, Reportes, Promociones, Simuladores, Tienda web, Pagos en línea, Gestión de empresas, Web pública | Vender por internet y ofrecer el sistema a otras empresas |
 
@@ -71,6 +71,7 @@ Al cerrar cada cambio se anota una fila. Al terminar cada etapa se recalculan la
 | `crear-productos-sin-precio` | 2. Vender | Sin estimar aparte | Sin medida completa | Aprobada el 25; programada el 31 | 1 de la revisión: revertir un ingreso sin costo inflaba el costo promedio; corregido |
 | `permiso-costos-y-ganancia` | 2. Vender | Sin estimar aparte | Sin medida completa | Aprobada el 25; programada el 31 | 1 bajo de la revisión: un reporte dañado impedía ver la lista; corregido |
 | `ocultar-costo-en-inventario` | 2. Vender | Sin estimar aparte | Sin medida completa | Aprobada y programada el 31 | 1 bajo de la revisión, de documentación; corregido |
+| `listar-ventas-y-buscar-para-vender` | 2. Vender | Sin estimar aparte | Sin medida completa | Aprobada y programada el 1 de enero | 2 medios y 6 bajos de la revisión; 6 corregidos y 2 aceptados |
 
 ## Cuándo se da por terminada una pantalla
 
