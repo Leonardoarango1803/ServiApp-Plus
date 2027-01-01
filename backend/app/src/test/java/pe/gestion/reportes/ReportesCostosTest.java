@@ -98,13 +98,14 @@ class ReportesCostosTest extends PruebaReportes {
     void catalogoSegunElPermiso() {
         String encargada = encargada();
         assertThat(campos(encargada, "VENTAS_LINEAS")).contains("ventaNeta", "precioUnitario")
-                .doesNotContain("costo", "margen").hasSize(campos(e.token(), "VENTAS_LINEAS").size() - 2);
+                .doesNotContain("costo", "margen", "ventaSinCosto")
+                .hasSize(campos(e.token(), "VENTAS_LINEAS").size() - 3);
         assertThat(campos(encargada, "STOCK")).contains("cantidad", "valorPrecio")
                 .doesNotContain("costoPromedio", "valorCosto").hasSize(campos(e.token(), "STOCK").size() - 2);
         assertThat(campos(encargada, "KARDEX")).contains("entrada", "saldo")
                 .doesNotContain("costoUnitario", "importe", "costoPromedio")
                 .hasSize(campos(e.token(), "KARDEX").size() - 3);
-        assertThat(campos(contadora(), "VENTAS_LINEAS")).contains("costo", "margen");
+        assertThat(campos(contadora(), "VENTAS_LINEAS")).contains("costo", "margen", "ventaSinCosto");
     }
 
     /** Una fuente nueva con un campo que suena a costo debe marcarlo; compras muestra lo que se pagó y no lo marca. */
@@ -123,6 +124,7 @@ class ReportesCostosTest extends PruebaReportes {
             }
         }
         assertThat(marcados).containsExactlyInAnyOrder("VENTAS_LINEAS.costo", "VENTAS_LINEAS.margen",
+                "VENTAS_LINEAS.ventaSinCosto",
                 "STOCK.costoPromedio", "STOCK.valorCosto", "KARDEX.costoUnitario", "KARDEX.importe",
                 "KARDEX.costoPromedio");
         assertThat(sospechosos).containsExactlyInAnyOrder("STOCK.valorPrecio", "COMPRAS_LINEAS.costoUnitario");

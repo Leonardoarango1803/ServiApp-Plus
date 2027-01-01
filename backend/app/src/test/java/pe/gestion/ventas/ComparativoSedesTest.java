@@ -12,10 +12,10 @@ import org.junit.jupiter.api.Test;
 import com.fasterxml.jackson.databind.JsonNode;
 
 import pe.gestion.compartido.tiempo.Fechas;
-import pe.gestion.precios.PruebaPrecios;
+import pe.gestion.tiendaweb.PruebaTiendaWeb;
 
 /** Comparativo de sedes (grupo 7): ventas, ticket, margen, stock, traslados, alcance y módulos inactivos. */
-class ComparativoSedesTest extends PruebaPrecios {
+class ComparativoSedesTest extends PruebaTiendaWeb {
 
     private static final String URL = "/api/v1/sedes/comparativo";
 
@@ -124,7 +124,7 @@ class ComparativoSedesTest extends PruebaPrecios {
                 .containsExactlyInAnyOrder("MARGEN_BRUTO", "VALOR_STOCK", "VALOR_TRASLADOS");
         assertThat(suyo.path("noDisponibles")).isEmpty();
         for (JsonNode f : List.of(fila(suyo, "PRINCIPAL"), fila(suyo, "NORTE"), suyo.path("total"))) {
-            for (String campo : List.of("margenBruto", "valorStock")) {
+            for (String campo : List.of("margenBruto", "ventaSinCosto", "valorStock")) {
                 assertThat(f.hasNonNull(campo)).as(campo + " en " + f).isFalse();
             }
             for (String campo : List.of("valorEnviado", "valorRecibido", "valorPerdido")) {
@@ -146,5 +146,113 @@ class ComparativoSedesTest extends PruebaPrecios {
         assertThat(completo.path("total").path("valorStock").decimalValue()).isEqualByComparingTo("760");
         assertThat(completo.path("total").path("traslados").path("valorEnviado").decimalValue())
                 .isEqualByComparingTo("200");
+    }
+
+    // ---------- Cambio margen-reportes-sin-costo ----------
+
+    private JsonNode deHoy() {
+        String hoy = Fechas.hoy().toString();
+        return exigir(get_(URL + "?desde=" + hoy + "&hasta=" + hoy, e.token()), 200);
+    }
+
+    /** Un número que debe venir en la respuesta. */
+    private static java.math.BigDecimal cifra(JsonNode f, String campo) {
+        assertThat(f.path(campo).isNumber()).as(campo + " en " + f).isTrue();
+        return f.path(campo).decimalValue();
+    }
+
+    private static void vacio(JsonNode f, String campo) {
+        assertThat(f.path(campo).isNumber()).as(campo + " en " + f).isFalse();
+    }
+
+    @Test
+    void margenDeUnaSedeConUnProductoSinCosto() {
+        String polo = producto("POLO", 22, 40, null, 20);
+        String bolsa = producto("BOLSA", 0, 5, null, 20);
+        exigir(post_(VENTAS, e.token(), venta(List.of(linea(polo, 10), linea(bolsa, 10)), null, 450)), 201);
+
+        JsonNode centro = fila(deHoy(), "PRINCIPAL");
+        assertThat(centro.path("ventas").decimalValue()).isEqualByComparingTo("450");
+        assertThat(cifra(centro, "margenBruto")).isEqualByComparingTo("180");
+        assertThat(cifra(centro, "ventaSinCosto")).isEqualByComparingTo("50");
+    }
+
+    @Test
+    void sedeSinNingunCostoYElTotal() {
+        String norte = sedeNorte();
+        String polo = producto("POLO", 22, 40, null, 20);
+        String bolsa = producto("BOLSA", 0, 5, null, 20);
+        exigir(post_(VENTAS, e.token(), venta(List.of(linea(polo, 10), linea(bolsa, 10)), null, 450)), 201);
+        surtir(bolsa, norte, 10, 0);
+        Map<String, Object> enNorte = new java.util.HashMap<>(venta(List.of(linea(bolsa, 4)), null, 20));
+        enNorte.put("sedeId", norte);
+        exigir(post_(VENTAS, e.token(), enNorte), 201);
+
+        // Una sede que solo vendió sin costo: margen vacío, y el total suma el de las demás.
+        JsonNode c = deHoy();
+        JsonNode n = fila(c, "NORTE");
+        assertThat(n.path("ventas").decimalValue()).isEqualByComparingTo("20");
+        vacio(n, "margenBruto");
+        assertThat(cifra(n, "ventaSinCosto")).isEqualByComparingTo("20");
+        JsonNode total = c.path("total");
+        assertThat(total.path("ventas").decimalValue()).isEqualByComparingTo("470");
+        assertThat(cifra(total, "margenBruto")).isEqualByComparingTo("180");
+        assertThat(cifra(total, "ventaSinCosto")).isEqualByComparingTo("70");
+
+        // Sin el módulo de inventario los dos quedan vacíos.
+        exigir(patch_("/api/v1/modulos/INVENTARIO", e.token(), Map.of("activo", false)), 200);
+        JsonNode sinInventario = deHoy();
+        assertThat(sinInventario.path("noDisponibles").toString()).contains("MARGEN_BRUTO");
+        for (JsonNode f : List.of(fila(sinInventario, "PRINCIPAL"), sinInventario.path("total"))) {
+            vacio(f, "margenBruto");
+            vacio(f, "ventaSinCosto");
+        }
+    }
+
+    @Test
+    void sedeSinVentasDetalladasTieneMargenCero() {
+        sedeNorte();
+        String polo = producto("POLO", 22, 40, null, 20);
+        exigir(post_(VENTAS, e.token(), venta(List.of(linea(polo, 1)), null, 40)), 201);
+        JsonNode c = deHoy();
+        JsonNode n = fila(c, "NORTE");
+        assertThat(cifra(n, "margenBruto")).isEqualByComparingTo("0");
+        assertThat(cifra(n, "ventaSinCosto")).isEqualByComparingTo("0");
+        assertThat(cifra(c.path("total"), "margenBruto")).isEqualByComparingTo("18");
+        assertThat(cifra(c.path("total"), "ventaSinCosto")).isEqualByComparingTo("0");
+    }
+
+    @Test
+    void margenDeUnPedidoWebSinElEnvio() {
+        String polo = producto("POLO", 22, 40, null, 20);
+        tiendaLista(polo);
+        JsonNode r = registrarOk(pedido("WEB", List.of(lineaPedido(polo, 1)), delivery(), 48));
+        String id = idPedido(r.path("numero").asText());
+        exigir(post_(PW + "/" + id + "/confirmacion", e.token(), null), 200);
+        exigir(patch_(PW + "/" + id + "/estado", e.token(), Map.of("estado", "LISTO")), 200);
+        JsonNode entregado = exigir(post_(PW + "/" + id + "/entrega", e.token(), null), 200);
+        assertThat(exigir(get_(VENTAS + "/" + entregado.path("ventaId").asText(), e.token()), 200)
+                .path("cargoEnvio").decimalValue()).isEqualByComparingTo("8");
+
+        JsonNode centro = fila(deHoy(), "PRINCIPAL");
+        assertThat(centro.path("ventas").decimalValue()).isEqualByComparingTo("48");
+        assertThat(cifra(centro, "margenBruto")).isEqualByComparingTo("18");
+        assertThat(cifra(centro, "ventaSinCosto")).isEqualByComparingTo("0");
+    }
+
+    @Test
+    void margenConCuponYSinLaVentaDevueltaPorCompleto() {
+        String polo = producto("POLO", 22, 40, null, 20);
+        crearCupon("VEINTE", "MONTO", 20, Map.of());
+        exigir(post_(VENTAS, e.token(), venta(List.of(linea(polo, 10)), "VEINTE", 380)), 201);
+        JsonNode devuelta = exigir(post_(VENTAS, e.token(), venta(List.of(linea(polo, 2)), null, 80)), 201);
+        exigir(post_(VENTAS + "/" + devuelta.path("id").asText() + "/devoluciones", e.token(), Map.of(
+                "motivo", "No le gustó", "lineas", List.of(Map.of("lineaId",
+                        devuelta.path("lineas").get(0).path("id").asText(), "cantidad", 2)))), 201);
+
+        JsonNode centro = fila(deHoy(), "PRINCIPAL");
+        // 400 - 20 de cupón - 220 de costo; la venta devuelta no suma.
+        assertThat(cifra(centro, "margenBruto")).isEqualByComparingTo("160");
+        assertThat(cifra(centro, "ventaSinCosto")).isEqualByComparingTo("0");
     }
 }

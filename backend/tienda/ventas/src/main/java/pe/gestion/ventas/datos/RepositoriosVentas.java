@@ -105,6 +105,10 @@ public final class RepositoriosVentas {
         @Query("select v from Venta v where v.fechaHora >= ?1 and v.fechaHora < ?2 order by v.fechaHora")
         List<Venta> entre(OffsetDateTime desde, OffsetDateTime hasta);
 
+        /** Ids de las ventas entre dos momentos que no están confirmadas (devueltas o anuladas). */
+        @Query("select v.id from Venta v where v.fechaHora >= ?1 and v.fechaHora < ?2 and v.estado <> 'CONFIRMADA'")
+        List<UUID> noConfirmadasEntre(OffsetDateTime desde, OffsetDateTime hasta);
+
         Optional<Venta> findBySedeIdAndNumero(UUID sedeId, long numero);
 
         /**

@@ -367,4 +367,21 @@ class DevolucionesTest extends PruebaPagos {
         exigir(post_(VENTAS + "/" + id + "/anulacion", e.token(), Map.of("motivo", "Error de caja")), 200);
         assertThat(stockTienda(clavo)).isEqualByComparingTo("12");
     }
+
+    // ---------- Cambio margen-reportes-sin-costo ----------
+
+    @Test
+    void devolucionDeUnProductoSinCostoEnLosReportes() {
+        String bolsa = producto("BOLSA", 0, 5, null, 20);
+        JsonNode v = exigir(post_(VENTAS, e.token(), Map.of("lineas", List.of(linea(bolsa, 10)),
+                "pagos", List.of(pago("EFECTIVO", 50)))), 201);
+        exigir(devolver(e.token(), v.path("id").asText(), lineaId(v), 2), 201);
+
+        Map<String, Object> fila = filas(baseDe(e.id()), "SELECT venta_neta, costo, margen, venta_sin_costo "
+                + "FROM rpt_ventas_lineas WHERE tipo = 'DEVOLUCION'").get(0);
+        assertThat(new BigDecimal(fila.get("venta_neta").toString())).isEqualByComparingTo("-10");
+        assertThat(fila.get("costo")).isNull();
+        assertThat(fila.get("margen")).isNull();
+        assertThat(new BigDecimal(fila.get("venta_sin_costo").toString())).isEqualByComparingTo("-10");
+    }
 }

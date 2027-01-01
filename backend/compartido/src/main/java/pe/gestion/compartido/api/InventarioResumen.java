@@ -2,7 +2,6 @@ package pe.gestion.compartido.api;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
-import java.util.Collection;
 import java.util.Map;
 import java.util.UUID;
 
@@ -35,7 +34,4 @@ public interface InventarioResumen {
     Map<UUID, BigDecimal> valorStock();
 
     Map<UUID, TrasladosSede> traslados(LocalDate desde, LocalDate hasta);
-
-    /** Costo de lo que salió en cada movimiento (las ventas detalladas), para el margen bruto. */
-    Map<UUID, BigDecimal> costoMovimientos(Collection<UUID> movimientoIds);
 }

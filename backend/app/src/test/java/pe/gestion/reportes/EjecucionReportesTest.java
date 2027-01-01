@@ -149,6 +149,32 @@ class EjecucionReportesTest extends PruebaReportes {
         assertThat(filasTexto(filas)).containsExactly("DETALLE:POLO|100|VEINTE|");
     }
 
+    // ---------- Cambio margen-reportes-sin-costo ----------
+
+    @Test
+    void margenConUnProductoSinCosto() {
+        sql(base(), "UPDATE sede SET nombre = 'Centro' WHERE principal");
+        String polo = producto("POLO", 22, 40, null, 20);
+        String bolsa = producto("BOLSA", 0, 5, null, 20);
+        vender(List.of(linea(polo, 10), linea(bolsa, 10)), 450);
+
+        // Totales, y el grupo sin ningún costo al final con el margen vacío.
+        JsonNode r = previa("VENTAS_LINEAS", diseno(List.of(col("productoCodigo"), col("ventaNeta", "agregado", "SUMA"),
+                col("costo", "agregado", "SUMA"), col("margen", "agregado", "SUMA"),
+                col("ventaSinCosto", "agregado", "SUMA")), "agrupar", List.of("productoCodigo"),
+                "orden", List.of(orden("margen", "DESC"))));
+        assertThat(filasTexto(r)).containsExactly("DETALLE:POLO|400|220|180|0", "DETALLE:BOLSA|50|||50",
+                "TOTAL:|450|220|180|50");
+        assertThat(elementos(r.path("columnas")).get(4).path("etiqueta").asText()).isEqualTo("Venta sin costo");
+
+        // El porcentaje sobre la venta con costo.
+        JsonNode sedes = previa("VENTAS_LINEAS", diseno(List.of(col("sede"), col("margen", "agregado", "SUMA"),
+                col("ventaNeta", "agregado", "SUMA"), col("ventaSinCosto", "agregado", "SUMA"),
+                col("margenPct", "formula", "margen / (ventaNeta - ventaSinCosto) * 100")),
+                "agrupar", List.of("sede")));
+        assertThat(filasTexto(sedes)).containsExactly("DETALLE:Centro|180|450|50|45", "TOTAL:|180|450|50|45");
+    }
+
     @Test
     void totalDeUnaListaLargaYPaginas() {
         sql(base(), """

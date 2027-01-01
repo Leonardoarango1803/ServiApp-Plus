@@ -99,24 +99,6 @@ class InventarioConsultaServicio implements InventarioConsulta, pe.gestion.compa
         return r;
     }
 
-    @Override
-    @Transactional(readOnly = true)
-    @SuppressWarnings("unchecked")
-    public java.util.Map<UUID, java.math.BigDecimal> costoMovimientos(java.util.Collection<UUID> movimientoIds) {
-        java.util.Map<UUID, java.math.BigDecimal> r = new java.util.HashMap<>();
-        if (movimientoIds == null || movimientoIds.isEmpty()) {
-            return r;
-        }
-        List<Object[]> filas = em.createNativeQuery("""
-                select movimiento_id, sum(-cantidad * coalesce(costo_unitario, 0)) from kardex
-                 where movimiento_id in (:ids) group by movimiento_id""").setParameter("ids", movimientoIds)
-                .getResultList();
-        for (Object[] f : filas) {
-            r.put((UUID) f[0], (java.math.BigDecimal) f[1]);
-        }
-        return r;
-    }
-
     private static java.math.BigDecimal dinero(Object valor) {
         return valor == null ? java.math.BigDecimal.ZERO
                 : ((java.math.BigDecimal) valor).setScale(2, java.math.RoundingMode.HALF_UP);

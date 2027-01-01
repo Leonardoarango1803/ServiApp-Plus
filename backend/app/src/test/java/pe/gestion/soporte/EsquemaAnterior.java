@@ -8,10 +8,20 @@ public final class EsquemaAnterior {
     /** Deshace V1_22 a V1_24 (precios y promociones). Va antes de SIN_NOTIFICACIONES. */
     /** Deshace V1_25 (simuladores). Va antes de SIN_PRECIOS. */
     /** Última versión de las migraciones de empresa. */
-    public static final String ULTIMA = "1.84";
+    public static final String ULTIMA = "1.85";
 
-    /** Deshace V1_84 (fecha esperada de llegada) y deja la base en la versión 1.83. */
-    public static final String HASTA_1_83 = """
+    /**
+     * Deshace V1_85 (líneas vendidas sin costo): repone la vista rpt_ventas_lineas de V1_59, sin la columna
+     * venta_sin_costo, y deja la base en la versión 1.84.
+     */
+    public static final String HASTA_1_84 = "DROP VIEW rpt_ventas_lineas;\n"
+            + vista("db/empresa/V1_59__rpt_ventas_sede.sql", "rpt_ventas_lineas") + """
+
+            DELETE FROM flyway_schema_history WHERE version = '1.85';
+            """;
+
+    /** Deshace además V1_84 (fecha esperada de llegada): base en la versión 1.83. */
+    public static final String HASTA_1_83 = HASTA_1_84 + """
             ALTER TABLE recepcion DROP COLUMN llegada_esperada;
             DELETE FROM flyway_schema_history WHERE version = '1.84';
             """;
@@ -59,7 +69,7 @@ public final class EsquemaAnterior {
             """;
 
     /**
-     * Deshace V1_74 a V1_84 (ver HASTA_1_73), V1_67 a V1_73 (índices de las consultas diarias), V1_66 (reembolsos pendientes), V1_65 (sedes de un escenario), V1_64 (marca de la empresa), V1_59 a V1_63 (columna sede_id en las vistas de reportes: solo se borra su historial; las vistas que no
+     * Deshace V1_74 a V1_85 (ver HASTA_1_73), V1_67 a V1_73 (índices de las consultas diarias), V1_66 (reembolsos pendientes), V1_65 (sedes de un escenario), V1_64 (marca de la empresa), V1_59 a V1_63 (columna sede_id en las vistas de reportes: solo se borra su historial; las vistas que no
      * caen con las tablas de abajo conservan la columna, y al migrar de nuevo se reemplazan con las mismas columnas),
      * V1_58 (plano de almacenes), V1_55 a V1_57 (facturación electrónica: afectación al IGV, devoluciones y comprobantes), V1_54
      * (auditoría) y V1_49 a V1_53 (gestión multi-sede: acceso, traslados, precio y avisos; y la limpieza de permisos
@@ -294,4 +304,17 @@ public final class EsquemaAnterior {
                 OR (lista = 'CATEGORIA_EGRESO_CAJA' AND codigo = 'PAGO_PLANILLA');
             DELETE FROM flyway_schema_history WHERE version IN ('1.12', '1.13', '1.14');
             """;
+
+    /** La sentencia {@code CREATE OR REPLACE VIEW} de una vista en una migración, hasta su primer punto y coma. */
+    private static String vista(String recurso, String nombre) {
+        try (java.io.InputStream in = EsquemaAnterior.class.getClassLoader().getResourceAsStream(recurso)) {
+            if (in == null) throw new IllegalStateException("No está la migración " + recurso);
+            String sql = new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+            int inicio = sql.indexOf("CREATE OR REPLACE VIEW " + nombre + " AS");
+            if (inicio < 0) throw new IllegalStateException("No está la vista " + nombre + " en " + recurso);
+            return sql.substring(inicio, sql.indexOf(';', inicio) + 1);
+        } catch (java.io.IOException ex) {
+            throw new java.io.UncheckedIOException(ex);
+        }
+    }
 }

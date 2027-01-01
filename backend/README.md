@@ -428,12 +428,16 @@ Cada aviso lleva la sede de su origen: cuentas por cobrar y por pagar, gastos fi
 
 `GET /api/v1/sedes/comparativo?desde&hasta&sedeId` (`VENTAS:REPORTE`) compara las sedes del usuario en un rango de hasta 366 días (por defecto, del 1 del mes a hoy). `sedeId` puede repetirse para comparar solo algunas. Cada fila trae:
 - ventas netas de anulaciones (detalladas y reportes diarios), número de ventas detalladas y ticket promedio;
-- margen bruto de las ventas detalladas (total menos el costo que salió del inventario);
+- margen bruto de las ventas detalladas confirmadas y `ventaSinCosto` (ver abajo);
 - suma de las diferencias de los cierres de caja;
 - valor del stock actual al costo promedio;
 - traslados enviados, recibidos y perdidos, en unidades y valor.
 
-Hay además una fila `total`. Un indicador cuyo módulo no está activo (`CAJA` o `INVENTARIO`) sale vacío y figura en `noDisponibles`. Sin `INVENTARIO:COSTOS` salen vacíos el margen bruto, el valor del stock y los tres valores de los traslados, también en el total, y `ocultos` los nombra: `MARGEN_BRUTO`, `VALOR_STOCK` y `VALOR_TRASLADOS`. Las unidades trasladadas sí llegan. Las sedes inactivas aparecen solo si tuvieron movimiento y el usuario tiene acceso a todas.
+**Margen bruto.** Suma, producto por producto de cada venta, lo vendido después de descuentos y cupón menos el costo con que el producto salió del inventario. Un producto que salió con costo 0 o sin movimiento no tiene costo, como en la [rentabilidad](#simuladores-módulo-simuladores): su venta no suma en el margen y va a `ventaSinCosto`. Si una sede solo vendió productos sin costo, su `margenBruto` llega vacío; el total suma el de las sedes que lo tienen, y `ventaSinCosto` el de todas. Una sede sin ventas detalladas tiene margen 0. El cargo de envío de un pedido web cuenta en las ventas de la sede, pero no en el margen. Una venta devuelta por completo no cuenta en el margen, y las devoluciones parciales no se descuentan. Ejemplo: 10 polos de 40.00 con costo 22.00 y 10 bolsas de 5.00 sin costo dan ventas 450.00, margen 180.00 y `ventaSinCosto` 50.00; un pedido web con un polo y 8.00 de envío da ventas 48.00 y margen 18.00.
+
+**Al actualizar** (cambio `margen-reportes-sin-costo`). El margen de las sedes baja donde hubo ventas sin costo, que antes contaban como costo 0, y en los pedidos web, cuyo envío antes contaba como ganancia. `ventaSinCosto` explica la primera parte.
+
+Hay además una fila `total`. Un indicador cuyo módulo no está activo (`CAJA` o `INVENTARIO`) sale vacío y figura en `noDisponibles`; sin `INVENTARIO`, `ventaSinCosto` también sale vacío. Sin `INVENTARIO:COSTOS` salen vacíos el margen bruto, `ventaSinCosto`, el valor del stock y los tres valores de los traslados, también en el total, y `ocultos` los nombra: `MARGEN_BRUTO` (que incluye `ventaSinCosto`), `VALOR_STOCK` y `VALOR_TRASLADOS`. Las unidades trasladadas sí llegan. Las sedes inactivas aparecen solo si tuvieron movimiento y el usuario tiene acceso a todas.
 
 ## Permiso para ver costos y ganancia (módulo `INVENTARIO`)
 
@@ -1143,7 +1147,7 @@ El módulo viene en los planes PRUEBA y PRO y depende de `PRECIOS`. Sus permisos
 - El cupón de una venta se reparte entre sus líneas según su importe neto, a céntimos; el redondeo queda en la línea mayor. El costo es el del kárdex al momento de la salida (el costo promedio de ese momento), así que una compra posterior no cambia el margen de lo ya vendido.
 - `orden` es `MARGEN` (por defecto), `VENTA`, `UNIDADES` o `MARGEN_PORCENTAJE`. Por defecto, los últimos 30 días hasta hoy; el rango no puede pasar de 366 días.
 - **Ventas sin costo.** Una línea que salió con costo 0 o sin movimiento no tiene costo, como en los resultados de una campaña. `costo` y `margen` de cada fila y del total suman solo las líneas con costo, y `margenVenta` se calcula contra la venta neta con costo. Cada fila y el total traen `unidadesSinCosto` y `ventaNetaSinCosto`. Si nada de una fila tiene costo, su `costo`, `margen`, `margenVenta`, `margenCosto` y `participacion` llegan vacíos, y al ordenar por `MARGEN` o `MARGEN_PORCENTAJE` va al final; si le pasa al total, también los del total. Sin ventas, costo y margen del total son 0. Ejemplo: 10 polos de 40.00 con costo 22.00 y 10 bolsas de 5.00 sin costo dan en el total venta neta 450.00, costo 220.00, margen 180.00, margen sobre la venta 45.00 y venta neta sin costo 50.00. El archivo descargado agrega la columna "Venta sin costo".
-- El margen de la fuente `VENTAS_LINEAS` de los reportes personalizados y el del comparativo de sedes todavía cuentan como costo 0 lo vendido sin costo, así que pueden dar más margen que la rentabilidad (issue #42).
+- El margen de la fuente `VENTAS_LINEAS` de los reportes personalizados y el del comparativo de sedes siguen la misma regla.
 
 **Configuración** (`GET`/`PUT /api/v1/simuladores/configuracion`, SIMULAR): `{"estimacion": "MANUAL", "periodoBaseDias": 28}`. `estimacion` es `MANUAL` o `HISTORIAL` y `periodoBaseDias` va de 7 a 365 (parámetros `ESTIMACION_PROMOCIONES` y `PERIODO_BASE_DIAS`). Si una simulación no indica `baseDesde`/`baseHasta`, el período base son esos días terminando ayer.
 
@@ -1195,7 +1199,7 @@ El módulo viene en los planes PRUEBA y PRO. Sus permisos son `REPORTES:VER` (ca
 
 | Fuente | Permiso | Una fila por |
 |---|---|---|
-| `VENTAS_LINEAS` | VENTAS:VER | línea de venta detallada no anulada, con cupón prorrateado, costo del kárdex y margen (como la rentabilidad, salvo que lo vendido sin costo cuenta con costo 0: issue #42), su `canal` y su `campana` (la de su promoción o, si no tiene, la del cupón) |
+| `VENTAS_LINEAS` | VENTAS:VER | línea de venta detallada no anulada, con cupón prorrateado, costo del kárdex, margen y venta sin costo (como la rentabilidad, ver abajo), su `canal` y su `campana` (la de su promoción o, si no tiene, la del cupón) |
 | `VENTAS` | VENTAS:VER | venta detallada, anulada o no, con su `estado` y su `canal` |
 | `VENTAS_PAGOS` | VENTAS:VER | medio de pago de una venta no anulada (`origen: DETALLADA`) o de un reporte diario (`REPORTE_DIARIO`) |
 | `CUENTAS_POR_COBRAR`, `COBROS` | VENTAS:VER | cuenta por cobrar (con `diasAtraso`) y cobro |
@@ -1206,7 +1210,11 @@ El módulo viene en los planes PRUEBA y PRO. Sus permisos son `REPORTES:VER` (ca
 | `CAJA_MOVIMIENTOS`, `CIERRES_CAJA` | CAJA:VER | movimiento de caja (tipo, categoría, naturaleza, medio) y sesión de caja |
 | `GASTOS` | FINANZAS:VER | obligación de gasto fijo: `PENDIENTE`, `PAGADA`, `VENCIDA` u `OMITIDA` (un recibo que no llegó usa el monto estimado) |
 
-**Costos y ganancia.** Sin `INVENTARIO:COSTOS` no se entregan `costo` y `margen` de `VENTAS_LINEAS`; `costoPromedio` y `valorCosto` de `STOCK`; ni `costoUnitario`, `importe` y `costoPromedio` de `KARDEX`:
+**Líneas sin costo en `VENTAS_LINEAS`.** Una línea cuyo producto salió del inventario con costo 0, sin movimiento, o cuya parte del costo, repartida a 4 decimales como en la rentabilidad, da 0.0000, trae vacíos `costo` y `margen`, y su venta neta en `ventaSinCosto` ("Venta sin costo"); las demás traen 0 en ese campo. Una fila `DEVOLUCION` usa el costo de su ingreso, que vuelve con el de la venta, y sus montos son negativos. `SUMA` y `PROMEDIO` saltan los vacíos, un grupo sin ningún costo queda con el margen vacío y el orden lo deja al final. Sin devoluciones, la suma del margen es la de la rentabilidad. Ejemplo: 10 polos de 40.00 con costo 22.00 y 10 bolsas de 5.00 sin costo suman venta neta 450.00, costo 220.00, margen 180.00 y venta sin costo 50.00.
+- **Porcentaje de ganancia sobre la venta:** `margen / (ventaNeta - ventaSinCosto) * 100`, que en el ejemplo da 45.00. Con `margen / ventaNeta * 100` da 40.00, más bajo que el real cuando hay ventas sin costo.
+- **Reportes guardados** (cambio `margen-reportes-sin-costo`): no cambian solos. Un promedio de margen ya no cuenta las líneas sin costo, un porcentaje calculado sobre `ventaNeta` baja si las hay, y un filtro "costo igual a 0" ya no las encuentra: se usa `VACIO`.
+
+**Costos y ganancia.** Sin `INVENTARIO:COSTOS` no se entregan `costo`, `margen` y `ventaSinCosto` de `VENTAS_LINEAS`; `costoPromedio` y `valorCosto` de `STOCK`; ni `costoUnitario`, `importe` y `costoPromedio` de `KARDEX`:
 - No están en el catálogo de fuentes.
 - Un reporte guardado que los usa se consulta, se ejecuta y se descarga sin esas columnas ni los cálculos, filtros, órdenes y series del gráfico que dependen de ellas. La respuesta trae `costosOcultos: true` y el PDF dice "Sin costos ni ganancia". Al quitar un filtro, el reporte puede traer más filas.
 - Un reporte que se queda sin columnas, o que agrupa por un costo, no aparece en la lista y abrirlo da 403.

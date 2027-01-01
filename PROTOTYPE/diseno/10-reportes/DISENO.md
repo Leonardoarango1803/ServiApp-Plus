@@ -66,7 +66,7 @@ El menú Reportes aparece si la persona puede abrir al menos una. Los planes de 
 - A los 30 segundos el cálculo se detiene. Antes, la pantalla avisa que está tardando y deja salir. Los avisos salen también mientras se arma el reporte.
 - Un mes en curso se compara con los mismos días del mes anterior.
 - La ganancia usa el costo que tenía el producto el día de la venta.
-- Lo vendido sin costo, como un producto que ingresó sin costo, no suma en la ganancia. Su venta se muestra aparte, como "Venta sin costo", y una fila sin ningún costo queda sin ganancia y al final al ordenar por ganancia. Los reportes personalizados y Sedes todavía lo cuentan con costo 0 (issue #42).
+- Lo vendido sin costo, como un producto que ingresó sin costo, no suma en la ganancia. Su venta se muestra aparte, como "Venta sin costo", y una fila sin ningún costo queda sin ganancia y al final al ordenar por ganancia. Lo mismo en los reportes personalizados y en Sedes: en las líneas vendidas, una línea sin costo queda sin costo ni ganancia y su venta va al campo "Venta sin costo"; en Sedes, cada sede y el total muestran su "Venta sin costo", y una sede que solo vendió sin costo queda sin ganancia. El porcentaje de ganancia de un reporte se calcula sobre la venta con costo: ganancia / (venta neta − venta sin costo). La ganancia de Sedes no incluye el envío de los pedidos web.
 - Sin animación, si la persona pidió menos movimiento.
 
 ## Falta en el backend

@@ -46,6 +46,8 @@ Se conserva el filtro por ventas confirmadas: una venta devuelta por completo si
 
 `costosDeSalida` consulta de 1000 en 1000. Hoy se manda la lista completa de movimientos, que tiene el mismo límite del issue #20. Ese issue sigue abierto por el resumen de ventas.
 
+Diferencia conocida: la vista decide si hay costo línea por línea, con el costo repartido a 4 decimales, y el comparativo producto por producto de cada venta, con su costo entero. Solo difieren cuando la parte de una línea da 0.0000 y el total del producto no es 0, lo que pide costos y cantidades mínimos.
+
 Descartado: sumar la vista `rpt_ventas_lineas` por sede. Calcula sus repartos sobre todas las ventas antes de filtrar por fecha, y sumaría trabajo a una consulta que no lo necesita.
 
 ### D5. La respuesta del comparativo

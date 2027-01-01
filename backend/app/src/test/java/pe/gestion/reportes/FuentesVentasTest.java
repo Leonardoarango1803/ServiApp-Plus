@@ -126,4 +126,60 @@ class FuentesVentasTest extends PruebaReportes {
         JsonNode catalogo = exigir(get_(REPORTES + "/fuentes", e.token()), 200);
         assertThat(catalogo.toString()).contains("\"campana\"").contains("WHATSAPP");
     }
+
+    // ---------- Cambio margen-reportes-sin-costo ----------
+
+    @Test
+    void lineaSinCostoYLaMismaGananciaQueLaRentabilidad() {
+        String polo = producto("POLO", 22, 40, null, 20);
+        String bolsa = producto("BOLSA", 0, 5, null, 20);
+        exigir(post_(VENTAS, e.token(), venta(List.of(linea(polo, 10), linea(bolsa, 10)), null, 450)), 201);
+
+        Map<String, Object> b = vista("SELECT * FROM rpt_ventas_lineas WHERE producto_codigo = 'BOLSA'").get(0);
+        assertThat((BigDecimal) b.get("venta_neta")).isEqualByComparingTo("50.00");
+        assertThat(b.get("costo")).isNull();
+        assertThat(b.get("margen")).isNull();
+        assertThat((BigDecimal) b.get("venta_sin_costo")).isEqualByComparingTo("50.00");
+        Map<String, Object> p = vista("SELECT * FROM rpt_ventas_lineas WHERE producto_codigo = 'POLO'").get(0);
+        assertThat((BigDecimal) p.get("costo")).isEqualByComparingTo("220.00");
+        assertThat((BigDecimal) p.get("margen")).isEqualByComparingTo("180.00");
+        assertThat((BigDecimal) p.get("venta_sin_costo")).isEqualByComparingTo("0");
+
+        JsonNode t = exigir(get_(SIMULADORES + "/rentabilidad?desde=" + hoy + "&hasta=" + hoy, e.token()), 200)
+                .path("totales");
+        assertThat(valor("SELECT round(sum(margen), 2) FROM rpt_ventas_lineas"))
+                .isEqualByComparingTo(t.path("margen").decimalValue()).isEqualByComparingTo("180");
+        assertThat(valor("SELECT round(sum(costo), 2) FROM rpt_ventas_lineas"))
+                .isEqualByComparingTo(t.path("costo").decimalValue());
+        assertThat(valor("SELECT sum(venta_sin_costo) FROM rpt_ventas_lineas"))
+                .isEqualByComparingTo(t.path("ventaNetaSinCosto").decimalValue()).isEqualByComparingTo("50");
+    }
+
+    @Test
+    void costoRepartidoConLaMismaReglaQueLaRentabilidad() {
+        // Tres líneas del mismo producto comparten un costo total de 0.01: 0.0033, 0.0033 y 0.0034 sí son un costo.
+        String clavo = producto("CLAVO", new BigDecimal("0.0001"), 1, null, 300);
+        // 0.1 de un producto que cuesta 0.0001: su costo, 0.00001, se redondea a 0.0000 y no es un costo.
+        String grano = producto("GRANO", new BigDecimal("0.0001"), 1, null, 10);
+        exigir(post_(VENTAS, e.token(), venta(List.of(linea(clavo, 33), linea(clavo, 33), linea(clavo, 34),
+                linea(grano, new BigDecimal("0.1"))), null, new BigDecimal("100.10"))), 201);
+
+        assertThat(vista("SELECT costo, venta_sin_costo FROM rpt_ventas_lineas WHERE producto_codigo = 'CLAVO'"))
+                .hasSize(3).allSatisfy(f -> {
+                    assertThat((BigDecimal) f.get("costo")).isPositive();
+                    assertThat((BigDecimal) f.get("venta_sin_costo")).isZero();
+                });
+        Map<String, Object> g = vista("SELECT costo, margen, venta_sin_costo FROM rpt_ventas_lineas "
+                + "WHERE producto_codigo = 'GRANO'").get(0);
+        assertThat(g.get("costo")).isNull();
+        assertThat(g.get("margen")).isNull();
+        assertThat((BigDecimal) g.get("venta_sin_costo")).isEqualByComparingTo("0.10");
+
+        JsonNode t = exigir(get_(SIMULADORES + "/rentabilidad?desde=" + hoy + "&hasta=" + hoy, e.token()), 200)
+                .path("totales");
+        assertThat(valor("SELECT round(sum(margen), 2) FROM rpt_ventas_lineas"))
+                .isEqualByComparingTo(t.path("margen").decimalValue()).isEqualByComparingTo("99.99");
+        assertThat(valor("SELECT sum(venta_sin_costo) FROM rpt_ventas_lineas"))
+                .isEqualByComparingTo(t.path("ventaNetaSinCosto").decimalValue()).isEqualByComparingTo("0.10");
+    }
 }

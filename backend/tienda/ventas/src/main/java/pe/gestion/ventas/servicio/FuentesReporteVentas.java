@@ -17,7 +17,9 @@ import pe.gestion.compartido.seguridad.Modulos;
 
 /**
  * Fuentes de reportes del módulo de ventas (vistas de {@code V1_27__rpt_ventas.sql}, con canal y campaña en V1_44 y
- * devoluciones en V1_56): las líneas devueltas restan en la fecha de su devolución, con tipo DEVOLUCION.
+ * devoluciones en V1_56): las líneas devueltas restan en la fecha de su devolución, con tipo DEVOLUCION. En
+ * {@code VENTAS_LINEAS} (V1_85) una línea sin costo trae vacíos el costo y el margen, y su venta neta en
+ * {@code ventaSinCosto}.
  */
 @Configuration
 class FuentesReporteVentas {
@@ -53,6 +55,9 @@ class FuentesReporteVentas {
                 new Campo("ventaNeta", "Venta neta", DINERO, "venta_neta"),
                 new Campo("costo", "Costo", DINERO, "costo").deCosto(),
                 new Campo("margen", "Margen", DINERO, "margen").deCosto(),
+                // Cambio margen-reportes-sin-costo: costo y margen vienen vacíos en las líneas sin costo. Solo sirve
+                // para leer el margen, así que se reserva con él (D6).
+                new Campo("ventaSinCosto", "Venta sin costo", DINERO, "venta_sin_costo").deCosto(),
                 new Campo("canal", "Canal", TEXTO, "canal", CANALES),
                 new Campo("campana", "Campaña", TEXTO, "campana"),
                 new Campo("tipo", "Tipo", TEXTO, "tipo", List.of("VENTA", "DEVOLUCION"))));
