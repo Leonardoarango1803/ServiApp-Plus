@@ -16,7 +16,7 @@ Un producto con tallas y colores se escribe en un cuadro de cuaderno, con las ta
 |---|---|
 | Pedidos | Anotar lo que falta, enviarlo a la dueña o a un proveedor, y ver los pedidos en curso |
 | Pedido | Marcar qué se compró y qué no había, registrar la compra, enviar el avance por WhatsApp y cerrar |
-| Recepción | Ver lo que viene en camino, marcar los bultos que llegan, contar y aprobar |
+| Recepción | Ver lo que viene en camino y cuándo se espera, marcar los bultos que llegan, contar y aprobar |
 | Lo que no se consigue | Ver qué se pide una y otra vez, qué se dejó de comprar y por qué, y volver a anotarlo |
 | Compras | Ver lo comprado y lo que se debe, y registrar una compra pagada con uno o varios medios |
 | Deuda por antigüedad | Ver cuánto está por vencer y cuánto lleva 30, 60, 90 o más días vencido, por proveedor |
@@ -53,6 +53,7 @@ En celular, el menú de abajo cambia a estas pantallas.
 - Quien solo recibe no ve en la recepción cuánto se esperaba hasta terminar el conteo.
 - La mercadería entra al stock al aprobar el conteo. Lo que faltó puede volver a la lista.
 - Lo que llega sin un producto vinculado queda anotado, pero no entra al stock.
+- Al registrar una encomienda se puede anotar el día en que se espera. Con esa fecha sale en la agenda del inicio y, ese día, en las tareas de quien recibe. Se cambia o se quita mientras no llegue a la tienda.
 - El flete y los pasajes se suman a la recepción. No cambian el costo del producto.
 - Una compra cuya mercadería ya entró al stock no se anula. Se corrige con un ajuste.
 - Sin animación, si la persona pidió menos movimiento.

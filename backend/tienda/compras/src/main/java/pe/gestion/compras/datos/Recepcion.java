@@ -5,6 +5,7 @@ import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.UUID;
 
+import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
@@ -43,6 +44,9 @@ public class Recepcion extends EntidadAuditada {
     private Integer bultosRecibidos;
     private BigDecimal fletePorPagar;
     private LocalDate fecha;
+
+    @Column(name = "llegada_esperada")
+    private LocalDate llegadaEsperada;
     private String estado;
     private OffsetDateTime llegadaTerminalEn;
     private OffsetDateTime llegadaTiendaEn;
@@ -87,6 +91,8 @@ public class Recepcion extends EntidadAuditada {
     public void setFletePorPagar(BigDecimal fletePorPagar) { this.fletePorPagar = fletePorPagar; }
     public LocalDate getFecha() { return fecha; }
     public void setFecha(LocalDate fecha) { this.fecha = fecha; }
+    public LocalDate getLlegadaEsperada() { return llegadaEsperada; }
+    public void setLlegadaEsperada(LocalDate llegadaEsperada) { this.llegadaEsperada = llegadaEsperada; }
     public String getEstado() { return estado; }
     public void setEstado(String estado) { this.estado = estado; }
     public OffsetDateTime getLlegadaTerminalEn() { return llegadaTerminalEn; }

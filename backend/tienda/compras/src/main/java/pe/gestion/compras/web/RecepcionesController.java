@@ -40,6 +40,8 @@ class RecepcionesController {
 
     record Anulacion(@NotBlank String motivo, UUID cajaId) {}
 
+    record LlegadaEsperada(LocalDate llegadaEsperada) {}
+
     record Vinculos(List<RecepcionesServicio.Vinculo> vinculos) {}
 
     private final RecepcionesServicio recepciones;
@@ -55,6 +57,14 @@ class RecepcionesController {
             + "con lo que se espera recibir: compras, un pedido o líneas a mano")
     public RecepcionVista registrar(@RequestBody RecepcionesServicio.RecepcionDatos d) {
         return recepciones.registrar(d);
+    }
+
+    @PutMapping("/{id}/llegada-esperada")
+    @PreAuthorize("hasAnyAuthority('COMPRAS:GESTIONAR', 'COMPRAS:RECIBIR')")
+    @Operation(summary = "Cambia o quita la fecha esperada de llegada de una recepción en camino o en el terminal")
+    public RecepcionVista cambiarLlegadaEsperada(@PathVariable UUID id,
+                                                 @RequestBody(required = false) LlegadaEsperada d) {
+        return recepciones.cambiarLlegadaEsperada(id, d == null ? null : d.llegadaEsperada());
     }
 
     @PostMapping("/{id}/contenido")
