@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { agregar, borrarVentas, elegirCliente, guardarVenta, intentar, leerCantidad, leerVenta, parecePendiente, ponerCantidad, rechazada, seMide, seSabeQueNo, VACIA } from './venta'
+import { agregar, borrarVentas, elegirCliente, elegirEmpleado, guardarVenta, intentar, leerCantidad, leerVenta, paraCalcular, parecePendiente, ponerCantidad, ponerCupon, rebajar, rechazada, seMide, seSabeQueNo, VACIA } from './venta'
 
 const arroz = { productoId: 'a', nombre: 'Arroz 5 kg', decimales: false }
 const queso = { productoId: 'q', nombre: 'Queso', decimales: true }
@@ -62,4 +62,28 @@ test('se recupera al recargar, con su intento, y un guardado dañado no estorba'
   guardarVenta(a, 'k', VACIA)
   expect(m.size).toBe(0)
   for (const roto of ['{', 'null', '5', '{}']) { m.set('k', roto); expect(leerVenta(a, 'k')).toEqual(VACIA) }
+})
+
+test('la rebaja vale para su cantidad y viaja como descuento', () => {
+  const v = rebajar(agregar(VACIA, arroz), 'a', 550)
+  expect(paraCalcular(v)).toEqual({ lineas: [{ productoId: 'a', cantidad: 1, descuento: 5.5 }] })
+  expect(ponerCantidad(v, 'a', 1).lineas[0]!.rebaja).toBe(550)
+  expect([ponerCantidad(v, 'a', 2), agregar(v, arroz), rebajar(v, 'a')].map((x) => x.lineas[0]!.rebaja)).toEqual([undefined, undefined, undefined])
+  expect(paraCalcular(ponerCupon(v, 'HOLA')).cupon).toBe('HOLA')
+  expect(rebajar(intentar(v, {}, 'k'), 'a', 100).lineas[0]!.rebaja).toBe(550)
+})
+
+test('compra un cliente o alguien del equipo, no los dos', () => {
+  const ana = { id: 'e', nombre: 'Ana', soyYo: false, descuento: 10, aplica: true }
+  const v = elegirEmpleado(elegirCliente(agregar(VACIA, arroz), { id: 'c', nombre: 'Rosa' }), ana)
+  expect([v.cliente, paraCalcular(v).empleadoId, paraCalcular(v).aplicarDescuentoPersonal]).toEqual([null, 'e', true])
+  expect(paraCalcular(elegirEmpleado(v, { ...ana, aplica: false })).aplicarDescuentoPersonal).toBe(false)
+  expect(paraCalcular(elegirCliente(v, null)).empleadoId).toBeUndefined()
+})
+
+test('una venta guardada antes de las rebajas, los cupones y el equipo se sigue calculando', () => {
+  const { cupon: _, empleado: __, ...antes } = agregar(VACIA, arroz)
+  const v = antes as typeof VACIA
+  expect(paraCalcular(v)).toEqual({ lineas: [{ productoId: 'a', cantidad: 1 }] })
+  expect(agregar(v, arroz).lineas[0]!.cantidad).toBe(2)
 })

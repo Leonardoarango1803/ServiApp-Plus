@@ -16,13 +16,16 @@ export class ErrorApi extends Error {
   readonly codigo: string
   /** Qué está mal en cada línea o campo, si el backend lo dice. */
   readonly errores: Detalle[]
+  /** Lo demás que envía el backend, como los cobros que impiden anular una venta. */
+  readonly extra: Problema
 
-  constructor(estado: number, codigo: string, mensaje: string, errores: Detalle[] = []) {
+  constructor(estado: number, codigo: string, mensaje: string, errores: Detalle[] = [], extra: Problema = {}) {
     super(mensaje)
     this.name = 'ErrorApi'
     this.estado = estado
     this.codigo = codigo
     this.errores = errores
+    this.extra = extra
   }
 }
 
@@ -45,7 +48,7 @@ export function errorDe(respuesta: Response, cuerpo: unknown): ErrorApi {
   }
   // Lo que explica el negocio (4xx con código) ya viene en palabras del usuario.
   if (estado < 500 && codigo && p.detail) {
-    return new ErrorApi(estado, codigo, p.detail, Array.isArray(p.errores) ? p.errores as Detalle[] : [])
+    return new ErrorApi(estado, codigo, p.detail, Array.isArray(p.errores) ? p.errores as Detalle[] : [], p)
   }
   const id = p.idSolicitud ?? respuesta.headers.get('X-Id-Solicitud')
   return new ErrorApi(estado, codigo,

@@ -54,7 +54,7 @@ export function Perfil({ sesion }: { sesion: Sesion }) {
             </>
           )}
           <p className="error" role="alert">{error}</p>
-          {pendiente && <p className="nota" role="alert">Hay una venta sin respuesta, o mercadería que no sabemos si se registró. Compruébala antes de salir. Si sales, solo tú podrás comprobarla, en esta misma pestaña.</p>}
+          {pendiente && <p className="nota" role="alert">Hay una venta sin respuesta, o un cobro, una devolución o mercadería que no sabemos si se registró. Compruébala antes de salir. Si sales, solo tú podrás comprobarla, en esta misma pestaña.</p>}
           <div className="acciones">
             <button type="button" className="linea" disabled={ocupado}
               onClick={() => { if (!pendiente && hayPendiente(sessionStorage, sesion.personaId)) setPendiente(true); else void gestor.salir() }}>

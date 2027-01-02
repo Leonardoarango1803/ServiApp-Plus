@@ -5,26 +5,27 @@ import { Icono } from '../../base/Icono'
 import { Fallo } from '../../base/Piezas'
 import { aCentimos, texto, type Centimos } from '../../base/dinero'
 import { useTrabajo } from '../../marco/trabajo'
+import { Cantidad } from './Cantidad'
 import { Clientes } from './Clientes'
 import { Cobro, Registrada, SinRespuesta } from './Cobro'
-import { elegirCliente, leerCantidad, ponerCantidad, VACIA, type Hecha, type Linea, type Venta } from './venta'
+import { PonerCupon, porQueNo, Rebajar } from './Ajustes'
+import { elegirCliente, elegirEmpleado, paraCalcular, ponerCantidad, ponerCupon, rebajar, VACIA, type Hecha, type Linea, type Reglas, type Venta } from './venta'
 
 type Calculo = Awaited<ReturnType<typeof pedirCalculo>>
-const pedirCalculo = (sedeId: string, lineas: Linea[]) => datos(api.POST('/api/v1/ventas/calculo', {
-  body: { sedeId, lineas: lineas.map(({ productoId, cantidad }) => ({ productoId, cantidad })) } }))
+const pedirCalculo = (sedeId: string, venta: Venta) => datos(api.POST('/api/v1/ventas/calculo', { body: { sedeId, ...paraCalcular(venta) } }))
 
 /** Total y promociones que calcula el backend para lo que hay ahora en la venta. */
-function useCalculo(sedeId: string, lineas: Linea[]) {
+function useCalculo(sedeId: string, venta: Venta) {
   const [vuelta, setVuelta] = useState(0)
-  const huella = JSON.stringify([vuelta, lineas.map((l) => [l.productoId, l.cantidad])])
+  const huella = JSON.stringify([vuelta, paraCalcular(venta)])
   const [hecho, setHecho] = useState<{ huella: string; calculo?: Calculo; error?: string }>({ huella: '' })
-  const actuales = useRef(lineas)
-  actuales.current = lineas
+  const actual = useRef(venta)
+  actual.current = venta
   useEffect(() => {
-    if (!actuales.current.length) return
+    if (!actual.current.lineas.length) return
     let vigente = true
     const t = setTimeout(() => {
-      pedirCalculo(sedeId, actuales.current).then(
+      pedirCalculo(sedeId, actual.current).then(
         (calculo) => { if (vigente) setHecho({ huella, calculo }) },
         (e: unknown) => { if (vigente) setHecho({ huella, error: mensajeDe(e) }) })
     }, 300)
@@ -35,16 +36,19 @@ function useCalculo(sedeId: string, lineas: Linea[]) {
     otra: () => setVuelta((n) => n + 1) }
 }
 
-export function PanelVenta({ venta, cambiar, avisar, alVender, impide }: {
+export function PanelVenta({ venta, cambiar, avisar, alVender, impide, reglas }: {
+  reglas: Reglas
   venta: Venta; cambiar: (f: (v: Venta) => Venta) => void; avisar: (t: string) => void; alVender: () => void
   impide: (productoId: string, cantidad: number) => string
 }) {
   const { sede, puede } = useTrabajo()
-  const { calculo, alDia, error, otra } = useCalculo(sede.id, venta.lineas)
+  const { calculo, alDia, error, otra } = useCalculo(sede.id, venta)
   const [abierto, setAbierto] = useState(false)
   const [cobrando, setCobrando] = useState(false)
   const [enviando, setEnviando] = useState(false)
   const [eligiendo, setEligiendo] = useState(false)
+  const [rebajando, setRebajando] = useState<Linea | null>(null)
+  const [conCupon, setConCupon] = useState(false)
   const { hecha } = venta
   const titulo = useRef<HTMLHeadingElement>(null)
   const total: Centimos = aCentimos(calculo?.total ?? 0)
@@ -66,7 +70,11 @@ export function PanelVenta({ venta, cambiar, avisar, alVender, impide }: {
     const no = n === null ? `Revisa la cantidad de ${l.nombre}${l.decimales ? '.' : ': se vende por unidades enteras.'}`
       : n > l.cantidad ? impide(l.productoId, n) : ''
     if (no) { malas.current.set(l.productoId, no); avisar(no) }
-    else { malas.current.delete(l.productoId); cambiar((v) => ponerCantidad(v, l.productoId, n!)) }
+    else {
+      malas.current.delete(l.productoId)
+      if (l.rebaja && n && n !== l.cantidad) avisar(`Cambió la cantidad de ${l.nombre}: se quitó su rebaja.`)
+      cambiar((v) => ponerCantidad(v, l.productoId, n!))
+    }
     return !no
   }
   function cobrar() {
@@ -75,11 +83,20 @@ export function PanelVenta({ venta, cambiar, avisar, alVender, impide }: {
     else setCobrando(true)
   }
   const delProducto = (id: string) => (calculo?.lineas ?? []).filter((x) => x.productoId === id)
-  const cliente = (bloqueado = false) => puede('VENTAS:VER') && (
+  // Con un cupón que no se aplicó no se cobra: el cliente espera ese descuento.
+  const cuponMal = !!venta.cupon && !!calculo && alDia && !calculo.cupon?.aplicado
+  const importe = (x: { subtotal?: number; descuento?: number }) => aCentimos(x.subtotal ?? 0) + aCentimos(x.descuento ?? 0)
+  const e = venta.empleado
+  const cliente = (bloqueado = false) => puede('VENTAS:VER') && (<>
     <button type="button" className="cliente" disabled={bloqueado} onClick={() => setEligiendo(true)}>
-      <Icono nombre="personal" /><span>{venta.cliente?.nombre ?? 'Clientes varios'}</span><Icono nombre="siguiente" />
+      <Icono nombre="personal" /><span>{venta.empleado ? <>{venta.empleado.nombre}<small className="tenue"> del equipo</small></> : venta.cliente?.nombre ?? 'Clientes varios'}</span><Icono nombre="siguiente" />
     </button>
-  )
+    {e && e.descuento > 0 && (
+      <label className="casilla"><input type="checkbox" checked={e.aplica} disabled={bloqueado}
+        onChange={(x) => cambiar((v) => elegirEmpleado(v, { ...e, aplica: x.target.checked }))} />Con su descuento de {e.descuento} %</label>
+    )}
+    {e?.soyYo && <p className="nota">Te estás cobrando a ti. La venta queda a tu nombre.</p>}
+  </>)
 
   return (
     <>
@@ -96,10 +113,10 @@ export function PanelVenta({ venta, cambiar, avisar, alVender, impide }: {
             <Icono nombre="cerrar" /></button>
         </div>
         {paso === 'hecha' && <Registrada hecha={hecha!} alSeguir={nueva} />}
-        {paso === 'duda' && <SinRespuesta venta={venta} cambiar={cambiar} alTerminar={terminar}
+        {paso === 'duda' && <SinRespuesta comprobantes={reglas.comprobantes} venta={venta} cambiar={cambiar} alTerminar={terminar}
           alRechazo={(m) => { avisar(m); otra() }} />}
         {paso === 'cobro' && (
-          <Cobro venta={venta} total={total} alDia={alDia} error={error} recalcular={otra} cambiar={cambiar} cliente={cliente}
+          <Cobro comprobantes={reglas.comprobantes} venta={venta} total={total} alDia={alDia && !cuponMal} error={error} recalcular={otra} cambiar={cambiar} cliente={cliente}
             alEnviar={setEnviando} alTerminar={terminar} alVolver={() => setCobrando(false)} />
         )}
         {paso === 'venta' && (
@@ -112,15 +129,33 @@ export function PanelVenta({ venta, cambiar, avisar, alVender, impide }: {
                 const promo = partes.find((x) => x.promocion)?.promocion
                 return (
                   <li key={l.productoId}>
-                    <div><b>{l.nombre}</b>{promo && alDia && <small className="promo">{promo}</small>}</div>
+                    <div><b>{l.nombre}</b>{promo && alDia && <small className="promo">{promo}</small>}
+                      {alDia && partes.some((x) => x.origenDescuento === 'PERSONAL' && x.descuento) && <small className="promo">Descuento de personal</small>}</div>
                     <b className={alDia ? 'monto' : 'monto viejo'}>
                       {partes.length ? texto(partes.reduce((s, x) => s + aCentimos(x.subtotal ?? 0), 0)) : '…'}</b>
-                    <Cantidad linea={l} alCambiar={(n) => cantidad(l, n)} />
+                    <Cantidad nombre={l.nombre} decimales={l.decimales} cantidad={l.cantidad} alCambiar={(n) => cantidad(l, n)} />
+                    {(l.rebaja || puede('VENTAS:DESCONTAR')) && (
+                      <div className="rebaja">
+                        {l.rebaja && <small className="promo">Rebaja de {texto(l.rebaja)}</small>}
+                        {puede('VENTAS:DESCONTAR') && <button type="button" className="enlace" disabled={!alDia || !partes.length} onClick={() => setRebajando(l)}
+                          aria-label={`${l.rebaja ? 'Cambiar la rebaja de' : 'Rebajar'} ${l.nombre}`}>{l.rebaja ? 'Cambiar' : 'Rebajar'}</button>}
+                        {l.rebaja && <button type="button" className="enlace" aria-label={`Quitar la rebaja de ${l.nombre}`}
+                          onClick={() => cambiar((v) => rebajar(v, l.productoId))}>Quitar</button>}
+                      </div>
+                    )}
                   </li>
                 )
               })}
             </ul>
             {error && <Fallo error={error} otra={otra} />}
+            {unidades > 0 && (venta.cupon ? (
+              <div className="cupon" role="status">
+                <span>Cupón {venta.cupon}{alDia && calculo && (cuponMal
+                  ? <small className="poco">No se aplicó: {porQueNo(calculo.cupon?.motivo, texto(aCentimos(calculo.cupon?.falta ?? 0)))}.</small>
+                  : <small className="promo">Descuenta {texto(aCentimos(calculo.descuentoCupon ?? 0))}</small>)}</span>
+                <button type="button" className="enlace" aria-label="Quitar el cupón" onClick={() => cambiar((v) => ponerCupon(v, ''))}>Quitar</button>
+              </div>
+            ) : reglas.cupones && <button type="button" className="enlace" onClick={() => setConCupon(true)}>Agregar cupón</button>)}
             <div className="total">
               {unidades > 0 && (
                 <p aria-live="polite" className={alDia ? '' : 'viejo'}>
@@ -130,38 +165,19 @@ export function PanelVenta({ venta, cambiar, avisar, alVender, impide }: {
                 <p className="tenue chico"><span>Descuento incluido</span><span>{texto(aCentimos(calculo!.descuento!))}</span></p>
               )}
               {/* No espera al total nuevo: al escribir una cantidad y tocar aquí, el toque se perdería. Confirmar sí espera. */}
-              <button type="button" className="boton" disabled={!unidades || !calculo || !!error} onClick={cobrar}>Cobrar</button>
+              <button type="button" className="boton" disabled={!unidades || !calculo || !!error || cuponMal} onClick={cobrar}>Cobrar</button>
             </div>
           </>
         )}
       </aside>
-      {eligiendo && <Clientes elegido={venta.cliente} alCerrar={() => setEligiendo(false)}
-        alElegir={(c) => { cambiar((v) => elegirCliente(v, c)); setEligiendo(false) }} />}
+      {conCupon && <PonerCupon alCerrar={() => setConCupon(false)} alAplicar={(c) => { cambiar((v) => ponerCupon(v, c)); setConCupon(false) }} />}
+      {rebajando && <Rebajar nombre={rebajando.nombre} rebaja={rebajando.rebaja} alCerrar={() => setRebajando(null)}
+        importe={delProducto(rebajando.productoId).reduce((s, x) => s + importe(x), 0)}
+        pierde={delProducto(rebajando.productoId).map((x) => (x.promocion ? `la promoción «${x.promocion}»` : x.origenDescuento === 'PERSONAL' && x.descuento && 'el descuento de personal')).find(Boolean) || undefined}
+        alAplicar={(r) => { cambiar((v) => rebajar(v, rebajando.productoId, r)); setRebajando(null) }} />}
+      {eligiendo && <Clientes elegido={venta.cliente} empleadoId={venta.empleado?.id} alCerrar={() => setEligiendo(false)}
+        alElegir={(c) => { cambiar((v) => elegirCliente(v, c)); setEligiendo(false) }}
+        alEquipo={(c) => { cambiar((v) => elegirEmpleado(v, c)); setEligiendo(false) }} />}
     </>
-  )
-}
-
-function Cantidad({ linea, alCambiar }: { linea: Linea; alCambiar: (n: number | null) => boolean }) {
-  const [escrita, setEscrita] = useState<string | null>(null)
-  const [mal, setMal] = useState(false)
-  function aplicar() {
-    if (escrita === null) return
-    poner(leerCantidad(escrita, linea.decimales), true)
-  }
-  /** Con los botones, un tope de stock deja la cantidad como estaba; lo escrito queda a la vista para corregirlo. */
-  function poner(n: number | null, aMano = false) {
-    const vale = alCambiar(n)
-    setMal(aMano && !vale)
-    if (vale || !aMano) setEscrita(null)
-  }
-  return (
-    <div className="cantidad">
-      <button type="button" className="redondo" aria-label={linea.cantidad > 1 ? `Quitar uno de ${linea.nombre}` : `Quitar ${linea.nombre}`}
-        onClick={() => poner(linea.cantidad > 1 ? Math.round((linea.cantidad - 1) * 1000) / 1000 : 0)}>−</button>
-      <input aria-label={`Cantidad de ${linea.nombre}`} aria-invalid={mal || undefined} inputMode={linea.decimales ? 'decimal' : 'numeric'}
-        value={escrita ?? String(linea.cantidad)} onChange={(e) => setEscrita(e.target.value)} onFocus={(e) => e.target.select()}
-        onBlur={aplicar} onKeyDown={(e) => { if (e.key === 'Enter') aplicar() }} />
-      <button type="button" className="redondo" aria-label={`Agregar uno de ${linea.nombre}`} onClick={() => poner(linea.cantidad + 1)}>+</button>
-    </div>
   )
 }

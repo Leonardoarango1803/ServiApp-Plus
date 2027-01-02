@@ -56,6 +56,7 @@ export function Pestanas() {
   const partes: (Pestana | false)[] = [
     codigos.includes('VENTAS') && puede('VENTAS:CREAR') && ['/ventas', 'Vender', 'ventas'],
     codigos.includes('VENTAS') && puede('VENTAS:VER') && ['/ventas/lista', 'Ventas', 'factura'],
+    codigos.includes('VENTAS') && (puede('VENTAS:CUENTAS') || puede('VENTAS:COBRAR')) && ['/ventas/por-cobrar', 'Por cobrar', 'dinero'],
     codigos.includes('CAJA') && puede('CAJA:VER') && ['/caja', 'Caja', 'caja'],
   ]
   return <Barra etiqueta="Ventas y caja" hijasDe="/ventas" partes={partes.filter((x) => x !== false)} />

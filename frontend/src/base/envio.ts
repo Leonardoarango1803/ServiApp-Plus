@@ -40,7 +40,9 @@ export async function repetir<T>(enviar: () => Promise<T>, pendiente: (e: unknow
 export const PREFIJO_VENTA = 'serviapp.venta/'
 export const PREFIJO_MERCADERIA = 'serviapp.mercaderia/'
 export const PREFIJO_COMBINACIONES = 'serviapp.combinaciones/'
-const PREFIJOS = [PREFIJO_VENTA, PREFIJO_MERCADERIA, PREFIJO_COMBINACIONES]
+/** Cobros de deudas y devoluciones. */
+export const PREFIJO_DINERO = 'serviapp.dinero/'
+const PREFIJOS = [PREFIJO_DINERO, PREFIJO_VENTA, PREFIJO_MERCADERIA, PREFIJO_COMBINACIONES]
 
 function espera(almacen: Storage, llave: string): boolean {
   try {

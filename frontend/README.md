@@ -1,6 +1,6 @@
 # ServiApp Plus: aplicación web
 
-React con TypeScript y Vite. Hoy permite entrar, crear o recuperar la contraseña, aceptar una invitación, elegir empresa, cambiarla, salir y ver el menú según los permisos. El equipo de ServiApp Plus entra a Gestión de empresas (`/gestion`). Tienen pantalla Ventas (`/ventas`, `/ventas/lista`) y Caja (`/caja`, `/caja/cierre`). Productos y almacén está en `/inventario`: lista, ficha, ingresar, pasar a la tienda y contar. Los demás módulos y las secciones de Gestión todavía no.
+React con TypeScript y Vite. Hoy permite entrar, crear o recuperar la contraseña, aceptar una invitación, elegir empresa, cambiarla, salir y ver el menú según los permisos. El equipo de ServiApp Plus entra a Gestión de empresas (`/gestion`). Tienen pantalla Ventas (`/ventas`, `/ventas/lista`, `/ventas/por-cobrar`) y Caja (`/caja`, `/caja/cierre`). Productos y almacén está en `/inventario`: lista, ficha, ingresar, pasar a la tienda y contar. Los demás módulos y las secciones de Gestión todavía no.
 
 ## Desarrollo
 
@@ -20,7 +20,7 @@ La cookie de sesión solo viaja por HTTPS. Los navegadores aceptan `localhost` c
 | Orden | Qué hace |
 |---|---|
 | `npm run tipos` | Revisa los tipos |
-| `npm test` | Pruebas de la sesión, la contraseña, el menú, el tema, el dinero, la venta a medias, las combinaciones y la mercadería |
+| `npm test` | Pruebas de la sesión, la contraseña, el menú, el tema, el dinero, la venta a medias, las deudas, las combinaciones y la mercadería |
 | `npm run build` | Revisa los tipos y genera `dist/` |
 | `npm run contrato` | Regenera `src/api/esquema.d.ts` desde el backend en marcha (`API=…` para otra dirección) |
 | `npm run e2e -- --trace off` | Pruebas en un navegador contra el backend real |
@@ -46,6 +46,8 @@ src/
 - **Tras un corte solo se repiten solas las consultas.** Lo que registra algo espera a que la persona lo pida, y debe llevar `Idempotency-Key`.
 - **Lo que no tiene clave, se comprueba.** Los movimientos de caja todavía no la aceptan (#72): tras un corte se vuelve a leer la caja y solo se envía otra vez si la persona lo decide.
 - **Lo que mueve stock usa `base/envio.ts`**, igual que una venta: una clave por operación, guardada en la pestaña hasta saber si se registró.
+- **Cobrar una deuda o devolver usa `useUnico`** (`base/useUnico.tsx`), que hace lo mismo con dinero. Mientras una operación esté sin respuesta, no se empieza otra del mismo tipo.
+- **Lo que la empresa contrató se pregunta al módulo.** El menú trae solo lo que la persona puede abrir: que un cajero no tenga Facturación en el menú no dice si la empresa emite boletas. Eso sale de `GET /ventas/configuracion`.
 - **Guardar una ficha reemplaza todos sus datos.** Antes se vuelve a leer y, si otra persona la cambió, se muestra qué cambió. El costo y el precio solo se envían si se tocaron.
 - **Toda foto se vuelve a generar antes de subirla** (`productos/imagen.ts`), para quitar la ubicación que guarda la cámara.
 - **El dinero se suma en céntimos enteros** (`base/dinero.ts`). Los totales y promociones los calcula el backend.

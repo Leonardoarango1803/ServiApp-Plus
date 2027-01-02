@@ -93,13 +93,22 @@ El primer cambio, `vender-y-cerrar-caja`, tiene Vender, tallas, cliente, cobro, 
 - Con el total del día, las ventas se anotan al cerrar la caja. El formulario aparte va en el tercer cambio.
 - Los adelantos al personal y los depósitos a una cuenta no salen en Egreso: necesitan elegir a la persona o la cuenta.
 
+El segundo, `devolver-y-cobrar-despues`, agrega Por cobrar, devolver, la venta al equipo, la rebaja a mano y los cupones. Se aparta del prototipo en esto:
+
+- El recibo del cobro todavía no se imprime.
+- Lo que alguien del equipo ya tiene por descontar no se muestra antes de confirmar. Si pasa de su próximo pago, se avisa al terminar.
+- Cobrarse a uno mismo se avisa, pero la venta no queda marcada.
+- Lo devuelto vuelve a estar disponible. Si tiene una falla, la pantalla pide apartarlo.
+- Cambiar la cantidad de un producto quita su rebaja y lo avisa.
+- Quien cobra sin permiso para ver las cuentas busca al cliente y ve solo cuánto debe en total.
+
 ## Por definir
 
 Falta en el backend:
 
 - **Efectivo recibido y vuelto:** no se guardan. La pantalla los calcula y se pierden al terminar.
 - **Venta a uno mismo:** el servidor no la marca.
-- **Buscar al equipo:** la lista de empleados y lo que tienen por descontar piden el permiso de ver personal, que también muestra cuánto gana cada uno. El cajero necesita solo los nombres y ese total.
+- **Lo que el equipo tiene por descontar:** pide el permiso de ver personal, que también muestra cuánto gana cada uno. El cajero recibe solo los nombres.
 - **Venta en espera:** no existe. Si se guardara solo en el equipo, otra caja no podría retomarla.
 - **Cambio de un producto:** no existe. Hoy serían una devolución y una venta aparte, sin unir, y la caja movería el importe completo en vez de la diferencia.
 - **Permiso para cambiar:** devolver exige el permiso de anular ventas, que el cajero no tiene. El cambio sin salida de dinero necesita uno propio.

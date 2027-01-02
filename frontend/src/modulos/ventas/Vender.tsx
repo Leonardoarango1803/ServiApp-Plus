@@ -16,7 +16,7 @@ import { buscar, type Modelo, type Producto, type Tarjeta } from './estante'
 import { impide, queda } from './queda'
 import { PanelVenta } from './PanelVenta'
 import { Tallas } from './Tallas'
-import { agregar, guardarVenta, leerVenta, llaveVenta, seMide, type Venta } from './venta'
+import { agregar, guardarVenta, leerVenta, llaveVenta, seMide, type Reglas, type Venta } from './venta'
 
 export function Vender() {
   useTitulo('Vender')
@@ -24,11 +24,11 @@ export function Vender() {
   const { datos: reglas, error, otra } = useCarga(sede.id, async () => {
     const query = { sedeId: sede.id }
     const [modo, negativo, unidades] = await Promise.all([
-      puede('VENTAS:VER') ? datos(api.GET('/api/v1/ventas/configuracion', { params: { query } })) : null,
+      datos(api.GET('/api/v1/ventas/configuracion', { params: { query } })),
       datos(api.GET('/api/v1/parametros/{codigo}', { params: { path: { codigo: 'PERMITIR_STOCK_NEGATIVO' }, query } })),
       pedirLista('UNIDAD_MEDIDA'),
     ])
-    return { modo: modo?.modo, negativo: negativo.valor === 'true',
+    return { modo: modo.modo, contratado: { comprobantes: modo.comprobantes ?? false, cupones: modo.cupones ?? false }, negativo: negativo.valor === 'true',
       medidas: new Set(unidades.filter((u) => seMide(u.atributos?.codigoSunat)).map((u) => u.codigo!)) }
   })
   if (error) return <Fallo error={error} otra={() => void otra()} />
@@ -41,10 +41,10 @@ export function Vender() {
       </Mensaje>
     )
   }
-  return <Mostrador negativo={reglas.negativo} medidas={reglas.medidas} />
+  return <Mostrador contratado={reglas.contratado} negativo={reglas.negativo} medidas={reglas.medidas} />
 }
 
-function Mostrador({ negativo, medidas }: { negativo: boolean; medidas: Set<string> }) {
+function Mostrador({ contratado, negativo, medidas }: { contratado: Reglas; negativo: boolean; medidas: Set<string> }) {
   const { sesion, sede } = useTrabajo()
   const llave = llaveVenta(sesion.personaId, sesion.empresaId!, sede.id)
   const [venta, setVenta] = useState(() => leerVenta(sessionStorage, llave))
@@ -69,8 +69,10 @@ function Mostrador({ negativo, medidas }: { negativo: boolean; medidas: Set<stri
     if (ahora.current.intento) return avisar('Termina primero la venta que estás cobrando.')
     const no = impide(p, enVenta(p.id!), 1, negativo)
     if (no) return avisar(no)
+    const habia = ahora.current.lineas.find((l) => l.productoId === p.id)?.rebaja
     cambiar((v) => agregar(v, { productoId: p.id!, nombre: nombreDe(p), decimales: medidas.has(p.unidad ?? '') }))
-    avisar(`Agregado: ${nombreDe(p)}`, 2000)
+    if (habia) avisar(`Cambió la cantidad de ${nombreDe(p)}: se quitó su rebaja.`)
+    else avisar(`Agregado: ${nombreDe(p)}`, 2000)
   }
 
   const { buscador, leer } = useLector(async (codigo) => {
@@ -101,7 +103,7 @@ function Mostrador({ negativo, medidas }: { negativo: boolean; medidas: Set<stri
           else if (t.productos?.[0]) poner(t.productos[0])
         }} />
       </section>
-      <PanelVenta venta={venta} cambiar={cambiar} avisar={avisar} alVender={() => setVuelta((n) => n + 1)}
+      <PanelVenta reglas={contratado} venta={venta} cambiar={cambiar} avisar={avisar} alVender={() => setVuelta((n) => n + 1)}
         impide={(id, cantidad) => {
           const p = vistos.current.get(id)
           return p ? impide(p, 1, cantidad - 1, negativo) : ''

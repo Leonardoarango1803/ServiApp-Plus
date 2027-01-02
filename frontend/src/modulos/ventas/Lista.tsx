@@ -5,13 +5,16 @@ import type { components } from '../../api/esquema'
 import { Dialogo } from '../../base/Dialogo'
 import { Icono } from '../../base/Icono'
 import { useTitulo } from '../../base/Mensaje'
-import { Fallo } from '../../base/Piezas'
+import { Fallo, useAviso } from '../../base/Piezas'
 import { aCentimos, texto } from '../../base/dinero'
 import { cuando } from '../../base/fechas'
 import { useCarga } from '../../base/useCarga'
 import { useTrabajo } from '../../marco/trabajo'
 import { atributo, pedirCajas, pedirLista, type Item } from '../caja/caja'
 import { destino } from '../caja/destino'
+import { EnDuda } from '../../base/useUnico'
+import { DetalleCobro } from './Deudor'
+import { Devolver, sePuedeDevolver, useDevolucion } from './Devolver'
 
 type Fila = components['schemas']['pe.gestion.ventas.servicio.ListaVentasServicio.VentaFila']
 type Detallada = components['schemas']['pe.gestion.ventas.servicio.VentasServicio.VentaVista']
@@ -34,6 +37,12 @@ export function Lista() {
     datos(api.GET('/api/v1/ventas', { params: { query: { sedeId: sede.id, tamano,
       ...(medio ? { medioPago: medio } : {}), ...(estado ? { estado } : {}) } } })))
   const nombre = (codigo?: string) => medios?.find((m) => m.codigo === codigo)?.nombre ?? codigo
+  const { aviso, avisar } = useAviso()
+  const devolucion = useDevolucion((d) => {
+    setAbierta(null)
+    avisar(`Devolución registrada.${(d.efectivo ?? 0) > 0 ? ` Entrega ${texto(aCentimos(d.efectivo!))} en efectivo.` : ''}${d.aviso ? ` ${d.aviso}` : ''}`, 10_000)
+    void otra()
+  })
 
   async function buscar(e: FormEvent) {
     e.preventDefault()
@@ -50,6 +59,7 @@ export function Lista() {
   return (
     <section className="hojas">
       <h1 className="titular">Ventas de hoy</h1>
+      {devolucion.duda && <section className="panel vidrio" aria-label="Devolución sin respuesta"><EnDuda duda={devolucion.duda} donde="la venta" /></section>}
       <form className="buscador vidrio" role="search" onSubmit={(e) => void buscar(e)}>
         <Icono nombre="buscar" />
         <input type="search" aria-label="Número de venta o de comprobante" placeholder="Número de venta o de comprobante"
@@ -78,7 +88,8 @@ export function Lista() {
         )}
         {tamano >= 100 && (ventas?.total ?? 0) > 100 && <p className="tenue chico">Se ven las últimas 100. Busca las demás por su número.</p>}
       </div>
-      {abierta && <Detalle {...abierta} medios={medios ?? []} alCerrar={() => setAbierta(null)} alAnular={() => void otra()} />}
+      {aviso}
+      {abierta && <Detalle {...abierta} devolucion={devolucion} medios={medios ?? []} alCerrar={() => setAbierta(null)} alAnular={() => void otra()} />}
     </section>
   )
 }
@@ -100,18 +111,21 @@ function Renglon({ v, nombre, alAbrir }: { v: Fila; nombre: (c?: string) => stri
   )
 }
 
-function Detalle({ id, comprobante, medios, alCerrar, alAnular }: {
+function Detalle({ id, comprobante, medios, devolucion, alCerrar, alAnular }: {
+  devolucion: ReturnType<typeof useDevolucion>
   id: string; comprobante?: string; medios: Item[]; alCerrar: () => void; alAnular: () => void
 }) {
   const { puede } = useTrabajo()
   const pedir = () => datos(api.GET('/api/v1/ventas/{id}', { params: { path: { id } } }))
   const { datos: v, error, otra } = useCarga(id, pedir)
   const [anulando, setAnulando] = useState(false)
+  const [devolviendo, setDevolviendo] = useState(false)
   const nombre = (codigo?: string) => medios.find((m) => m.codigo === codigo)?.nombre ?? codigo
   if (v && anulando) {
     return <Anular venta={v} medios={medios} pedir={pedir} alCerrar={alCerrar}
       alTerminar={() => { setAnulando(false); void otra(); alAnular() }} />
   }
+  if (v && devolviendo && !devolucion.duda) return <Devolver venta={v} medios={medios} unico={devolucion} alCerrar={alCerrar} />
   const s = seña(v?.estado, !!v?.devoluciones?.length)
   return (
     <Dialogo titulo={v ? `Venta ${v.numero}` : 'Venta'} alCerrar={alCerrar}>
@@ -125,7 +139,8 @@ function Detalle({ id, comprobante, medios, alCerrar, alAnular }: {
             {(v.lineas ?? []).map((l, i) => (
               <li key={l.id ?? i}>
                 <div><b>{l.productoNombre}</b><small className="tenue">{l.cantidad} × {texto(aCentimos(l.precioUnitario ?? 0))}</small>
-                  {l.promocion && <small className="promo">{l.promocion}</small>}</div>
+                  {l.promocion && <small className="promo">{l.promocion}</small>}
+                  {(l.cantidadDevuelta ?? 0) > 0 && <small className="poco">{l.cantidadDevuelta === 1 ? '1 devuelto' : `${l.cantidadDevuelta} devueltos`}</small>}</div>
                 <b className="monto">{texto(aCentimos(l.subtotal ?? 0))}</b>
               </li>
             ))}
@@ -136,8 +151,11 @@ function Detalle({ id, comprobante, medios, alCerrar, alAnular }: {
             {(v.pagos ?? []).map((p, i) => <div key={i}><dt>{nombre(p.medioPago)}</dt><dd>{texto(aCentimos(p.monto ?? 0))}</dd></div>)}
           </dl>
           {v.aviso && <p className="nota">{v.aviso}</p>}
+          {(v.devoluciones ?? []).map((d) => <p key={d.id} className="nota">Se devolvieron {texto(aCentimos(d.total ?? 0))}, {cuando(d.fechaHora)}: {d.motivo}</p>)}
           {puede('VENTAS:ANULAR') && v.estado === 'CONFIRMADA' && (
-            <div className="acciones"><button type="button" className="linea alerta" onClick={() => setAnulando(true)}>Anular la venta</button></div>
+            <div className="acciones">
+              {sePuedeDevolver(v) && !devolucion.duda && <button type="button" className="linea" onClick={() => { devolucion.ponerError(''); setDevolviendo(true) }}>Devolver productos</button>}
+              <button type="button" className="linea alerta" onClick={() => setAnulando(true)}>Anular la venta</button></div>
           )}
         </>
       )}
@@ -153,6 +171,8 @@ function Anular({ venta, medios, pedir, alTerminar, alCerrar }: {
   const [motivo, setMotivo] = useState('')
   const [cajaId, setCajaId] = useState<string | null>(null)
   const [error, setError] = useState('')
+  const [cobros, setCobros] = useState<string[]>([])
+  const [viendo, setViendo] = useState('')
   const [ocupado, setOcupado] = useState(false)
   const enCurso = useRef(false)
   const con = (a: string) => (venta.pagos ?? []).filter((p) => { const m = medios.find((x) => x.codigo === p.medioPago); return m && atributo(m, a) })
@@ -181,7 +201,9 @@ function Anular({ venta, medios, pedir, alTerminar, alCerrar }: {
         const ahora = await pedir().catch(() => null)
         if (ahora?.estado === 'ANULADA') return alTerminar()
       }
-      setError(mensajeDe(x))
+      const conCobros = x instanceof ErrorApi && x.codigo === 'VENTA_CON_COBROS'
+      setCobros(conCobros && Array.isArray(x.extra.cobros) ? x.extra.cobros as string[] : [])
+      setError(conCobros ? 'El cliente ya pagó una parte de esta venta. Primero anula ese cobro y después la venta.' : mensajeDe(x))
     } finally {
       enCurso.current = false
       setOcupado(false)
@@ -209,8 +231,13 @@ function Anular({ venta, medios, pedir, alTerminar, alCerrar }: {
           <input id={id} required maxLength={200} autoComplete="off" value={motivo} onChange={(e) => setMotivo(e.target.value)} />
         </div>
         <p className="error" role="alert">{error}</p>
+        {(puede('VENTAS:COBRAR') || puede('VENTAS:CUENTAS')) && cobros.map((c, i) => (
+          <button key={c} type="button" className="linea" onClick={() => setViendo(c)}>Ver el cobro{cobros.length > 1 && ` ${i + 1}`}</button>
+        ))}
         <button className="boton" disabled={ocupado || !motivo.trim() || donde?.tipo === 'elegir'}>{ocupado ? 'Anulando…' : 'Anular la venta'}</button>
       </form>
+      {viendo && <DetalleCobro id={viendo} alCerrar={() => setViendo('')}
+        alAnular={() => { setViendo(''); setCobros(cobros.filter((c) => c !== viendo)); setError('') }} />}
     </Dialogo>
   )
 }

@@ -10,7 +10,7 @@ import { useCarga } from '../../base/useCarga'
 import { useTrabajo } from '../../marco/trabajo'
 import { atributo, pedirCajas, pedirLista } from '../caja/caja'
 import { destino, type Destino } from '../caja/destino'
-import { intentar, rechazada, VACIA, type Hecha, type Venta } from './venta'
+import { intentar, paraCalcular, rechazada, VACIA, type Hecha, type Venta } from './venta'
 
 type Cuerpo = components['schemas']['pe.gestion.ventas.web.VentasController.VentaSolicitud']
 
@@ -20,8 +20,8 @@ const enviar = (clave: string, cuerpo: unknown) => datos(api.POST('/api/v1/venta
 const dudoso = (e: unknown) => !(e instanceof ErrorApi) || parecePendiente(e.estado, e.codigo)
 
 /** Envía el cobro guardado, el mismo las veces que haga falta, y dice en qué quedó. */
-function useEnvio(cambiar: (f: (v: Venta) => Venta) => void, alTerminar: (h: Hecha) => void, comprobando = false) {
-  const { sede, puede, codigos } = useTrabajo()
+function useEnvio(cambiar: (f: (v: Venta) => Venta) => void, alTerminar: (h: Hecha) => void, comprobantes: boolean, comprobando = false) {
+  const { sede, puede } = useTrabajo()
   const enCurso = useRef(false)
   const [ocupado, setOcupado] = useState(false)
   async function mandar(intento: { clave: string; cuerpo: unknown }, cambio: Centimos | null, alFallar: (e: unknown, seSabe: boolean) => void) {
@@ -34,14 +34,14 @@ function useEnvio(cambiar: (f: (v: Venta) => Venta) => void, alTerminar: (h: Hec
       const v = await (comprobando ? repetir(una, dudoso) : una())
       let comprobante: string | undefined
       let sinEmitir: string | undefined
-      if (codigos.includes('FACTURACION') && puede('VENTAS:VER')) {
+      if (comprobantes && puede('VENTAS:VER')) {
         // La venta ya está hecha: si esto falla, solo no se ve el número del comprobante.
         const fila = await datos(api.GET('/api/v1/ventas/busqueda', { params: { query: { numero: String(v.numero), sedeId: sede.id } } }))
           .catch(() => null)
         comprobante = fila?.comprobante
         if (fila && !comprobante && pedido && pedido !== 'NINGUNO') sinEmitir = pedido.toLowerCase()
       }
-      alTerminar({ numero: v.numero ?? 0, total: aCentimos(v.total ?? 0), vuelto: cambio, aviso: v.aviso, comprobante, sinEmitir })
+      alTerminar({ numero: v.numero ?? 0, total: aCentimos(v.total ?? 0), vuelto: cambio, aviso: v.superaProximoPago ? 'Lo que tiene por descontar ya pasa de su próximo pago. Avísale.' : v.aviso, comprobante, sinEmitir })
     } catch (e) {
       const seSabe = e instanceof ErrorApi && (comprobando ? !dudoso(e) : seSabeQueNo(e.estado, e.codigo))
       if (seSabe) cambiar(rechazada)
@@ -61,30 +61,33 @@ const BILLETES = [1000, 2000, 5000, 10000, 20000]
 
 const llaveCaja = (sedeId: string) => `serviapp.caja/${sedeId}/${new Date().toDateString()}`
 
-export function Cobro({ venta, total, alDia, error, recalcular, cambiar, cliente, alEnviar, alTerminar, alVolver }: {
-  venta: Venta; total: Centimos; alDia: boolean; error?: string; recalcular: () => void
+export function Cobro({ comprobantes, venta, total, alDia, error, recalcular, cambiar, cliente, alEnviar, alTerminar, alVolver }: {
+  comprobantes: boolean; venta: Venta; total: Centimos; alDia: boolean; error?: string; recalcular: () => void
   cambiar: (f: (v: Venta) => Venta) => void; cliente: (bloqueado?: boolean) => ReactNode
   /** Mientras espera la respuesta la venta no se toca, pero todavía no es una venta sin respuesta. */
   alEnviar: (enviando: boolean) => void; alTerminar: (h: Hecha) => void; alVolver: () => void
 }) {
   const { sesion, sede, puede, codigos } = useTrabajo()
-  const [partes, setPartes] = useState<Parte[]>([])
+  const [todas, setPartes] = useState<Parte[]>([])
   const [recibido, setRecibido] = useState('')
   const [comprobante, setComprobante] = useState('')
   const [elegida, setElegida] = useState(() => sessionStorage.getItem(llaveCaja(sede.id)))
   const [fallo, setFallo] = useState<{ codigo: string; mensaje: string } | null>(null)
-  const { mandar, ocupado } = useEnvio(cambiar, alTerminar)
+  const { mandar, ocupado } = useEnvio(cambiar, alTerminar, comprobantes)
   const verCaja = codigos.includes('CAJA') && puede('CAJA:VER')
   const { datos: listos, error: sinMedios, otra } = useCarga(sede.id, async () => {
     const [medios, cajas] = await Promise.all([pedirLista('MEDIO_PAGO'), verCaja ? pedirCajas(sede.id) : null])
-    // El descuento por planilla necesita elegir al empleado, y el pago en línea no es de la tienda.
-    return { medios: medios.filter((m) => !atributo(m, 'planilla') && !atributo(m, 'enLinea')), cajas }
+    return { medios, cajas }
   })
   if (sinMedios) return <Fallo error={sinMedios} otra={() => void otra()} />
   if (!listos) return <p role="status" className="tenue">Abriendo…</p>
 
   const donde: Destino = listos.cajas ? destino(listos.cajas, sesion.personaId, elegida) : { tipo: 'caja' }
-  const medio = (codigo: string) => listos.medios.find((m) => m.codigo === codigo)!
+  // A su sueldo es para el equipo y a cuenta para clientes. El pago en línea no es de la tienda.
+  const medios = listos.medios.filter((m) => !atributo(m, 'enLinea') && !atributo(m, venta.empleado ? 'aCuenta' : 'planilla'))
+  // Al cambiar quién compra, un medio elegido puede dejar de estar.
+  const partes = todas.filter((p) => medios.some((m) => m.codigo === p.medio))
+  const medio = (codigo: string) => medios.find((m) => m.codigo === codigo)!
   const pagos = repartir(total, partes)
   const pendiente = falta(total, pagos)
   const efectivo = pagos.filter((p) => atributo(medio(p.medio), 'efectivo')).reduce((s, p) => s + p.monto, 0)
@@ -108,7 +111,7 @@ export function Cobro({ venta, total, alDia, error, recalcular, cambiar, cliente
     setFallo(null)
     const cuerpo: Cuerpo = {
       sedeId: sede.id,
-      lineas: venta.lineas.map(({ productoId, cantidad }) => ({ productoId, cantidad })),
+      ...paraCalcular(venta),
       // Una promoción puede dejar el total en 0, y el backend pide al menos un medio.
       pagos: (total === 0 ? pagos.slice(0, 1) : pagos.filter((p) => p.monto > 0)).map((p) => ({ medioPago: p.medio, monto: aSoles(p.monto) })),
       ...(venta.cliente ? { clienteId: venta.cliente.id } : {}),
@@ -139,9 +142,9 @@ export function Cobro({ venta, total, alDia, error, recalcular, cambiar, cliente
       <p className={`grande${alDia ? '' : ' viejo'}`} aria-live="polite">{texto(total)}</p>
       {error && <Fallo error={error} otra={recalcular} />}
       <div className="opciones juntas" role="group" aria-label="Medios de pago">
-        {listos.medios.map((m) => (
+        {medios.map((m) => (
           <button key={m.codigo} type="button" aria-pressed={partes.some((p) => p.medio === m.codigo)}
-            disabled={ocupado || (atributo(m, 'efectivo') && donde.tipo === 'ninguna')} onClick={() => alternar(m.codigo!)}>{m.nombre}</button>
+            disabled={ocupado || (atributo(m, 'efectivo') && donde.tipo === 'ninguna')} onClick={() => alternar(m.codigo!)}>{atributo(m, 'planilla') ? 'A su sueldo' : m.nombre}</button>
         ))}
       </div>
       {donde.tipo === 'ninguna' && (
@@ -175,7 +178,7 @@ export function Cobro({ venta, total, alDia, error, recalcular, cambiar, cliente
           {cambio !== null && cambio > 0 && <p className="vuelto" role="status"><span>Vuelto</span><b>{texto(cambio)}</b></p>}
         </>
       )}
-      {codigos.includes('FACTURACION') && (
+      {comprobantes && (
         <div className="opciones juntas" role="group" aria-label="Comprobante">
           {COMPROBANTES.map(([c, nombre]) => (
             <button key={c} type="button" aria-pressed={comprobante === c} disabled={ocupado}
@@ -194,11 +197,11 @@ export function Cobro({ venta, total, alDia, error, recalcular, cambiar, cliente
 }
 
 /** El cobro se envió y no hubo respuesta. Solo se puede repetir el mismo. */
-export function SinRespuesta({ venta, cambiar, alTerminar, alRechazo }: {
-  venta: Venta; cambiar: (f: (v: Venta) => Venta) => void; alTerminar: (h: Hecha) => void; alRechazo: (mensaje: string) => void
+export function SinRespuesta({ comprobantes, venta, cambiar, alTerminar, alRechazo }: {
+  comprobantes: boolean; venta: Venta; cambiar: (f: (v: Venta) => Venta) => void; alTerminar: (h: Hecha) => void; alRechazo: (mensaje: string) => void
 }) {
   const { puede } = useTrabajo()
-  const { mandar, ocupado } = useEnvio(cambiar, alTerminar, true)
+  const { mandar, ocupado } = useEnvio(cambiar, alTerminar, comprobantes, true)
   const [fallo, setFallo] = useState<{ mensaje: string; trabada: boolean } | null>(null)
   const [descartando, setDescartando] = useState(false)
   const respondidas = useRef(0)

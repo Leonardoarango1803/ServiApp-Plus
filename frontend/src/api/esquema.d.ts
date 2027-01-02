@@ -1464,6 +1464,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/ventas/{id}/devoluciones/calculo": {
+        parameters: { query?: never; header?: never; path?: never; cookie?: never };
+        get?: never;
+        post: operations["calcularDevolucion"];
+        put?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ventas/equipo": {
+        parameters: { query?: never; header?: never; path?: never; cookie?: never };
+        get: operations["equipo"];
+        post?: never;
+        put?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/ventas/{id}/devoluciones": {
         parameters: {
             query?: never;
@@ -13195,6 +13217,7 @@ export interface components {
             /** Format: uuid */
             documentoId?: string;
             /** Format: uuid */
+            ventaNumero?: number;
             ventaId?: string;
             monto?: number;
         };
@@ -15695,6 +15718,7 @@ export interface components {
             /** Format: uuid */
             clienteId?: string;
             /** Format: uuid */
+            ventaNumero?: number;
             ventaId?: string;
             /** Format: uuid */
             sedeId?: string;
@@ -15732,6 +15756,7 @@ export interface components {
             /** Format: uuid */
             id?: string;
             /** Format: uuid */
+            ventaNumero?: number;
             ventaId?: string;
             medioPago?: string;
             cargo?: number;
@@ -16409,6 +16434,16 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    calcularDevolucion: {
+        parameters: { query?: never; header?: never; path: { id: string }; cookie?: never };
+        requestBody: { content: { "application/json": components["schemas"]["pe.gestion.ventas.web.VentasController.DevolucionSolicitud"] } };
+        responses: { 200: { headers: { [name: string]: unknown }; content: { "*/*": { total?: number; aCuenta?: number; efectivo?: number; enLinea?: number } } } };
+    };
+    equipo: {
+        parameters: { query?: { sedeId?: string }; header?: never; path?: never; cookie?: never };
+        requestBody?: never;
+        responses: { 200: { headers: { [name: string]: unknown }; content: { "*/*": { descuento?: number; personas?: { id?: string; nombre?: string; soyYo?: boolean }[] } } } };
+    };
     reporte: {
         parameters: {
             query?: never;
@@ -16474,9 +16509,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": {
-                        [key: string]: unknown;
-                    };
+                    "*/*": { modo?: string; comprobantes?: boolean; cupones?: boolean };
                 };
             };
         };
@@ -19965,7 +19998,7 @@ export interface operations {
     devolver: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: { "Idempotency-Key"?: string };
             path: {
                 id: string;
             };
